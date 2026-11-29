@@ -530,6 +530,16 @@ header.top{background:var(--side)}
 .grpwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}@media (min-width:1000px){.grpwrap{grid-template-columns:minmax(0,1fr) 300px}}.grpwrap .card{margin:0}.grpside{display:flex;flex-direction:column;gap:14px}
 #grp-disc h3,#grp-info h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.grpmem{list-style:none;margin:0;padding:0}.grpmem li{display:flex;gap:8px;align-items:center;padding:5px 0}.grpmem .msgav{flex-basis:28px;height:28px;font-size:13px}
 .grpnote{background:var(--chip);font-size:14px}.grppost{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--hair)}
+
+.marahd{display:flex;gap:12px;align-items:flex-start;margin:6px 0 10px}.marahd h2{margin:0;font-size:20px;color:var(--navy)}.maratro{display:inline-flex;width:52px;height:52px;border-radius:14px;background:#FDE7CC;color:#B45309;align-items:center;justify-content:center;flex:0 0 auto}
+.maramine{background:var(--chip);border-radius:12px;padding:10px 14px;font-weight:700;color:var(--navy);margin:6px 0}
+.maralist{list-style:none;margin:8px 0;padding:0}.maralist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}.maralist li.me{background:#EEE7FD}[data-theme=dark] .maralist li.me{background:#3B2A6B}.maralist li.win b{color:#14532D}[data-theme=dark] .maralist li.win b{color:#86EFAC}
+.maraname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.marank{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:var(--hair);color:var(--ink)}
+.marank.r1{background:#FACC15;color:#422006}.marank.r2{background:#CBD5E1;color:#1E293B}.marank.r3{background:#F59E0B;color:#451A03}.maralist.small li{padding:5px 6px}#mara-card{margin-top:14px}
+
+.dhide{display:none!important}
+
+.annpick{border:1px solid var(--hair);border-radius:12px;padding:6px 10px;margin:8px 0}.annpick legend{font-weight:600;font-size:13px;padding:0 4px}
 </style>
 </head>
 <body>
@@ -819,6 +829,7 @@ function render() {
 
 /* ================= ChemFlip 5 design system: icons, sidebar, emoji-free chrome ================= */
 const ICO = {
+  trophy: '<path d="M6 3.5h8v4a4 4 0 0 1-8 0z"/><path d="M6 5H3.5v1.5A2.5 2.5 0 0 0 6 9M14 5h2.5v1.5A2.5 2.5 0 0 1 14 9M10 11.5V14M7 16.5h6M8 14h4v2.5H8z"/>',
   folder: '<path d="M2.5 6A1.5 1.5 0 0 1 4 4.5h3.5l1.5 2h7A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
   msg: '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h11A1.5 1.5 0 0 1 17 5.5v7a1.5 1.5 0 0 1-1.5 1.5H8l-4 3v-3h0.5A1.5 1.5 0 0 1 3 12.5z"/><path d="M6.5 8h7M6.5 10.5h4.5"/>',
   flask: '<path d="M8 3h4M8.5 3v5L4 16a1.4 1.4 0 0 0 1.2 2h9.6A1.4 1.4 0 0 0 16 16l-4.5-8V3"/><path d="M6 13h8"/>',
@@ -903,6 +914,7 @@ function renderSide() {
     g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
     g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
     g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
+    g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
     g1.appendChild(navItem("canvas", "canvas", "Canvas", reset("canvasSetup"), { on: v === "canvasSetup" }));
     g1.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
     side.appendChild(g1);
@@ -930,6 +942,7 @@ function renderSide() {
   g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
   g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
   g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
+  g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
   g1.appendChild(navItem("exam", "exam", "Practice Quiz", reset("exam"), { on: v === "exam" }));
   g1.appendChild(navItem("progress", "chart", "My progress", reset("progress"), { on: v === "progress" }));
   g1.appendChild(navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }));
@@ -953,7 +966,7 @@ function renderSide() {
 }
 // App Mode: Student | Instructor (approved design). Instructor mode still needs a verified instructor; the server checks every instructor action.
 // Approved design: a purple banner with the page name at the top of the main screens (decorative flasks drawn here, original artwork)
-const HERO = { mygroup: ["users", "Discuss, ask questions and work together with your group."], res: ["folder", "Slides, worksheets, lab materials and answer keys for your class."], msgs: ["msg", "Messages with your class, and class announcements."], myasg: ["exam", "View, complete and track your course work."], practice: ["pen", "Practice concepts, take quizzes and test your knowledge."], flash: ["book", "Flip, self-quiz and remember key concepts."],
+const HERO = { mara: ["trophy", "Practice in your class, earn points and climb the ranking."], mygroup: ["users", "Discuss, ask questions and work together with your group."], res: ["folder", "Slides, worksheets, lab materials and answer keys for your class."], msgs: ["msg", "Messages with your class, and class announcements."], myasg: ["exam", "View, complete and track your course work."], practice: ["pen", "Practice concepts, take quizzes and test your knowledge."], flash: ["book", "Flip, self-quiz and remember key concepts."],
   mygrades: ["chart", "Your grades, feedback and results in one place."], progress: ["chart", "Your mastery by chapter and topic."], exam: ["exam", "Build your own quiz. Practice only: it is not graded."],
   teach: ["teach", "Manage your courses, students and activities."], qbank: ["book", "Browse, create and organize chemistry questions."], grades: ["chart", "Grade submissions and track performance."],
   activity: ["users", "Rosters, groups and each student's progress."], calendar: ["cal", "Every deadline in one place."], notices: ["bell", "Messages, announcements and reminders."],
@@ -1121,8 +1134,8 @@ VIEWS.home = function () {
   // the chapter table
   const head = h("div", { class: "sech" }, h("div", { class: "sec" }, "Your chapter table"),
     h("div", { class: "legend", "aria-hidden": "true" }, h("span", {}, "Mastery"), h("i", { style: "border:1px solid var(--hair);background:var(--m0)" }), h("i", { style: "background:var(--m1)" }), h("i", { style: "background:var(--m2)" }), h("i", { style: "background:var(--m3)" }), h("span", {}, "100%")));
-  app.appendChild(head);
-  const grid = h("div", { class: "ptab", role: "list" });
+  head.id = "ch-table-h"; app.appendChild(head);
+  const grid = h("div", { class: "ptab", id: "ch-table", role: "list" });
   chs.forEach((c, i) => {
     const s = stats[i], m = pct(s.ok, s.total), locked = !prem && !freeChapters().includes(c.n), asg = CI && CI.assigned && CI.assigned.includes(c.n);
     const lvl = m >= 80 ? 3 : m >= 40 ? 2 : s.done ? 1 : 0;
@@ -1156,10 +1169,12 @@ VIEWS.home = function () {
   if (!T) {   // 5.0: Upcoming Assignments & Tests on the right (top on phones); kept current by upStart()
     const grid = h("div", { class: "hgrid", id: "home-grid" }), main = h("div", { class: "hmain" }), side = h("div", { class: "hside" });
     while (app.firstChild) main.appendChild(app.firstChild);
-    const up = upcomingPanel(); if (up) side.appendChild(up); grid.appendChild(main); grid.appendChild(side); app.appendChild(grid);
+    const up = upcomingPanel(); if (up) side.appendChild(up); { const mc = maraCard(); if (mc) side.appendChild(mc); } grid.appendChild(main); grid.appendChild(side); app.appendChild(grid);
     if (!S.dlCache || S.dlCache.who !== "s" || Date.now() - S.dlCache.at > 60e3) loadDeadlines(true).then(() => { upRedraw(); annPopup(); }); else annPopup();
     upStart();
   }
+  app.appendChild(h("div", { class: "btnrow", style: "justify-content:center;margin-top:10px" }, h("button", { class: "btn ghost small", id: "dash-custom", onclick: dashCustomize }, "⚙️ Customize dashboard")));
+  dashApply();
 };
 
 const CH_OPTS = {};
@@ -3161,7 +3176,7 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp"]);   // 5.0 redesign part 2: messages, resources and groups live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara"]);   // 5.0 redesign part 2: messages, resources and groups live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
@@ -3775,6 +3790,9 @@ function exItems(a) {
     if (it.type === "num") Object.assign(b, { keyText: String(it.value) + (it.unit ? " " + it.unit : "") + (it.sig ? " (" + it.sig + " significant figures)" : "") + (it.tol_abs != null ? ", ± " + it.tol_abs : ", within " + (it.tol_pct == null ? 1 : it.tol_pct) + "%"), lines: 4 });
     if (it.type === "struct") Object.assign(b, { keyText: "Structure (SMILES): " + (it.smiles || ""), box: true });
     if (it.type === "short") Object.assign(b, { keyText: it.rubric ? "Rubric: " + it.rubric : "Graded by the instructor", lines: 6 });
+    if (it.type === "essay") Object.assign(b, { kind: "short", keyText: (it.rubric ? "Rubric: " + it.rubric : "Graded by the instructor") + (it.min_words || it.max_words ? " (" + [it.min_words ? "at least " + it.min_words : "", it.max_words ? "at most " + it.max_words : ""].filter(Boolean).join(", ") + " words)" : ""), lines: 16 });
+    if (it.type === "match") Object.assign(b, { kind: "short", stem: b.stem + "\n" + (it.left || []).map((l, k) => "ABCDEFGHIJ"[k] + ". " + l + "   ____").join("\n") + "\nChoices: " + (it.right || []).map((r, m) => (m + 1) + ") " + r).join("   "),
+      keyText: (it.left || []).map((l, k) => "ABCDEFGHIJ"[k] + " → " + (((it.pairs || [])[k]) + 1)).join(", "), lines: 1 });
     out.push(b); });
   return out;
 }
@@ -8295,7 +8313,7 @@ VIEWS.cls = function (code) {
       const fs = h("div", { class: "seg", style: "margin-bottom:8px" });
       fs.appendChild(h("button", { class: FG ? "" : "on", id: "feed-all", onclick: () => { S.feedGrp = false; render(); } }, "👥 Whole class"));
       fs.appendChild(h("button", { class: FG ? "on" : "", id: "feed-grp", onclick: () => { if (!S.grp) { groupBox(() => { S.feedGrp = true; render(); }); return; } S.feedGrp = true; render(); } }, "🤝 " + (S.grp || "My study group")));
-      const card = h("div", { class: "card" }, fs, h("b", {}, FG ? "🤝 " + S.grp : "💬 Class feed"), h("div", { class: "muted", style: "margin:4px 0 8px" }, FG ? "Only members of your study group see these posts. Share results with 📤 Share → Share with your study group." : "Results your classmates shared. Share yours with 📤 Share → Share with your classmates."));
+      const card = h("div", { class: "card" }, fs, h("b", {}, FG ? "🤝 " + S.grp : "💬 Class feed"), h("div", { class: "muted", style: "margin:4px 0 8px" }, FG ? "Study groups here are named by students, so anyone in your class who joins a group with this name can see these posts. For a private group set up by your instructor, use My Group in the menu." : "Results your classmates shared. Share yours with 📤 Share → Share with your classmates."));
       const ta = h("textarea", { class: "field", id: "post-text", placeholder: FG ? "Write a message to your study group…" : "Write a message or study tip for your class…", style: "min-height:70px" });
       card.appendChild(ta); card.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "post", onclick: async () => { if (!ta.value.trim()) return; await (FG ? postToGroup(ta.value.trim()) : postToClass(ta.value.trim())); render(); } }, "Post"), FG ? h("button", { class: "btn ghost", onclick: () => groupBox(() => render()) }, "Change group") : null));
       const BL = S.blocked || [], HD = S.hidden || [];
@@ -9398,6 +9416,38 @@ function grStats(box, M) {
     tb.appendChild(h("tr", {}, h("td", {}, c.title), h("td", {}, got.length + " / " + n + (n ? " (" + Math.round(got.length / n * 100) + "%)" : "")), h("td", {}, got.length ? r1(got.reduce((a, b) => a + b, 0) / got.length) + "%" : "—"), h("td", {}, got.length ? r1(median(got)) + "%" : "—"),
       h("td", {}, got.length ? r1(Math.max(...got)) + "%" : "—"), h("td", {}, got.length ? r1(Math.min(...got)) + "%" : "—"), h("td", {}, String(miss)))); });
   t.appendChild(tb); wrap.appendChild(t); card.appendChild(wrap);
+  // 5.0 (Ultimate Master Phase 28): performance by student — each kind of work, late and missing work, practice accuracy, weak topics, trend
+  const sp = h("div", { class: "card", id: "gr-perf" }, h("b", {}, "Student performance"), h("p", { class: "muted", style: "font-size:13px;margin:2px 0 6px" }, "Averages of graded work by kind, late and missing work, and practice in ChemFlip. Trend compares a student's last 3 graded activities with the 3 before them."));
+    const PF = VIEWS.grades.pf = VIEWS.grades.pf || { q: "", only: "" };
+    const kinds = [["assignment", "Homework"], ["quiz", "Quizzes"], ["test", "Exams"], ["lab", "Lab reports"]], colKind = new Map(G.cols.map(c => [c.id, c.kind]));
+    const due = new Map(G.cols.map(c => [c.id, Date.parse(c.due_at || 0) || 0]));
+    const rows = G.rows.map(x => { const by = {}, seq = []; let late = 0;
+      Object.entries(x.cells).forEach(([cid, v]) => { if (!v) return; if (v.late || v.st === "late") late++; if (v.pts == null || !(v.max > 0) || v.st === "excused" || v.st === "missing") return; const k = colKind.get(cid) || "other"; (by[k] = by[k] || []).push(v.pts / v.max * 100); seq.push([due.get(cid) || 0, v.pts / v.max * 100]); });
+      seq.sort((a, b) => a[0] - b[0]); const lastN = seq.slice(-3).map(s => s[1]), prevN = seq.slice(-6, -3).map(s => s[1]), avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+      const tr = lastN.length && prevN.length ? avg(lastN) - avg(prevN) : null;
+      return { x, by: Object.fromEntries(kinds.map(([k]) => [k, avg(by[k] || [])])), late, missing: x.missing || 0, trend: tr }; });
+    const ctl = h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" });
+    const q = h("input", { class: "field", type: "search", id: "gr-pf-q", placeholder: "Search students", "aria-label": "Search students", value: PF.q, style: "flex:1 1 180px;margin:0" });
+    const only = h("select", { class: "field", id: "gr-pf-only", "aria-label": "Show", style: "flex:0 1 220px;margin:0" }, [["", "All students"], ["missing", "With missing work"], ["late", "With late work"], ["down", "Trending down"]].map(([v, l]) => h("option", { value: v, selected: v === PF.only ? "" : null }, l)));
+    ctl.appendChild(q); ctl.appendChild(only); sp.appendChild(ctl);
+    const tw = h("div", { style: "overflow-x:auto;margin-top:8px" }), tbl = h("table", { class: "t", id: "gr-pf-table" }); tw.appendChild(tbl); sp.appendChild(tw);
+    const fmtP = v => v == null ? "—" : Math.round(v) + "%";
+    const pick = () => rows.filter(r => (!PF.q || r.x.m.name.toLowerCase().includes(PF.q.toLowerCase())) && (PF.only !== "missing" || r.missing) && (PF.only !== "late" || r.late) && (PF.only !== "down" || (r.trend != null && r.trend <= -5)));
+    let SC = {};
+    const draw = () => { tbl.replaceChildren(h("thead", {}, h("tr", {}, ...["Student", "Course total"].concat(kinds.map(k => k[1]), ["Late", "Missing", "Practice accuracy", "Weak topics", "Trend"]).map(c => h("th", { scope: "col" }, c)))));
+      const tb = h("tbody", {}), L = pick(); if (!L.length) tb.appendChild(h("tr", {}, h("td", { colspan: "11", class: "muted", id: "gr-pf-none" }, "No students match.")));
+      L.forEach(r => { const s = SC[r.x.m.sid] || null, acc = s && s.answered ? Math.round(s.correct / s.answered * 100) + "% of " + s.answered : "—", weak = s && s.stats && s.stats.weak ? s.stats.weak.slice(0, 3).map(w => w[0]).join(", ") : "";
+        tb.appendChild(h("tr", { id: "gr-pf-" + r.x.m.sid }, h("td", {}, r.x.m.name), h("td", {}, fmtP(r.x.total)), ...kinds.map(([k]) => h("td", {}, fmtP(r.by[k]))), h("td", {}, String(r.late)), h("td", {}, String(r.missing)), h("td", {}, acc), h("td", {}, weak || "—"),
+          h("td", {}, r.trend == null ? "—" : (r.trend >= 5 ? "↑ up " : r.trend <= -5 ? "↓ down " : "→ steady ") + Math.abs(Math.round(r.trend)) + " pts"))); });
+      tbl.appendChild(tb); };
+    q.oninput = () => { PF.q = q.value; draw(); }; only.onchange = () => { PF.only = only.value; draw(); };
+    sp.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "gr-pf-csv", onclick: () => {
+      const csv = [["Student", "Student ID", "Course total %"].concat(kinds.map(k => k[1] + " %"), ["Late", "Missing", "Practice answered", "Practice correct", "Weak topics", "Trend (points)"])].concat(pick().map(r => { const s = SC[r.x.m.sid] || {};
+        return [r.x.m.name, r.x.m.stu_id || "", r.x.total == null ? "" : Math.round(r.x.total * 10) / 10].concat(kinds.map(([k]) => r.by[k] == null ? "" : Math.round(r.by[k] * 10) / 10), [r.late, r.missing, s.answered || 0, s.correct || 0, ((s.stats && s.stats.weak) || []).map(w => w[0]).join("; "), r.trend == null ? "" : Math.round(r.trend)]); }))
+        .map(a => a.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+      saveFile((P.gb.class_name || code).replace(/[^A-Za-z0-9]+/g, "-") + "-student-performance.csv", csv, "text/csv"); } }, "⬇️ Download CSV")));
+    draw();
+    if (DB) DB.get("scores", "class_code=eq." + code).then(sc => { SC = Object.fromEntries((sc || []).map(s => [s.sid, s])); draw(); }).catch(() => {});
   // optional indicator, on the instructor's own thresholds; worded as a prompt to check in, never a verdict
   const rc = h("div", { class: "card", id: "gr-risk" }, h("b", {}, "Students who may need support (optional)"));
   const on = h("input", { type: "checkbox", id: "gr-risk-on", onchange: e => { R.on = e.target.checked; save(); render(); } }); on.checked = R.on;
@@ -9408,7 +9458,7 @@ function grStats(box, M) {
     const hit = G.rows.filter(x => (x.total != null && x.total < R.below) || x.missing >= R.missing);
     rc.appendChild(h("p", { class: "muted", style: "font-size:13px" }, "Based only on the numbers above and your settings. It's a prompt to check in with a student, not a judgment about them."));
     rc.appendChild(hit.length ? h("ul", { id: "gr-risk-list" }, hit.map(x => h("li", {}, x.m.name + ": " + (x.total != null ? r1(x.total) + "%" : "no grades yet") + (x.missing ? ", " + x.missing + " missing" : "")))) : h("p", { id: "gr-risk-none" }, "No students match these settings.")); }
-  box.appendChild(card); box.appendChild(rc);
+  box.appendChild(card); box.appendChild(sp); box.appendChild(rc);
 }
 function grAlerts(box) {
   xCall({ op: "grades", action: "alerts_get" }).then(j => { box.innerHTML = ""; const A = j.alerts || { mode: "off", late: true };
@@ -9474,6 +9524,8 @@ VIEWS.ihome = function () {
   const dl = h("div", { class: "card ihpanel", id: "ih-due" }, h("div", { class: "ihph" }, h("h3", {}, "Upcoming deadlines"), h("button", { class: "linkbtn", id: "ih-due-all", onclick: () => go("calendar") }, "Calendar")), h("div", { id: "ih-due-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Nothing due yet.")));
   const na = h("div", { class: "card ihpanel", id: "ih-attn" }, h("div", { class: "ihph" }, h("h3", {}, "Needs attention")), h("div", { id: "ih-attn-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "All clear.")));
   row.appendChild(perf); row.appendChild(dl); row.appendChild(na); app.appendChild(row);
+  app.appendChild(h("div", { class: "btnrow", style: "justify-content:center;margin-top:10px" }, h("button", { class: "btn ghost small", id: "dash-custom", onclick: dashCustomize }, "⚙️ Customize dashboard")));
+  dashApply();
   const fill = M => { if (!document.getElementById("ih-stats")) return; ihFill(M, list, sv, meters); };
   if (VIEWS.ihome.M) fill(VIEWS.ihome.M);
   else list.forEach(k => { if (DB) DB.get("members", "class_code=eq." + k.code).then(m => { const n = (m || []).filter(x => x.sid !== sid()).length; meters[k.code].cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s"); }).catch(() => {}); });
@@ -9976,11 +10028,16 @@ function msgCompose(right) {
 function msgAnn(left, right) {
   xCall({ op: "msg", action: "ann_list" }).then(j => { left.replaceChildren(); right.replaceChildren();
     const mine = (S.tclasses || []);
-    if (isTeacher() && mine.length) { const sel = h("select", { class: "field", id: "ann-cls", "aria-label": "Class" }, mine.map(k => h("option", { value: k.code }, k.name)));
-      const ta = h("textarea", { class: "field", id: "ann-body", rows: "4", maxlength: "2000", placeholder: "Write an announcement for the whole class", "aria-label": "Announcement" });
-      left.appendChild(h("div", { id: "ann-new" }, h("b", {}, "New announcement"), sel, ta, h("p", { class: "muted", style: "font-size:13px" }, "It shows on your students' home screens, and students with email notices get an email."),
-        h("button", { class: "btn wide", id: "ann-post", onclick: async e => { const v = ta.value.trim(); if (!v) { toast("Write the announcement first."); return; } e.target.disabled = true;
-          try { await DB.patch("classes", "code=eq." + sel.value, { announcement: v }); await xCall({ op: "msg", action: "ann_log", class_code: sel.value, body: v }); toast("✅ Posted"); render(); } catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, "Post announcement"))); }
+    if (isTeacher() && mine.length) {
+      const pick = h("fieldset", { id: "ann-cls", class: "annpick" }, h("legend", {}, "Send to"));
+      const cbs = mine.map((k, i) => { const c = h("input", { type: "checkbox", id: "ann-c-" + k.code, value: k.code }); c.checked = i === 0 || (S.cls && S.cls.code === k.code && false); pick.appendChild(h("label", { class: "check", for: c.id }, c, h("span", {}, k.name))); return c; });
+      if (mine.length > 1) pick.appendChild(h("button", { class: "linkbtn", id: "ann-c-all", type: "button", onclick: () => cbs.forEach(c => c.checked = true) }, "Select all classes"));
+      const ta = h("textarea", { class: "field", id: "ann-body", rows: "4", maxlength: "2000", placeholder: "Write an announcement", "aria-label": "Announcement" });
+      left.appendChild(h("div", { id: "ann-new" }, h("b", {}, "New announcement"), pick, ta, h("p", { class: "muted", style: "font-size:13px" }, "It shows on your students' home screens and in the window they see when they open ChemFlip; students with email notices get an email. Choose several classes to send the same announcement to all of them."),
+        h("button", { class: "btn wide", id: "ann-post", onclick: async e => { const v = ta.value.trim(), codes = cbs.filter(c => c.checked).map(c => c.value); if (!codes.length) { toast("Choose at least one class."); return; } if (!v) { toast("Write the announcement first."); return; } e.target.disabled = true;
+          let ok = 0; const bad = [];
+          for (const code of codes) { try { await DB.patch("classes", "code=eq." + code, { announcement: v }); await xCall({ op: "msg", action: "ann_log", class_code: code, body: v }); ok++; } catch (x) { bad.push((mine.find(k => k.code === code) || {}).name || code); } }
+          if (bad.length) { e.target.disabled = false; toast("❌ Not sent to " + bad.join(", ") + (ok ? " (sent to " + ok + ")" : "")); } else { toast("✅ Posted to " + ok + " class" + (ok === 1 ? "" : "es")); render(); } } }, "Post announcement"))); }
     else left.appendChild(h("p", { class: "muted" }, "Announcements from your instructors, newest first."));
     const list = h("div", { id: "ann-list" }); right.appendChild(h("h2", { class: "msghd", style: "margin:0 0 8px" }, "Announcements")); right.appendChild(list);
     if (!j.announcements.length) list.appendChild(h("p", { class: "muted", id: "ann-none" }, "No announcements yet."));
@@ -9989,7 +10046,7 @@ function msgAnn(left, right) {
 }
 /* ----- 5.0 redesign part 2: Course resources (approved mockups 23/25). Server: cf-x op "res". ----- */
 const RES_FOLDERS = ["Lecture Slides", "Practice Problems", "Lab Materials", "Worksheets", "Solutions / Answer Keys", "Exam Reviews", "Supplemental Reading", "Guides & References"];
-const RES_ICON = { pdf: "📕", pptx: "📙", docx: "📘", xlsx: "📗", png: "🖼️", jpg: "🖼️", txt: "📄", csv: "📊" };
+const RES_ICON = { pdf: "📕", pptx: "📙", docx: "📘", xlsx: "📗", png: "🖼️", jpg: "🖼️", txt: "📄", csv: "📊", mp4: "🎬", webm: "🎬" };
 VIEWS.res = function () {
   document.getElementById("title").textContent = "Resources";
   const Rz = VIEWS.res.st = VIEWS.res.st || { code: "", folder: "", q: "", sel: null };
@@ -10014,7 +10071,7 @@ function resDraw(j, fold, mid, pre) {
   const fb = (id, label, n) => fold.appendChild(h("button", { class: "resfold" + (Rz.folder === id ? " on" : ""), id: "res-f-" + (id ? folders.indexOf(id) : "all"), "aria-pressed": Rz.folder === id ? "true" : "false", onclick: () => { Rz.folder = id; Rz.sel = null; resDraw(j, fold, mid, pre); } }, h("span", { "aria-hidden": "true" }, ico("folder", 18)), h("span", { style: "flex:1" }, label), h("small", {}, "(" + n + ")")));
   fb("", "All resources", all.length); folders.forEach(f => fb(f, f, all.filter(r => r.folder === f).length));
   mid.replaceChildren();
-  if (T) { const inp = h("input", { type: "file", id: "res-file", multiple: "", accept: ".pdf,.pptx,.docx,.xlsx,.png,.jpg,.jpeg,.txt,.csv", style: "display:none" });
+  if (T) { const inp = h("input", { type: "file", id: "res-file", multiple: "", accept: ".pdf,.pptx,.docx,.xlsx,.png,.jpg,.jpeg,.txt,.csv,.mp4,.webm", style: "display:none" });
     const fsel = h("select", { class: "field", id: "res-up-folder", "aria-label": "Folder for the upload" }, folders.map(f => h("option", { value: f, selected: f === (Rz.folder || RES_FOLDERS[0]) ? "" : null }, f)));
     const sh = h("input", { type: "checkbox", id: "res-up-share" }); sh.checked = true;
     const msg = h("div", { class: "muted", id: "res-up-msg", role: "status", "aria-live": "polite" });
@@ -10024,7 +10081,7 @@ function resDraw(j, fold, mid, pre) {
         try { await xCall({ op: "res", action: "upload", class_code: Rz.code, folder: fsel.value, name: f.name, data, shared: sh.checked }); ok++; } catch (e) { msg.textContent = "❌ " + f.name + ": " + e.message; } }
       if (ok) { toast("✅ " + ok + " file" + (ok > 1 ? "s" : "") + " added"); render(); } };
     mid.appendChild(h("div", { class: "resup" }, inp, fsel, h("label", { class: "check", for: "res-up-share" }, sh, h("span", {}, "Students can see it")), h("button", { class: "btn", id: "res-upload", onclick: () => inp.click() }, "⬆️ Upload files"), msg));
-    mid.appendChild(h("p", { class: "muted", style: "font-size:12px;margin:4px 0 8px" }, "PDF, PowerPoint, Word, Excel, PNG/JPG, text or CSV, up to 15 MB each.")); }
+    mid.appendChild(h("p", { class: "muted", style: "font-size:12px;margin:4px 0 8px" }, "PDF, PowerPoint, Word, Excel, PNG/JPG, short MP4/WebM videos, text or CSV, up to 15 MB each.")); }
   const q = h("input", { class: "field", type: "search", id: "res-q", placeholder: "Search resources", "aria-label": "Search resources", value: Rz.q }); mid.appendChild(q);
   const tbw = h("div", { style: "overflow-x:auto" }), tb = h("table", { class: "t", id: "res-table" }); tbw.appendChild(tb); mid.appendChild(tbw);
   const list = () => { const nd = Rz.q.trim().toLowerCase(); return all.filter(r => (!Rz.folder || r.folder === Rz.folder) && (!nd || (r.title + " " + r.name + " " + r.type + " " + r.folder).toLowerCase().includes(nd))); };
@@ -10084,6 +10141,91 @@ VIEWS.mygroup = function () {
     }).catch(e => list.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
   }).catch(e => top.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
 };
+/* ----- 5.0 redesign part 2: Class Marathon (approved mockups 11/28). Server: cf-m op "mara". ----- */
+const maraDate = iso => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const toLocalInput = iso => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+VIEWS.mara = function () {
+  const T = isTeacher(); document.getElementById("title").textContent = "Class Marathon";
+  const Mz = VIEWS.mara.st = VIEWS.mara.st || { code: "" };
+  if (!DB || !DB.live) { app.appendChild(h("div", { class: "card muted" }, "The marathon needs ChemFlip's online service. Connect to the internet and try again.")); return; }
+  const top = h("div", { class: "card", id: "mara-top" }, h("p", { class: "muted" }, "Loading…")); app.appendChild(top);
+  (T ? loadCourses().then(() => (S.tclasses || []).map(k => ({ code: k.code, name: k.name }))) : myClasses()).catch(() => []).then(ks => {
+    top.replaceChildren();
+    if (!ks.length) { top.appendChild(h("p", { class: "muted", id: "mara-none" }, T ? "Create a class first." : "Join your class to take part in its marathon.")); return; }
+    if (!Mz.code || !ks.some(k => k.code === Mz.code)) Mz.code = (S.cls && ks.some(k => k.code === S.cls.code)) ? S.cls.code : ks[0].code;
+    if (ks.length > 1) { top.appendChild(h("label", { class: "f", for: "mara-cls" }, "Class")); top.appendChild(h("select", { class: "field", id: "mara-cls", onchange: e => { Mz.code = e.target.value; render(); } }, ks.map(k => h("option", { value: k.code, selected: k.code === Mz.code ? "" : null }, k.name)))); }
+    const body = h("div", { id: "mara-body" }, h("p", { class: "muted" }, "Loading…")); top.appendChild(body);
+    xCall({ op: "mara", action: "get", class_code: Mz.code }).then(j => maraDraw(j, body, ks.find(k => k.code === Mz.code))).catch(e => body.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
+  });
+};
+function maraDraw(j, body, k) {
+  const M = j.marathon, T = j.teacher; body.replaceChildren();
+  if (!M) { body.appendChild(h("p", { class: "muted", id: "mara-empty" }, T ? "No marathon in " + k.name + " yet. Start one: students' correct practice answers in this class earn points, and the top students can get extra credit." : "Your instructor hasn't started a marathon in " + k.name + " yet."));
+    if (T) maraForm(body, k, null); return; }
+  const status = M.ended ? "Ended " + maraDate(M.ends_at) : !M.started ? "Starts " + maraDate(M.starts_at) : "Ends " + maraDate(M.ends_at);
+  body.appendChild(h("div", { class: "marahd" }, h("span", { class: "maratro", "aria-hidden": "true" }, ico("trophy", 28)), h("div", { style: "flex:1" }, h("h2", { id: "mara-title" }, M.title), h("p", { class: "muted", style: "margin:2px 0" }, k.name + " · " + status + " · " + j.players + " student" + (j.players === 1 ? "" : "s")),
+    M.reward ? h("p", { id: "mara-reward", style: "margin:4px 0 0" }, "🎁 " + M.reward) : (M.award_points > 0 ? h("p", { id: "mara-reward", style: "margin:4px 0 0" }, "🎁 Top " + M.top_n + " get +" + M.award_points + " extra-credit points.") : null))));
+  if (j.mine) body.appendChild(h("div", { class: "maramine", id: "mara-mine" }, "You're #" + j.mine.rank + " with " + j.mine.points + " point" + (j.mine.points === 1 ? "" : "s") + "."));
+  body.appendChild(h("p", { class: "muted", style: "font-size:13px" }, "Points are correct practice answers made in this class " + (M.started ? "since the marathon started (or since you joined)." : "once the marathon starts.") + (T || M.ended ? "" : " Practice from your class's chapters to earn more.")));
+  const ol = h("ol", { class: "maralist", id: "mara-list", "aria-label": "Ranking" });
+  if (!j.top.length) body.appendChild(h("p", { class: "muted", id: "mara-noone" }, "No points yet."));
+  j.top.forEach(r => ol.appendChild(h("li", { class: (r.me ? "me " : "") + (r.rank <= M.top_n && r.points > 0 ? "win" : "") }, h("span", { class: "marank r" + Math.min(r.rank, 4) }, String(r.rank)), h("span", { class: "maraname" }, r.name + (r.me ? " (you)" : "")), h("b", {}, r.points + " pt" + (r.points === 1 ? "" : "s")))));
+  body.appendChild(ol);
+  if (!T) return;
+  if (M.awarded_at) body.appendChild(h("div", { class: "card", id: "mara-awarded", style: "background:var(--chip)" }, h("b", {}, "✅ Extra credit added " + maraDate(M.awarded_at)), h("ul", {}, (M.awarded || []).map(a => h("li", {}, "#" + a.rank + " " + a.name + ": +" + a.amount)))));
+  const row = h("div", { class: "btnrow" });
+  if (!M.ended) row.appendChild(h("button", { class: "btn ghost", id: "mara-end", onclick: () => confirmBox("End the marathon now?", "The ranking freezes and you can add the extra credit.", async () => { try { await xCall({ op: "mara", action: "end", class_code: k.code }); toast("Marathon ended"); render(); } catch (e) { toast("❌ " + e.message); } }, "End now") }, "End now"));
+  if (M.ended && !M.awarded_at && M.award_points > 0) row.appendChild(h("button", { class: "btn", id: "mara-award", onclick: () => confirmBox("Add the extra credit?", "Top " + M.top_n + " (ties included) get +" + M.award_points + " points on their course total in the gradebook. You can remove an adjustment later in the gradebook.", async () => { try { const r = await xCall({ op: "mara", action: "award", class_code: k.code, confirm: true }); toast("✅ Added for " + r.awarded.length + " student" + (r.awarded.length === 1 ? "" : "s")); render(); } catch (e) { toast("❌ " + e.message); } }, "Add extra credit") }, "Add extra credit"));
+  if (M.ended) row.appendChild(h("button", { class: "btn ghost", id: "mara-new", onclick: () => { body.querySelector("#mara-form") || maraForm(body, k, null, true); } }, "Start a new marathon"));
+  body.appendChild(row);
+  if (!M.awarded_at && !M.ended) maraForm(body, k, M);
+}
+function maraForm(body, k, M, restart) {
+  const f = h("div", { class: "card", id: "mara-form" }, h("b", {}, M ? "Settings" : "Start a marathon"));
+  const now = new Date(), end = new Date(Date.now() + 14 * 864e5);
+  const fld = (id, label, el) => { f.appendChild(h("label", { class: "f", for: id }, label)); f.appendChild(el); return el; };
+  const ti = fld("mara-f-title", "Title", h("input", { class: "field", id: "mara-f-title", maxlength: "80", value: M ? M.title : "Class Marathon" }));
+  const st = fld("mara-f-start", "Starts", h("input", { class: "field", id: "mara-f-start", type: "datetime-local", value: toLocalInput(M ? M.starts_at : now.toISOString()) }));
+  const en = fld("mara-f-end", "Ends (for example, exam day)", h("input", { class: "field", id: "mara-f-end", type: "datetime-local", value: toLocalInput(M ? M.ends_at : end.toISOString()) }));
+  const tn = fld("mara-f-top", "Students who get extra credit (top)", h("input", { class: "field", id: "mara-f-top", type: "number", min: "1", max: "50", value: M ? M.top_n : 3 }));
+  const ap = fld("mara-f-pts", "Extra-credit points each (0 for none)", h("input", { class: "field", id: "mara-f-pts", type: "number", min: "0", max: "100", step: "0.5", value: M ? M.award_points : 5 }));
+  const rw = fld("mara-f-reward", "Reward note for students (optional)", h("input", { class: "field", id: "mara-f-reward", maxlength: "200", value: M && M.reward || "" }));
+  const sn = h("input", { type: "checkbox", id: "mara-f-names" }); sn.checked = M ? M.show_names : true;
+  f.appendChild(h("label", { class: "check", for: "mara-f-names" }, sn, h("span", {}, "Show students' names in the ranking (off: students see only their own name)")));
+  f.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "mara-f-save", onclick: async e => { e.target.disabled = true;
+    try { await xCall({ op: "mara", action: "set", class_code: k.code, restart: !!restart, title: ti.value, starts_at: new Date(st.value).toISOString(), ends_at: new Date(en.value).toISOString(), top_n: +tn.value, award_points: +ap.value, reward: rw.value, show_names: sn.checked }); toast(M ? "✅ Saved" : "✅ Marathon started"); render(); }
+    catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, M ? "Save" : "Start marathon")));
+  body.appendChild(f);
+}
+function maraCard() {   // student dashboard (mockup 28): top 5 and my place, when the class has a marathon
+  if (isTeacher() || !S.cls || !DB || !DB.live) return null;
+  const box = h("aside", { class: "card upp", id: "mara-card", "aria-labelledby": "mara-card-h", style: "display:none" });
+  xCall({ op: "mara", action: "get", class_code: S.cls.code }).then(j => { if (!j.marathon || j.marathon.ended && !j.mine) return; box.style.display = ""; dashApply();
+    box.appendChild(h("h2", { id: "mara-card-h", style: "font-size:17px;margin:0 0 6px" }, "🏆 " + j.marathon.title));
+    const ol = h("ol", { class: "maralist small" }); j.top.slice(0, 5).forEach(r => ol.appendChild(h("li", { class: r.me ? "me" : "" }, h("span", { class: "marank r" + Math.min(r.rank, 4) }, String(r.rank)), h("span", { class: "maraname" }, r.name), h("b", {}, String(r.points)))));
+    if (j.mine && j.mine.rank > 5) ol.appendChild(h("li", { class: "me" }, h("span", { class: "marank r4" }, String(j.mine.rank)), h("span", { class: "maraname" }, S.profile.name + " (you)"), h("b", {}, String(j.mine.points))));
+    box.appendChild(ol); box.appendChild(h("button", { class: "btn ghost small wide", id: "mara-card-all", onclick: () => go("mara") }, "View full ranking"));
+  }).catch(() => {});
+  return box;
+}
+/* ----- 5.0 redesign part 2: Customize Dashboard. Each person chooses which parts of their dashboard to show (kept with their account on this device). ----- */
+const DASH_PARTS = { t: [["ih-stats", "Summary numbers"], ["my-classes", "My classes"], ["ih-activity", "Recent activity"], ["inst-dash", "Teaching tools"], ["ih-perf", "Class performance"], ["ih-due", "Upcoming deadlines"], ["ih-attn", "Needs attention"]],
+  s: [["su-stats", "Class summary numbers"], ["continue", "Continue where you left off"], ["stu-dash", "My dashboard shortcuts"], ["ch-table", "Chapter table"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"]] };
+function dashApply() {
+  const who = isTeacher() ? "t" : "s", hide = ((S.dashHide || {})[who]) || [];
+  DASH_PARTS[who].forEach(([id]) => { const e = document.getElementById(id); if (!e) return; const off = hide.includes(id); e.classList.toggle("dhide", off);
+    const prev = e.previousElementSibling; if (prev && (prev.classList.contains("dh") || prev.id === id + "-h")) prev.classList.toggle("dhide", off);
+    const head = document.getElementById(id + "-h"); if (head) head.classList.toggle("dhide", off); });
+}
+function dashCustomize() {
+  const who = isTeacher() ? "t" : "s", cur0 = ((S.dashHide || {})[who]) || [];
+  sheet("dash-sheet", "Customize dashboard", (box, close) => {
+    box.appendChild(h("p", { class: "muted", style: "margin:0 0 8px" }, "Choose what your dashboard shows. Everything stays available from the menu."));
+    const cbs = DASH_PARTS[who].map(([id, label]) => { const c = h("input", { type: "checkbox", id: "dc-" + id }); c.checked = !cur0.includes(id); box.appendChild(h("label", { class: "check", for: "dc-" + id }, c, h("span", {}, label))); return [id, c]; });
+    box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost", id: "dc-all", onclick: () => cbs.forEach(([, c]) => c.checked = true) }, "Show everything"),
+      h("button", { class: "btn", id: "dc-save", onclick: () => { S.dashHide = Object.assign({}, S.dashHide || {}, { [who]: cbs.filter(([, c]) => !c.checked).map(([id]) => id) }); save(); close(); dashApply(); toast("Dashboard updated"); } }, "Save")));
+  });
+}
 function suFill() {
   const el = id => document.getElementById("su-s-" + id); if (!el("classes")) return;
   const c = S.dlCache, now = srvNow(), ks = (S.myCls && S.myCls.list) || [];
@@ -10096,7 +10238,7 @@ function suFill() {
   const g = c.items.filter(it => it.released && it.grade && Number(it.grade.total) > 0 && !it.grade.pending).map(it => Number(it.grade.score) * (1 - (Number(it.grade.penalty_pct) || 0) / 100) / Number(it.grade.total) * 100);
   el("avg").textContent = g.length ? Math.round(g.reduce((a, b) => a + b, 0) / g.length) + "%" : "—";
 }
-function upRedraw() { suFill(); const old = document.getElementById("up-panel"); if (!old) return; const nw = upcomingPanel(); if (nw) old.replaceWith(nw); }
+function upRedraw() { suFill(); setTimeout(dashApply, 0); const old = document.getElementById("up-panel"); if (!old) return; const nw = upcomingPanel(); if (nw) old.replaceWith(nw); }
 // Keeps the panel current while the dashboard is open: countdowns every 30 s, the server list every minute and when the app comes back.
 let UP_T = null;
 function upStart() {
@@ -10573,6 +10715,8 @@ function aeNewItem(type, n) { const b = { id: "x" + n, type, points: 1, stem: ""
   if (type === "tf") Object.assign(b, { options: ["True", "False"], answer: 0 });
   if (type === "ma") Object.assign(b, { options: ["", "", "", ""], answers: [] });
   if (type === "eq") b.equation = "";
+  if (type === "match") Object.assign(b, { left: ["", ""], right: ["", ""], pairs: [0, 1] });
+  if (type === "essay") Object.assign(b, { rubric: "", min_words: "", max_words: "" });
   return b; }
 function aeNextId(F) { let k = 1; const used = new Set(F.items.map(i => i.id)); while (used.has("x" + k)) k++; return k; }
 // Templates: settings and questions without the actual dates (dates are kept as "days from today" and time of day).
@@ -10593,7 +10737,11 @@ function aeCheck(F, step) {
     if (it.type === "mc" && it.options.filter(o => String(o).trim()).length < 2) return n + "give at least two options.";
     if (it.type === "ma" && it.options.filter(o => String(o).trim()).length < 2) return n + "give at least two options.";
     if (it.type === "ma" && !(it.answers || []).some(k => String(it.options[k] || "").trim())) return n + "tick every right option (at least one).";
-    if (it.type === "eq" && !String(it.equation || "").trim()) return n + "write the balanced answer equation."; }
+    if (it.type === "eq" && !String(it.equation || "").trim()) return n + "write the balanced answer equation.";
+    if (it.type === "match") { const L = (it.left || []).filter(o => String(o).trim()), Rr = (it.right || []).filter(o => String(o).trim());
+      if (L.length < 2) return n + "give at least two items to match."; if (Rr.length < L.length) return n + "give at least as many choices as items.";
+      if ((it.left || []).some((o, k) => String(o).trim() && !String((it.right || [])[(it.pairs || [])[k]] || "").trim())) return n + "choose the right match for every item."; }
+    if (it.type === "essay" && it.min_words && it.max_words && +it.min_words > +it.max_words) return n + "the word minimum is above the maximum."; }
   if (step >= 4 && F.qids.length + F.items.length === 0) return "Add at least one question (step 2 or 3).";
   if (step === 5 && F.pool_draw && +F.pool_draw > F.qids.length + F.items.length) return "Students can't get more questions than the assignment has (" + (F.qids.length + F.items.length) + ").";
   if (step === 6 && !F.due) return "Set a due date.";
@@ -10689,12 +10837,34 @@ VIEWS.asgedit = function (arg) {
           box.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px" }, cb, h("label", { for: cb.id, class: "muted", style: "font-size:12px" }, "right"), inp)); });
         if (it.options.length < 8) box.appendChild(h("button", { class: "btn ghost small", onclick: () => { it.options.push(""); render(); } }, "+ option"));
       }
+      else if (it.type === "match") {
+        box.appendChild(h("div", { class: "muted", style: "font-size:12.5px" }, "Write the items on the left and the choices on the right (you can add extra choices that match nothing), then pick the right choice for each item. Students earn points for each correct match; choices are shown in a mixed order."));
+        const rows = h("div", { id: "ae-it-" + i + "-match" });
+        const drawM = () => { rows.replaceChildren();
+          rows.appendChild(h("b", { style: "display:block;margin-top:6px" }, "Choices"));
+          it.right.forEach((o, k) => { const inp = h("input", { class: "field", id: "ae-it-" + i + "-r-" + k, placeholder: "Choice " + (k + 1), style: "flex:1" }); inp.value = o; inp.oninput = () => { it.right[k] = inp.value; };
+            inp.onchange = drawM; rows.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px" }, h("label", { for: inp.id, class: "muted", style: "font-size:12px;min-width:24px" }, String(k + 1)), inp)); });
+          if (it.right.length < 12) rows.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-r-add", onclick: () => { it.right.push(""); drawM(); } }, "+ choice"));
+          rows.appendChild(h("b", { style: "display:block;margin-top:8px" }, "Items and their right match"));
+          it.left.forEach((o, k) => { const inp = h("input", { class: "field", id: "ae-it-" + i + "-l-" + k, placeholder: "Item " + "ABCDEFGHIJ"[k], style: "flex:1" }); inp.value = o; inp.oninput = () => { it.left[k] = inp.value; };
+            const sel = h("select", { class: "field", id: "ae-it-" + i + "-p-" + k, "aria-label": "Right match for item " + "ABCDEFGHIJ"[k], style: "flex:0 1 200px", onchange: e => { it.pairs[k] = +e.target.value; } }, it.right.map((r, m) => h("option", { value: m, selected: (it.pairs || [])[k] === m ? "" : null }, (m + 1) + ". " + (String(r).trim() || "(empty)"))));
+            rows.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap" }, inp, h("span", { "aria-hidden": "true" }, "→"), sel)); });
+          if (it.left.length < 10) rows.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-l-add", onclick: () => { it.left.push(""); it.pairs.push(0); if (it.right.length < it.left.length) it.right.push(""); drawM(); } }, "+ item")); };
+        drawM(); box.appendChild(rows);
+      }
+      else if (it.type === "essay") {
+        const r = h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }); box.appendChild(r);
+        r.appendChild(fi("min_words", "Minimum words (optional)", "number", { min: "1", max: "5000" })); r.appendChild(fi("max_words", "Maximum words (optional)", "number", { min: "1", max: "5000" }));
+        box.appendChild(fi("rubric", "Notes / what a full answer includes (only you see this)", "textarea", {}, true));
+        if (!it.criteria) it.criteria = { criteria: [] };
+        box.appendChild(h("details", { id: "ae-it-" + i + "-rub", open: it.criteria.criteria.length ? "" : null }, h("summary", {}, "Rubric with levels (optional)"), rubEdit(it.criteria, "ae-it-" + i + "-rb")));
+      }
       else if (it.type === "eq") {
         const w = fi("equation", "Correct balanced equation (any multiple, any order and states are accepted; right substances but unbalanced earn half)", "text", { placeholder: "e.g. CH4 + 2O2 -> CO2 + 2H2O", spellcheck: "false", autocomplete: "off" }, true);
         box.appendChild(w); box.appendChild(swEqKeys(w.querySelector("input")));
       }
       box.appendChild(fi("solution", "Worked solution (students see it after the solution date)", "textarea", {}, true));
-      if (DB && DB.live) box.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-keep", onclick: () => { const e = aeCheck({ title: "x", items: [it] }, 3); if (e) { toast(e.replace("Question 1: ", "")); return; } qcSaveItem(it); } }, "📚 Save to my question collections"));
+      if (DB && DB.live && it.type !== "match" && it.type !== "essay") box.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-keep", onclick: () => { const e = aeCheck({ title: "x", items: [it] }, 3); if (e) { toast(e.replace("Question 1: ", "")); return; } qcSaveItem(it); } }, "📚 Save to my question collections"));
       c.appendChild(box);
     });
     c.appendChild(h("div", { class: "btnrow", style: "flex-wrap:wrap" }, ...Object.entries(ITYPE).map(([t, lab]) => h("button", { class: "btn sec2 small", id: "ae-add-" + t, onclick: () => { F.items.push(aeNewItem(t, aeNextId(F))); render(); } }, "+ " + lab))));
@@ -10781,7 +10951,7 @@ VIEWS.asgedit = function (arg) {
 };
 // 5.0 editing helpers
 function aeSnap(F) { const o = Object.assign({}, F); ["step", "all", "orig", "chs", "n", "L", "key"].forEach(k => delete o[k]); return JSON.stringify(o); }
-function aeContent(b) { return JSON.stringify([b.title || "", b.instructions || "", b.qids || [], (b.items || []).map(it => [it.type, it.stem, it.points, it.answer, it.options, it.value, it.unit, it.smiles]), b.points || {}, b.pool_draw || null, !!b.shuffle]); }
+function aeContent(b) { return JSON.stringify([b.title || "", b.instructions || "", b.qids || [], (b.items || []).map(it => [it.type, it.stem, it.points, it.answer, it.options, it.value, it.unit, it.smiles, it.left, it.right, it.pairs, it.min_words, it.max_words]), b.points || {}, b.pool_draw || null, !!b.shuffle]); }
 function aeSubmitted(j) { return (j.roster || []).reduce((n, r) => n + ((r.attempts || []).some(x => x.status !== "in_progress") ? 1 : 0), 0); }
 function aeRegradeBox(n, run) {
   const m = h("div", { class: "modal", id: "ae-regrade" }, h("div", { class: "box" }, h("h3", { style: "margin-top:0;color:var(--navy)" }, n + " student" + (n === 1 ? " has" : "s have") + " already submitted"),
@@ -11087,6 +11257,8 @@ VIEWS.asggrade = function (arg) {
       if ((it.type === "mc" || it.type === "tf") && it.options) c.appendChild(h("div", { class: "muted" }, "Correct: " + it.options[it.answer]));
       if (it.type === "ma" && it.options) c.appendChild(h("div", { class: "muted" }, "Correct: " + (it.answers || []).map(k => it.options[k]).join("; ")));
       if (it.type === "eq" && it.equation) c.appendChild(h("div", { class: "muted" }, "Key: ", h("span", { html: chemFormat(it.equation) })));
+      if (it.type === "match" && it.left) c.appendChild(h("div", { class: "muted" }, "Key: " + it.left.map((l, k) => l + " → " + (it.right || [])[(it.pairs || [])[k]]).join("; ")));
+      if (it.type === "essay" && (it.min_words || it.max_words)) c.appendChild(h("div", { class: "muted" }, "Word limits: " + [it.min_words ? "at least " + it.min_words : "", it.max_words ? "at most " + it.max_words : ""].filter(Boolean).join(", ")));
       if (it.rubric) c.appendChild(h("div", { class: "muted", style: "white-space:pre-wrap;margin-top:4px" }, "Rubric: " + it.rubric));
       c.appendChild(h("div", { style: "margin-top:4px" }, res.status === "pending" ? h("b", {}, "⏳ Needs your grade") : h("span", {}, (ov ? "Your grade: " : "Auto: ") + res.pts + " / " + res.max), res.notes && res.notes.length && !ov ? h("span", { class: "muted" }, " · " + res.notes.join("; ")) : null));
       const pin = h("input", { class: "field", id: "gr-pts-" + it.id, type: "number", min: "0", max: String(res.max), step: "0.25", placeholder: res.status === "pending" ? "points" : "auto " + res.pts, style: "max-width:110px", "aria-label": "Points for question " + (i + 1) });
@@ -12188,6 +12360,7 @@ async function asgReview(a, tz) {
         else d.appendChild(h("div", { class: "muted" }, "Your answer: ", asgAnswerView(it, mine)));
         if (it && it.type === "num" && it.value != null) d.appendChild(h("div", {}, "Correct: ", h("b", { html: chemFormat(String(it.value) + (it.unit ? " " + it.unit : "")) })));
         if (it && it.type === "eq" && it.equation) d.appendChild(h("div", {}, "Correct: ", h("b", { html: chemFormat(it.equation) })));
+        if (it && it.type === "match" && it.pairs) d.appendChild(h("div", {}, "Correct: ", h("b", {}, it.left.map((l, k) => l + " → " + it.right[it.pairs[k]]).join("; "))));
         if (it && it.type === "struct" && it.smiles) { try { d.appendChild(h("div", {}, "Correct: ", h("b", { html: chemFormat(seFormula(seParseSmiles(it.smiles))) }), " (SMILES " + it.smiles + ")")); } catch (e) {} }
         if (res && res.pts != null) d.appendChild(h("div", { class: "rv-pts" }, h("b", {}, res.pts + "/" + res.max + " pts"), res.notes && res.notes.length ? " · " + res.notes.join("; ") : ""));
         else if (res && res.status === "pending") d.appendChild(h("div", { class: "muted" }, "⏳ Waiting for your instructor"));
@@ -12198,7 +12371,7 @@ async function asgReview(a, tz) {
   } catch (e) { toast("❌ " + e.message); }
 }
 /* ---------- Phase I: instructor questions in the graded quiz ---------- */
-const ITYPE = { num: "🔢 Numeric answer", struct: "✏️ Draw a structure", short: "📝 Short written answer", mc: "🔘 Multiple choice", tf: "✅ True / false", ma: "☑️ Multiple answer", eq: "⚗️ Chemical equation" };
+const ITYPE = { num: "🔢 Numeric answer", struct: "✏️ Draw a structure", short: "📝 Short written answer", mc: "🔘 Multiple choice", tf: "✅ True / false", ma: "☑️ Multiple answer", eq: "⚗️ Chemical equation", match: "🔗 Matching", essay: "🖋️ Essay" };
 function asgPseudo(it) { return { id: it.id, custom: it, q: it.stem, o: it.type === "mc" || it.type === "tf" ? it.options || ["True", "False"] : [], a: -1, L: 2, tp: ITYPE[it.type] || "Question", ch: null, s: "" }; }
 function asgAnswerView(it, v) {
   if (v == null || v === "") return h("i", {}, "no answer");
@@ -12207,6 +12380,8 @@ function asgAnswerView(it, v) {
   if (it.type === "mc" || it.type === "tf") return h("b", {}, (it.options || ["True", "False"])[v] || "—");
   if (it.type === "ma") return h("b", {}, (Array.isArray(v) ? v : [v]).map(k => (it.options || [])[k]).filter(Boolean).join("; ") || "—");
   if (it.type === "eq") return h("b", { html: chemFormat(String(v)) });
+  if (it.type === "match") return h("span", {}, (it.left || []).map((l, k) => l + " → " + (Array.isArray(v) && v[k] >= 0 ? (it.right || [])[v[k]] : "—")).join("; "));
+  if (it.type === "essay") { const w = String(v).trim().split(/\s+/).filter(Boolean).length; return h("span", { style: "white-space:pre-wrap" }, String(v), h("small", { class: "muted", style: "display:block" }, w + " words")); }
   return h("span", { style: "white-space:pre-wrap" }, String(v));
 }
 function customAnswerUI(card, Z, q) {
@@ -12221,6 +12396,22 @@ function customAnswerUI(card, Z, q) {
     const cnt = h("div", { class: "muted", style: "font-size:12px;text-align:right" }, (ta.value.length) + " / 4000");
     ta.addEventListener("input", () => { set(ta.value); cnt.textContent = ta.value.length + " / 4000"; });
     card.appendChild(ta); card.appendChild(cnt); card.appendChild(h("div", { class: "muted", style: "font-size:13px" }, "Your instructor grades this answer."));
+  } else if (it.type === "essay") {
+    const ta = h("textarea", { class: "field", id: "ga-essay", rows: "12", maxlength: "20000", "aria-label": "Your essay", style: "width:100%;font:inherit" }); ta.value = cur || "";
+    const lim = [it.min_words ? "at least " + it.min_words : "", it.max_words ? "at most " + it.max_words : ""].filter(Boolean).join(" and ");
+    const cnt = h("div", { class: "muted", id: "ga-essay-n", role: "status", "aria-live": "polite", style: "font-size:12px;text-align:right" });
+    const upd = () => { const w = ta.value.trim().split(/\s+/).filter(Boolean).length; cnt.textContent = w + " word" + (w === 1 ? "" : "s") + (lim ? " (write " + lim + " words)" : ""); cnt.style.color = (it.max_words && w > it.max_words) || (it.min_words && w && w < it.min_words) ? "var(--bad)" : ""; };
+    ta.addEventListener("input", () => { set(ta.value); upd(); }); upd();
+    card.appendChild(ta); card.appendChild(cnt); card.appendChild(h("div", { class: "muted", style: "font-size:13px" }, "Your instructor grades this essay."));
+  } else if (it.type === "match") {
+    const ans = Array.isArray(cur) ? cur.slice() : (it.left || []).map(() => -1);
+    const order = (it.right || []).map((_, m) => m); { let h0 = 0; for (const ch of String(it.id) + (S.sid || "")) h0 = (h0 * 31 + ch.charCodeAt(0)) | 0; for (let k = order.length - 1; k > 0; k--) { h0 = (h0 * 1103515245 + 12345) | 0; const j = Math.abs(h0) % (k + 1); [order[k], order[j]] = [order[j], order[k]]; } }
+    card.appendChild(h("div", { class: "muted", style: "font-size:13px" }, "Choose the right match for each item." + ((it.right || []).length > (it.left || []).length ? " Some choices aren't used." : "")));
+    const grp = h("div", { id: "ga-match", role: "group", "aria-label": "Matching" });
+    (it.left || []).forEach((l, k) => { const sel = h("select", { class: "field", id: "ga-m-" + k, "aria-label": "Match for " + l, style: "flex:1 1 200px;margin:0", onchange: e => { ans[k] = +e.target.value; set(ans.some(x => x >= 0) ? ans.slice() : null); } },
+        h("option", { value: "-1" }, "Choose…"), ...order.map(m => h("option", { value: m, selected: ans[k] === m ? "" : null }, (it.right || [])[m])));
+      grp.appendChild(h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px;border:1px solid var(--hair);border-radius:10px;margin:6px 0" }, h("label", { for: sel.id, style: "flex:1 1 200px" }, h("b", {}, "ABCDEFGHIJ"[k] + ". "), h("span", { html: chemFormat(l) })), sel)); });
+    card.appendChild(grp);
   } else if (it.type === "ma") {
     const pick = new Set(Array.isArray(cur) ? cur : []);
     card.appendChild(h("div", { class: "muted", style: "font-size:13px" }, "Choose every correct answer."));
