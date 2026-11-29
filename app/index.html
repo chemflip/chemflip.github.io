@@ -739,12 +739,17 @@ function renderSide() {
   if (T0) {   // 5.0: instructors get their own navigation
     grStart();
     g1.appendChild(navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }));
-    g1.appendChild(navItem("teach", "teach", "My classes", reset("teach"), { on: ["teach", "cls", "newtest", "ctest", "student"].includes(v) }));
-    g1.appendChild(navItem("grades", "chart", "Grades", reset("grades"), { on: ["grades", "gradebook", "asggrade"].includes(v), count: S.grBadge || "", hot: !!S.grBadge }));
-    g1.appendChild(navItem("qbank", "book", "Question bank", reset("qbank"), { on: v === "qbank" }));
+    // 5.0 (spec Part 18): Courses | Assignments | Quizzes & Exams | Lab Reports | Gradebook | Students | Calendar | Notifications, then the rest
+    const ak = v === "acts" ? (((stack[stack.length - 1] || {}).arg) || {}).kind : null;
+    g1.appendChild(navItem("teach", "teach", "Courses", reset("teach"), { on: ["teach", "cls", "newtest", "ctest", "student"].includes(v) }));
+    g1.appendChild(navItem("acts-asg", "pen", "Assignments", reset("acts", { kind: "assignment" }), { on: ak === "assignment" }));
+    g1.appendChild(navItem("acts-qe", "exam", "Quizzes & Exams", reset("acts", { kind: "qe" }), { on: ak === "qe" }));
+    g1.appendChild(navItem("acts-lab", "book", "Lab Reports", reset("acts", { kind: "lab" }), { on: ak === "lab" }));
+    g1.appendChild(navItem("grades", "chart", "Gradebook", reset("grades"), { on: ["grades", "gradebook", "asggrade"].includes(v), count: S.grBadge || "", hot: !!S.grBadge }));
+    g1.appendChild(navItem("activity", "user", "Students", reset("activity"), { on: v === "activity" }));
     g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
-    g1.appendChild(navItem("activity", "user", "Student activity", reset("activity"), { on: v === "activity" }));
     g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
+    g1.appendChild(navItem("qbank", "book", "Question bank", reset("qbank"), { on: v === "qbank" }));
     g1.appendChild(navItem("canvas", "canvas", "Canvas", reset("canvasSetup"), { on: v === "canvasSetup" }));
     g1.appendChild(navItem("games", "game", "Class games", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
     g1.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
@@ -756,15 +761,20 @@ function renderSide() {
     g2.appendChild(navItem("about", "info", "About & tips", reset("about"), { on: v === "about" }));
     side.appendChild(g2);
   } else {
+  // 5.0 (spec Part 18): My Courses | Flashcards | Practice Questions | Assignments | Quizzes & Exams | Lab Reports | My Grades | Calendar | Notifications, then the rest
+  const mk = v === "myasg" ? (((stack[stack.length - 1] || {}).arg) || {}).kind || "" : null;
   g1.appendChild(navItem("home", "home", "Home", reset("home"), { on: v === "home" }));
+  if (CFG.courses.length > 1) g1.appendChild(navItem("mycourses", "book", "My Courses", courseSheet, {}));
   g1.appendChild(navItem("flash", "book", "Flashcards", reset("flash"), { on: v === "flash" }));
   g1.appendChild(navItem("practice", "pen", "Practice Questions", reset("practice"), { on: v === "practice" || v === "chapter" }));
+  g1.appendChild(navItem("myasg", "exam", "Assignments", reset("myasg"), { on: mk === "" }));
+  g1.appendChild(navItem("myasg-qe", "exam", "Quizzes & Exams", reset("myasg", { kind: "qe" }), { on: mk === "qe" }));
+  g1.appendChild(navItem("myasg-lab", "pen", "Lab Reports", reset("myasg", { kind: "lab" }), { on: mk === "lab" }));
+  g1.appendChild(navItem("mygrades", "chart", "My Grades", reset("mygrades"), { on: v === "mygrades" }));
+  g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
+  g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
   g1.appendChild(navItem("exam", "exam", "Practice exam", reset("exam"), { on: v === "exam" }));
   g1.appendChild(navItem("progress", "chart", "My progress", reset("progress"), { on: v === "progress" }));
-  g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
-  g1.appendChild(navItem("myasg", "exam", "My assignments", reset("myasg"), { on: v === "myasg" }));
-  g1.appendChild(navItem("mygrades", "chart", "My grades", reset("mygrades"), { on: v === "mygrades" }));
-  g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
   g1.appendChild(navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }));
   g1.appendChild(navItem("bm", "mark", "Bookmarks", () => { stack = [{ view: "home" }]; startList("bm"); }, { count: S.b.length || "" }));
   if (isOrg()) g1.appendChild(navItem("mechs", "pen", "Mechanisms", reset("mechs"), { on: v === "mechs" || v === "mech" }));
@@ -6745,6 +6755,36 @@ function left(ms) { if (ms <= 0) return "0:00"; const s = Math.floor(ms / 1000),
 const KIND = { assignment: "Assignment", quiz: "Quiz", test: "Test", lab: "Lab report" };
 const STATE = { open: ["Open", "ok"], late: ["Late — still accepted", "warn"], closed: ["Closed", "bad"], not_open: ["Not open yet", ""] };
 
+/* ----- 5.0 instructor: every class's Assignments, Quizzes & Exams or Lab Reports in one list (spec Part 18) ----- */
+VIEWS.acts = function (arg) {
+  const kind = (arg && arg.kind) || "", F = VIEWS.acts.F || (VIEWS.acts.F = { cls: "" });
+  document.getElementById("title").textContent = ACT_TITLES[kind] === "Homework" ? "Assignments" : ACT_TITLES[kind];
+  if (!isTeacher()) { app.appendChild(h("div", { class: "card", id: "acts-locked" }, h("b", {}, "Instructors only"))); return; }
+  if (!DB || !DB.live) { notConnected(); return; }
+  app.appendChild(actChips(kind, k => { stack[stack.length - 1] = { view: "acts", arg: { kind: k } }; render(); }, "acts-kind"));
+  const box = h("div", { id: "acts-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
+  (async () => {
+    try { await loadCourses(); } catch (e) {}
+    const ks = (S.tclasses || []).slice(0, 30), rows = [];
+    const per = await Promise.all(ks.map(k => asgCall({ action: "list", class_code: k.code }).then(j => ({ k, j })).catch(e => ({ k, err: e.message }))));
+    per.forEach(({ k, j }) => { if (j) j.assignments.forEach(a => { if (!kind || ACT_KINDS[kind].includes(a.kind)) rows.push({ a, k, tz: j.tz || localTz() }); }); });
+    box.innerHTML = "";
+    if (!ks.length) { box.appendChild(h("div", { class: "card", id: "acts-noclass" }, h("b", {}, "No classes yet"), h("p", { class: "muted" }, "Create a class first; then add homework, quizzes, exams and lab reports to it."), h("button", { class: "btn", id: "acts-teach", onclick: () => go("teach") }, "Open Courses"))); return; }
+    const cs = h("select", { class: "field", id: "acts-cls", "aria-label": "Class", style: "max-width:320px" }, h("option", { value: "" }, "All classes"), ...ks.map(k => h("option", { value: k.code, selected: F.cls === k.code ? "" : null }, k.name)));
+    const add = h("button", { class: "btn small", id: "acts-new", onclick: () => { const code = F.cls || (ks.length === 1 ? ks[0].code : ""); if (code) go("cls", code); else { toast("Choose the class first."); cs.focus(); } } }, "+ New in a class");
+    box.appendChild(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" }, cs, add));
+    const list = h("div", { id: "acts-list" }); box.appendChild(list);
+    const paint = () => { list.innerHTML = ""; const L = rows.filter(r => !F.cls || r.k.code === F.cls).sort((x, y) => (Date.parse(y.a.due_at) || 0) - (Date.parse(x.a.due_at) || 0));
+      list.appendChild(h("p", { class: "muted", id: "acts-count", style: "font-size:13px" }, L.length + " " + (kind ? ACT_TITLES[kind].toLowerCase() : "activities") + (F.cls ? "" : " across " + ks.length + " class" + (ks.length > 1 ? "es" : ""))));
+      if (!L.length) { list.appendChild(h("div", { class: "card muted", id: "acts-none" }, "None yet. Open a class and add one; it appears here.")); return; }
+      L.forEach((r, i) => list.appendChild(h("div", { class: "card asgc", id: "acts-" + i, style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        h("div", { style: "flex:1 1 260px" }, h("b", {}, KIND[r.a.kind] + ": " + r.a.title), h("div", { class: "muted", style: "font-size:13px" }, r.k.name + " · due " + fmtTz(r.a.due_at, r.tz) + (r.a.published === false ? " · hidden from students" : "") + (r.a.submitted != null ? " · " + r.a.submitted + " submitted" : ""))),
+        h("button", { class: "btn sec2 small", id: "acts-open-" + i, onclick: () => go("asgdetail", { id: r.a.id, code: r.k.code }) }, "Open"),
+        h("button", { class: "btn ghost small", id: "acts-cls-" + i, onclick: () => go("cls", r.k.code) }, "Class")))); };
+    cs.onchange = () => { F.cls = cs.value; paint(); }; paint();
+    per.filter(x => x.err).forEach(x => box.appendChild(h("p", { class: "muted" }, "⚠️ " + x.k.name + ": " + x.err)));
+  })();
+};
 /* ----- instructor: list in the class screen ----- */
 function teacherAsg(c, done) {
   Promise.all([asgCall({ action: "list", class_code: c.code }), xCall({ op: "act", action: "archived", class_code: c.code }).catch(() => null)]).then(([j, ar]) => {
@@ -7365,12 +7405,18 @@ function groupSheet(a, j) {
 }
 
 /* ----- student: my assignments, take, submit, review ----- */
-VIEWS.myasg = function () {
-  document.getElementById("title").textContent = "My assignments";
+const ACT_KINDS = { assignment: ["assignment"], qe: ["quiz", "test"], lab: ["lab"] };
+const ACT_TITLES = { "": "Assignments", assignment: "Homework", qe: "Quizzes & Exams", lab: "Lab Reports" };
+function actChips(cur, go2, idp) { return h("div", { class: "btnrow", id: idp, role: "group", "aria-label": "Show", style: "flex-wrap:wrap;margin:0 0 8px" }, ...[["", "All"], ["assignment", "Homework"], ["qe", "Quizzes & Exams"], ["lab", "Lab Reports"]].map(([k, t]) => h("button", { class: "btn small " + (k === cur ? "" : "ghost"), "aria-pressed": k === cur ? "true" : "false", id: idp + "-" + (k || "all"), onclick: () => go2(k) }, t))); }
+VIEWS.myasg = function (arg) {
+  const kind = (arg && arg.kind) || "", keep = kind ? a => ACT_KINDS[kind].includes(a.kind) : () => true;
+  document.getElementById("title").textContent = kind ? ACT_TITLES[kind] : "My assignments";
   const c = myClass(); if (!c) { app.appendChild(h("div", { class: "card" }, h("b", {}, "Join your class first"), h("p", { class: "muted" }, "Your instructor's assignments appear here after you join with the class code."), h("button", { class: "btn", onclick: () => go("classes") }, "Join a class"))); return; }
   const box = h("div", { id: "ma-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
   asgCall({ action: "mine", class_code: c.code }).then(j => {
     const tz = j.tz || localTz(); box.innerHTML = ""; S.asgCount = j.assignments.filter(a => a.state === "open" || a.state === "late").length; save();
+    box.appendChild(actChips(kind, k => { stack[stack.length - 1] = { view: "myasg", arg: k ? { kind: k } : undefined }; render(); }, "ma-kind"));
+    if (kind) { const all = j.assignments; j = Object.assign({}, j, { assignments: all.filter(keep) }); if (!j.assignments.length && all.length) box.appendChild(h("div", { class: "card muted", id: "ma-none-kind" }, "No " + ACT_TITLES[kind].toLowerCase() + " in " + c.name + " yet.")); }
     box.appendChild(h("p", { class: "muted", id: "ma-tz" }, "Times are shown in your class's time zone (" + tz.replace(/_/g, " ") + "). Deadlines are checked by ChemFlip's server, so changing your device clock doesn't change them."));
     if (!j.assignments.length) box.appendChild(h("div", { class: "card muted" }, "No graded assignments yet."));
     { const rc = receiptsCard(); if (rc) box.appendChild(rc); }
