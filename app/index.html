@@ -467,6 +467,69 @@ header.top{background:var(--side)}
 @media (max-width:640px){.pghero{min-height:0;padding:14px 16px}.pghero .art{display:none}.pghero .ph-h{font-size:21px}.pghero .pi{flex-basis:42px;height:42px}}
 @media (min-width:1000px){body.shell.hashero header.top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;flex:none}}
 @media print{.pghero{display:none}}
+
+/* 5.0 redesign part 2: instructor dashboard (mockups 08/14) */
+.ihstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 16px}#su-stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.ihstat{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);border:1px solid var(--hair)}
+.ihstat .di{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:#EEE7FD;color:#5B21B6;flex:0 0 auto}
+.ihstat:nth-child(2) .di{background:#DBE8FD;color:#1D4ED8}.ihstat:nth-child(3) .di{background:#D3F2E2;color:#15803D}.ihstat:nth-child(4) .di{background:#FDE7CC;color:#B45309}.ihstat:nth-child(5) .di{background:#FAD9E8;color:#BE185D}
+.ihstat b{display:block;font-size:24px;line-height:1.1;color:var(--navy)}.ihstat span{font-size:13px;color:var(--grey)}
+[data-theme=dark] .ihstat .di{background:rgba(255,255,255,.1);color:#fff}
+.ihgrid{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:1100px){.ihgrid{grid-template-columns:minmax(0,1fr) 340px}.ihgrid .dash{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+.ihside{display:flex;flex-direction:column;gap:16px}@media (max-width:1099px){.ihside{order:-1}}@media (max-width:520px){#ih-stats .ihstat:last-child{grid-column:1/-1}}.ihside .card,.ihrow .card{margin:0}
+.ihph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.ihph h3{margin:0;font-size:17px;color:var(--navy)}
+.ihph .linkbtn{color:var(--teal);font-weight:600;text-decoration:none;font-size:13px}
+.ihcls .main{align-items:center;gap:10px}
+.ihdot{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;flex:0 0 auto}
+.ihdot.sm{width:10px;height:10px;border-radius:50%}
+.c0{background:#E4D9FB;color:#5B21B6}.c1{background:#FAD9E8;color:#BE185D}.c2{background:#DBE8FD;color:#1D4ED8}.c3{background:#FDE7CC;color:#B45309}.c4{background:#D3F2E2;color:#15803D}.c5{background:#E2E8F0;color:#334155}
+.ihdot.sm.c0,.ihcolbar .c0{background:#7C3AED}.ihdot.sm.c1,.ihcolbar .c1{background:#DB2777}.ihdot.sm.c2,.ihcolbar .c2{background:#2563EB}.ihdot.sm.c3,.ihcolbar .c3{background:#D97706}.ihdot.sm.c4,.ihcolbar .c4{background:#16A34A}.ihdot.sm.c5,.ihcolbar .c5{background:#475569}
+.ihmeter{display:flex;align-items:center;gap:8px;margin-top:5px}.ihbar{flex:1;height:7px;border-radius:9px;background:var(--hair);overflow:hidden}.ihbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--teal),var(--side))}
+.ihpct{font-size:13px;font-weight:600;color:var(--navy);min-width:38px;text-align:right}
+.ihrow{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}@media (min-width:900px){.ihrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ihli{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--hair);padding:9px 2px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.ihli:first-child{border-top:0}.ihli:hover .ihlt b{text-decoration:underline}
+.ihlt{flex:1;min-width:0;display:flex;flex-direction:column}.ihlt b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.ihlt small,.ihwhen{font-size:12px;color:var(--grey)}.ihwhen{flex:0 0 auto;text-align:right;max-width:120px}
+.ihic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:#EEE7FD;color:#5B21B6;flex:0 0 auto}.ihic.warn{background:#FDE7CC;color:#B45309}
+[data-theme=dark] .ihic{background:rgba(255,255,255,.1);color:#fff}
+.ihchart{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:6px}
+.ihcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}
+.ihcolbar{flex:1;width:100%;max-width:56px;display:flex;align-items:flex-end;background:var(--hair);border-radius:10px 10px 4px 4px}
+.ihcolbar span{display:flex;align-items:flex-start;justify-content:center;width:100%;border-radius:10px 10px 4px 4px;color:#fff;font-size:12px;font-weight:700;padding-top:5px;min-height:22px}
+.ihcol small{margin-top:6px;font-size:12px;color:var(--grey);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+
+.anndim{position:fixed;inset:0;background:rgba(20,10,50,.45);z-index:60}
+.annpop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;background:var(--card);color:var(--ink);border-radius:20px;z-index:61;box-shadow:0 20px 60px rgba(30,10,80,.35)}
+.annhd{display:flex;align-items:center;gap:10px;padding:16px 18px;background:linear-gradient(110deg,var(--side),var(--teal));color:#fff;border-radius:20px 20px 0 0}
+.annhd h2{margin:0;font-size:20px;flex:1;color:#fff}.annx{background:rgba(255,255,255,.18);border:0;color:#fff;width:36px;height:36px;border-radius:10px;font-size:16px;cursor:pointer}
+.annbd{padding:16px 18px 6px}.annbd h3{font-size:15px;margin:10px 0 6px;color:var(--navy)}
+.annitem{background:var(--chip);border-radius:12px;padding:10px 12px;margin-bottom:10px}.annitem p{margin:4px 0 0;white-space:pre-wrap}
+.annlist{list-style:none;margin:0;padding:0}.annlist li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--hair)}.annlist li:first-child{border-top:0}
+.annurgent{color:#B42318;font-weight:600}[data-theme=dark] .annurgent{color:#FCA5A5}
+.annft{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px 16px;flex-wrap:wrap}
+
+.msgtabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.msgtab{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:9px 16px;font:inherit;font-weight:600;color:var(--navy);cursor:pointer}.msgtab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.msgwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.msgwrap>*,.reswrap>*,.grpwrap>*,.ihgrid>*,.ihrow>*{min-width:0}@media (min-width:900px){.msgwrap{grid-template-columns:340px minmax(0,1fr)}}.msgwrap .card{margin:0}
+.msgctl{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.msgitem{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;border-radius:12px;padding:10px;text-align:left;font:inherit;color:inherit;cursor:pointer}.msgitem:hover{background:var(--chip)}.msgitem.on{background:var(--chip);box-shadow:inset 3px 0 0 var(--teal)}
+.msgitem.un .msgsub{font-weight:700}.msgav{flex:0 0 36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.msgtx{flex:1;min-width:0;display:flex;flex-direction:column}.msgtx small{color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.msgtop{display:flex;justify-content:space-between;gap:6px}.msgsub{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.msghd h2{margin:0;font-size:19px;color:var(--navy)}
+.msgbubbles{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding:6px 2px}
+.msgb{align-self:flex-start;max-width:85%;background:var(--chip);border-radius:14px 14px 14px 4px;padding:10px 12px}.msgb.me{align-self:flex-end;background:#EEE7FD;border-radius:14px 14px 4px 14px}[data-theme=dark] .msgb.me{background:#3B2A6B}
+.msgbh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.msgbh small{color:var(--grey)}.msgbt{white-space:pre-wrap;margin-top:4px}
+.msgreply{margin-top:10px}.msgft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.msgitem .cnt{background:#DC2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:700;align-self:center}.msgempty{text-align:center;padding:40px 10px;color:var(--teal)}
+
+.reswrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}@media (min-width:1000px){.reswrap{grid-template-columns:240px minmax(0,1fr) 260px}}.reswrap .card{margin:0}
+.resfold{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:10px;padding:8px 10px;font:inherit;color:inherit;text-align:left;cursor:pointer}.resfold:hover,.resfold.on{background:var(--chip)}.resfold.on{font-weight:700;color:var(--navy)}.resfold small{color:var(--grey)}
+.resup{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.resup .field{flex:1 1 180px;margin:0}
+#res-table tr.on td{background:var(--chip)}.resbig{font-size:56px;text-align:center;padding:10px 0;background:var(--chip);border-radius:14px;margin-bottom:10px}
+
+.grpwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}@media (min-width:1000px){.grpwrap{grid-template-columns:minmax(0,1fr) 300px}}.grpwrap .card{margin:0}.grpside{display:flex;flex-direction:column;gap:14px}
+#grp-disc h3,#grp-info h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.grpmem{list-style:none;margin:0;padding:0}.grpmem li{display:flex;gap:8px;align-items:center;padding:5px 0}.grpmem .msgav{flex-basis:28px;height:28px;font-size:13px}
+.grpnote{background:var(--chip);font-size:14px}.grppost{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--hair)}
 </style>
 </head>
 <body>
@@ -756,6 +819,9 @@ function render() {
 
 /* ================= ChemFlip 5 design system: icons, sidebar, emoji-free chrome ================= */
 const ICO = {
+  folder: '<path d="M2.5 6A1.5 1.5 0 0 1 4 4.5h3.5l1.5 2h7A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  msg: '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h11A1.5 1.5 0 0 1 17 5.5v7a1.5 1.5 0 0 1-1.5 1.5H8l-4 3v-3h0.5A1.5 1.5 0 0 1 3 12.5z"/><path d="M6.5 8h7M6.5 10.5h4.5"/>',
+  flask: '<path d="M8 3h4M8.5 3v5L4 16a1.4 1.4 0 0 0 1.2 2h9.6A1.4 1.4 0 0 0 16 16l-4.5-8V3"/><path d="M6 13h8"/>',
   home: '<path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/>',
   grid: '<rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/>',
   exam: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',
@@ -834,6 +900,9 @@ function renderSide() {
     g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
     g1.appendChild(navItem("reports", "chart", "Reports", reset("grades", { tab: "stats" }), { on: v === "grades" && VIEWS.grades.tab === "stats" }));
     g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
+    g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
+    g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
+    g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
     g1.appendChild(navItem("canvas", "canvas", "Canvas", reset("canvasSetup"), { on: v === "canvasSetup" }));
     g1.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
     side.appendChild(g1);
@@ -858,6 +927,9 @@ function renderSide() {
   g1.appendChild(navItem("mygrades", "chart", "My Grades", reset("mygrades"), { on: v === "mygrades" }));
   g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
   g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
+  g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
+  g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
+  g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
   g1.appendChild(navItem("exam", "exam", "Practice Quiz", reset("exam"), { on: v === "exam" }));
   g1.appendChild(navItem("progress", "chart", "My progress", reset("progress"), { on: v === "progress" }));
   g1.appendChild(navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }));
@@ -881,7 +953,7 @@ function renderSide() {
 }
 // App Mode: Student | Instructor (approved design). Instructor mode still needs a verified instructor; the server checks every instructor action.
 // Approved design: a purple banner with the page name at the top of the main screens (decorative flasks drawn here, original artwork)
-const HERO = { myasg: ["exam", "View, complete and track your course work."], practice: ["pen", "Practice concepts, take quizzes and test your knowledge."], flash: ["book", "Flip, self-quiz and remember key concepts."],
+const HERO = { mygroup: ["users", "Discuss, ask questions and work together with your group."], res: ["folder", "Slides, worksheets, lab materials and answer keys for your class."], msgs: ["msg", "Messages with your class, and class announcements."], myasg: ["exam", "View, complete and track your course work."], practice: ["pen", "Practice concepts, take quizzes and test your knowledge."], flash: ["book", "Flip, self-quiz and remember key concepts."],
   mygrades: ["chart", "Your grades, feedback and results in one place."], progress: ["chart", "Your mastery by chapter and topic."], exam: ["exam", "Build your own quiz. Practice only: it is not graded."],
   teach: ["teach", "Manage your courses, students and activities."], qbank: ["book", "Browse, create and organize chemistry questions."], grades: ["chart", "Grade submissions and track performance."],
   activity: ["users", "Rosters, groups and each student's progress."], calendar: ["cal", "Every deadline in one place."], notices: ["bell", "Messages, announcements and reminders."],
@@ -1012,6 +1084,10 @@ VIEWS.home = function () {
       h("div", { class: "stat" }, h("dt", {}, "Accuracy"), h("dd", {}, pct(ok, done) + "%")),
       h("div", { class: "stat" }, h("dt", {}, "Day streak"), h("dd", { class: "streak" }, String(st))),
       h("div", { class: "stat" }, h("dt", {}, "To review"), h("dd", {}, String(S.w.length))))));
+  // 5.0 redesign part 2 (approved mockup 28): class-work stat row for students in a class; filled from the Upcoming data
+  if (!T && (S.cls || (S.myCls && S.myCls.list && S.myCls.list.length))) { const row = h("section", { class: "ihstats", id: "su-stats", "aria-label": "My classes at a glance" });
+    [["classes", "grid", "My classes"], ["week", "cal", "Due this week"], ["exams", "exam", "Upcoming exams"], ["avg", "chart", "Average grade"]].forEach(([id, ic, l]) => row.appendChild(h("div", { class: "ihstat" }, h("span", { class: "di", "aria-hidden": "true" }, ico(ic, 22)), h("div", {}, h("b", { id: "su-s-" + id }, "—"), h("span", {}, l)))));
+    app.appendChild(row); setTimeout(suFill, 0); }
   if (!prem) app.appendChild(h("div", { class: "card", style: "display:flex;gap:14px;align-items:center;flex-wrap:wrap" }, h("div", { style: "flex:1 1 240px" }, h("b", {}, (S.trial && !storeFlavor()) ? "Unlock every chapter" : "Try Premium free for 7 days"),
     h("div", { class: "muted" }, "All " + total + " questions in " + course().name + ", with worked solutions.")), h("button", { class: "btn gold", id: "go-premium", onclick: () => go("premium") }, (S.trial && !storeFlavor()) ? "See Premium" : "Start free trial")));
   { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
@@ -1081,7 +1157,7 @@ VIEWS.home = function () {
     const grid = h("div", { class: "hgrid", id: "home-grid" }), main = h("div", { class: "hmain" }), side = h("div", { class: "hside" });
     while (app.firstChild) main.appendChild(app.firstChild);
     const up = upcomingPanel(); if (up) side.appendChild(up); grid.appendChild(main); grid.appendChild(side); app.appendChild(grid);
-    if (!S.dlCache || S.dlCache.who !== "s" || Date.now() - S.dlCache.at > 60e3) loadDeadlines(true).then(() => upRedraw());
+    if (!S.dlCache || S.dlCache.who !== "s" || Date.now() - S.dlCache.at > 60e3) loadDeadlines(true).then(() => { upRedraw(); annPopup(); }); else annPopup();
     upStart();
   }
 };
@@ -3085,14 +3161,15 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
+const CFM_OPS = new Set(["msg", "res", "grp"]);   // 5.0 redesign part 2: messages, resources and groups live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/cf-x", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
-  if (!XREAD.has(body.action) && body.op !== "lb" && DB.clearCache) DB.clearCache();   // only changes clear the read cache (reads and the heartbeat don't)
+  if (!XREAD.has(body.action) && body.op !== "lb" && !CFM_OPS.has(body.op) && DB.clearCache) DB.clearCache();   // only changes clear the read cache (reads and the heartbeat don't)
   return j;
 }
 function applyPay(j) {
@@ -8626,7 +8703,7 @@ function teacherAssign(c, done) {
     const due = h("input", { class: "field", id: "due", placeholder: "Due date, e.g. Fri Nov 21", style: "margin-top:8px" }); due.value = row.due || "";
     card.appendChild(h("label", { class: "f" }, "Due (optional)")); card.appendChild(due);
     card.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "save-assign", onclick: async () => {
-      try { await DB.patch("classes", "code=eq." + c.code, { announcement: ta.value.trim(), assigned: Array.from(sel).sort((a, b) => a - b), due: due.value.trim() }); sfx("ok"); toast("✅ Sent to your class"); } catch (e) { toast("Couldn't save — check your connection."); } } }, "📤 Save & send to class")));
+      try { await DB.patch("classes", "code=eq." + c.code, { announcement: ta.value.trim(), assigned: Array.from(sel).sort((a, b) => a - b), due: due.value.trim() }); if (ta.value.trim()) xCall({ op: "msg", action: "ann_log", class_code: c.code, body: ta.value.trim() }).catch(() => {}); sfx("ok"); toast("✅ Sent to your class"); } catch (e) { toast("Couldn't save — check your connection."); } } }, "📤 Save & send to class")));
     wrap.appendChild(card);
     done(wrap);
   }).catch(() => done(h("div", { class: "card muted" }, "❌ Couldn't load class settings.")));
@@ -9357,13 +9434,26 @@ VIEWS.ihome = function () {
           h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Instructor mode"))))));
   { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
   const list = S.tclasses || [];
-  const mc = h("div", { class: "card", id: "my-classes" }, h("div", { style: "display:flex;align-items:center;justify-content:space-between" }, h("b", {}, "My classes"), h("button", { class: "btn small", id: "ih-new-class", onclick: () => go("teach") }, "+ New class")));
+  // 5.0 redesign part 2 (approved mockups 08/14): stat row, My Courses with averages, teaching tools, performance, deadlines, activity, needs attention.
+  // Everything comes from gradesLoad() (the same data the Grades page uses), so nothing new is stored and students' data stays with their instructor.
+  const stats = h("section", { class: "ihstats", id: "ih-stats", "aria-label": "Teaching at a glance" });
+  const stat = (id, icon, label) => { const v = h("b", { id: "ih-s-" + id }, "—"); stats.appendChild(h("div", { class: "ihstat" }, h("span", { class: "di", "aria-hidden": "true" }, ico(icon, 22)), h("div", {}, v, h("span", {}, label)))); return v; };
+  const sv = { classes: stat("classes", "grid", "Classes"), students: stat("students", "users", "Students"), active: stat("active", "pen", "Open activities"), avg: stat("avg", "chart", "Average class score"), review: stat("review", "exam", "To review") };
+  sv.classes.textContent = String(list.length);
+  app.appendChild(stats);
+  const grid = h("div", { class: "ihgrid" }), mainCol = h("div", { class: "ihmain" }), sideCol = h("div", { class: "ihside" });
+  const mc = h("div", { class: "card ihpanel", id: "my-classes" }, h("div", { class: "ihph" }, h("h3", {}, "My classes"), h("button", { class: "btn small", id: "ih-new-class", onclick: () => go("teach") }, "+ New class")));
   if (!list.length) mc.appendChild(h("p", { class: "muted" }, "No classes yet. Create one and give students the 6-character code."));
-  list.forEach(k => { const cnt = h("span", { class: "meta", id: "cnt-" + k.code }, "Class code " + k.code);
-    mc.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "ih-cls-" + k.code, onclick: () => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); CLSTAB = 0; go("cls", k.code); } }, h("div", { style: "flex:1" }, h("div", { class: "t" }, k.name), cnt))));
-    if (DB) DB.get("members", "class_code=eq." + k.code).then(m => { const n = (m || []).filter(x => x.sid !== sid()).length; cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s"); }).catch(() => {}); });
-  app.appendChild(mc);
-  const g = h("div", { class: "dash", id: "inst-dash", role: "list" });
+  const meters = {};
+  list.forEach((k, i) => { const cnt = h("span", { class: "meta", id: "cnt-" + k.code }, "Class code " + k.code), bar = h("span", { class: "ihbar", "aria-hidden": "true" }, h("i", { style: "width:0" })), pct = h("span", { class: "ihpct", id: "ih-avg-" + k.code }, "");
+    meters[k.code] = { cnt, bar, pct };
+    mc.appendChild(h("div", { class: "ch ihcls" }, h("button", { class: "main", id: "ih-cls-" + k.code, onclick: () => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); CLSTAB = 0; go("cls", k.code); } },
+      h("span", { class: "ihdot c" + (i % 6), "aria-hidden": "true" }, ico("flask", 18)), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "t" }, k.name), cnt, h("div", { class: "ihmeter" }, bar, pct))))); });
+  sideCol.appendChild(mc);
+  const act = h("div", { class: "card ihpanel", id: "ih-activity" }, h("div", { class: "ihph" }, h("h3", {}, "Recent activity"), h("button", { class: "linkbtn", id: "ih-act-all", onclick: () => go("grades") }, "View all")));
+  const actBody = h("div", { id: "ih-act-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Submissions from your students will show here."));
+  act.appendChild(actBody); sideCol.appendChild(act);
+  const g = h("div", { class: "dash", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
   [dashCard("grades", "chart", "Grades", "Submissions to review, gradebooks, analytics", () => go("grades"), S.grBadge || null),
    dashCard("assign", "pen", "Create homework", "Homework, quizzes, exams and lab reports with open, due and lock dates", () => pickClass(toTab("graded"))),
    dashCard("deadlines", "exam", "Deadlines & extensions", "Extend for a student, a group or the class", () => pickClass(toTab("graded"))),
@@ -9377,10 +9467,65 @@ VIEWS.ihome = function () {
    dashCard("canvas", "canvas", "Canvas integration", "Connect ChemFlip to your Canvas course", () => go("canvasSetup")),
    dashCard("games", "game", "Live class games", "Host a quiz game on the projector", () => go("games")),
    dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
-  app.appendChild(h("h3", { class: "dh" }, "Teaching tools")); app.appendChild(g);
-  if ((S.tclasses || []).length && DB && DB.live && (!VIEWS.ihome.gAt || Date.now() - VIEWS.ihome.gAt > 120e3)) { VIEWS.ihome.gAt = Date.now();
-    gradesLoad().then(M => { const n = M.rows.filter(r => r.pending || !r.reviewed).length; if (n !== (S.grBadge || 0)) { S.grBadge = n; save(); if (cur().view === "home") renderSide(); } }).catch(() => {}); }
+  mainCol.appendChild(h("h3", { class: "dh" }, "Teaching tools")); mainCol.appendChild(g);
+  grid.appendChild(mainCol); grid.appendChild(sideCol); app.appendChild(grid);
+  const row = h("div", { class: "ihrow" });
+  const perf = h("div", { class: "card ihpanel", id: "ih-perf" }, h("div", { class: "ihph" }, h("h3", {}, "Class performance")), h("div", { id: "ih-perf-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Averages appear once students have graded work.")));
+  const dl = h("div", { class: "card ihpanel", id: "ih-due" }, h("div", { class: "ihph" }, h("h3", {}, "Upcoming deadlines"), h("button", { class: "linkbtn", id: "ih-due-all", onclick: () => go("calendar") }, "Calendar")), h("div", { id: "ih-due-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Nothing due yet.")));
+  const na = h("div", { class: "card ihpanel", id: "ih-attn" }, h("div", { class: "ihph" }, h("h3", {}, "Needs attention")), h("div", { id: "ih-attn-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "All clear.")));
+  row.appendChild(perf); row.appendChild(dl); row.appendChild(na); app.appendChild(row);
+  const fill = M => { if (!document.getElementById("ih-stats")) return; ihFill(M, list, sv, meters); };
+  if (VIEWS.ihome.M) fill(VIEWS.ihome.M);
+  else list.forEach(k => { if (DB) DB.get("members", "class_code=eq." + k.code).then(m => { const n = (m || []).filter(x => x.sid !== sid()).length; meters[k.code].cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s"); }).catch(() => {}); });
+  if (!list.length || !DB || !DB.live) { ["ih-act-body", "ih-perf-body", "ih-due-body", "ih-attn-body"].forEach(id => { const e = document.getElementById(id); if (e && list.length) e.replaceChildren(h("p", { class: "muted" }, "Connect to the internet to see this.")); }); }
+  if (list.length && DB && DB.live && (!VIEWS.ihome.mAt || Date.now() - VIEWS.ihome.mAt > 60e3)) { VIEWS.ihome.mAt = Date.now();
+    gradesLoad().then(M => { VIEWS.ihome.M = M; fill(M); const n = M.rows.filter(r => r.pending || !r.reviewed).length; if (n !== (S.grBadge || 0)) { S.grBadge = n; save(); if (cur().view === "home") renderSide(); } }).catch(() => { VIEWS.ihome.mAt = 0; }); }
 };
+function ihFill(M, list, sv, meters) {
+  const now = srvNow(), r1 = x => Math.round(x), byCode = new Map(M.per.filter(p => p.gb).map(p => [p.k.code, p])), avgs = [];
+  let active = 0; const due = [], attn = [], who = new Set();
+  list.forEach(k => { const p = byCode.get(k.code), m = meters[k.code]; if (!p) { if (m) m.pct.textContent = ""; return; }
+    const n = p.gb.roster.length; p.gb.roster.forEach(m => who.add(m.sid));
+    let avg = null; try { avg = gbCompute(p.gb, p.gb.settings).classAvg; } catch (e) {}
+    if (m) { m.cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s");
+      if (avg != null) { m.bar.firstChild.style.width = Math.max(2, Math.min(100, avg)) + "%"; m.pct.textContent = r1(avg) + "%"; m.bar.title = "Class average " + r1(avg) + "%"; } else m.pct.textContent = "no grades yet"; }
+    if (avg != null) avgs.push({ k, avg, n });
+    let missing = 0;
+    (p.list.assignments || []).forEach(a => { if (a.published === false) return; const d = Date.parse(a.due_at), lk = Date.parse(a.lock_at || a.due_at), op = a.open_at ? Date.parse(a.open_at) : 0;
+      if (op <= now && lk > now) active++;
+      if (d > now && d < now + 14 * 864e5) due.push({ k, a, d });
+      if (lk <= now && lk > now - 14 * 864e5) { const g = p.gb.grades[a.id] || {}; missing += Object.values(g).filter(x => x.status === "missing").length; } });
+    if (missing) attn.push({ id: "miss-" + k.code, icon: "info", text: missing + " missing submission" + (missing === 1 ? "" : "s") + " in the last 2 weeks · " + k.name, go: () => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); go("grades"); } }); });
+  const toRev = M.rows.filter(r => r.pending || !r.reviewed), pend = M.rows.filter(r => r.pending).length;
+  sv.students.textContent = String(who.size); sv.active.textContent = String(active); sv.review.textContent = String(toRev.length);
+  const allN = avgs.reduce((t, x) => t + x.n, 0); sv.avg.textContent = avgs.length ? r1(allN ? avgs.reduce((t, x) => t + x.avg * x.n, 0) / allN : avgs.reduce((t, x) => t + x.avg, 0) / avgs.length) + "%" : "—";
+  if (pend) attn.unshift({ id: "pend", icon: "pen", text: pend + " answer" + (pend === 1 ? "" : "s") + " waiting for your grading", go: () => go("grades") });
+  if (toRev.length - pend > 0) attn.push({ id: "rev", icon: "exam", text: (toRev.length - pend) + " auto-graded submission" + (toRev.length - pend === 1 ? "" : "s") + " to review", go: () => go("grades") });
+  M.per.filter(p => p.err).forEach(p => attn.push({ id: "err-" + p.k.code, icon: "info", text: p.k.name + ": couldn't load (" + p.err + ")", go: () => go("cls", p.k.code) }));
+  // performance bars
+  const pb = document.getElementById("ih-perf-body");
+  if (pb) { pb.replaceChildren(); if (!avgs.length) pb.appendChild(h("p", { class: "muted" }, "Averages appear once students have graded work."));
+    else { const ch = h("div", { class: "ihchart", role: "img", "aria-label": "Class averages: " + avgs.map(x => x.k.name + " " + r1(x.avg) + "%").join(", ") });
+      avgs.forEach((x, i) => ch.appendChild(h("div", { class: "ihcol", "aria-hidden": "true" }, h("div", { class: "ihcolbar" }, h("span", { class: "c" + (i % 6), style: "height:" + Math.max(4, Math.min(100, x.avg)) + "%" }, r1(x.avg) + "%")), h("small", {}, x.k.name))));
+      pb.appendChild(ch); } }
+  // deadlines
+  const db = document.getElementById("ih-due-body");
+  if (db) { db.replaceChildren(); due.sort((x, y) => x.d - y.d);
+    if (!due.length) db.appendChild(h("p", { class: "muted" }, "Nothing due in the next 2 weeks."));
+    due.slice(0, 6).forEach((x, i) => db.appendChild(h("button", { class: "ihli", id: "ih-due-" + i, onclick: () => { S.cls = { code: x.k.code, name: x.k.name, role: "teacher" }; save(); CLSTAB = 5; go("cls", x.k.code); } },
+      h("span", { class: "ihdot sm c" + (list.indexOf(x.k) % 6), "aria-hidden": "true" }), h("span", { class: "ihlt" }, h("b", {}, x.a.title), h("small", {}, (KIND[x.a.kind] || "Activity") + " · " + x.k.name)), h("span", { class: "ihwhen" }, fmtTz(x.a.due_at, x.a.tz))))); }
+  // recent activity
+  const ab = document.getElementById("ih-act-body");
+  if (ab) { ab.replaceChildren(); const rec = M.rows.filter(r => r.at).slice(0, 6);
+    if (!rec.length) ab.appendChild(h("p", { class: "muted" }, "Submissions from your students will show here."));
+    rec.forEach((r, i) => ab.appendChild(h("button", { class: "ihli", id: "ih-act-" + i, onclick: () => go("grades") }, h("span", { class: "ihic", "aria-hidden": "true" }, ico(r.pending ? "pen" : "exam", 16)),
+      h("span", { class: "ihlt" }, h("b", {}, r.name + " submitted " + r.title), h("small", {}, r.cname + (r.late ? " · late" : "") + (r.pending ? " · needs grading" : ""))), h("span", { class: "ihwhen" }, ihAgo(Date.parse(r.at), now))))); }
+  // needs attention
+  const nb = document.getElementById("ih-attn-body");
+  if (nb) { nb.replaceChildren(); if (!attn.length) nb.appendChild(h("p", { class: "muted", id: "ih-attn-none" }, "✅ All clear: nothing waiting for you."));
+    attn.slice(0, 6).forEach(x => nb.appendChild(h("button", { class: "ihli", id: "ih-attn-" + x.id, onclick: x.go }, h("span", { class: "ihic warn", "aria-hidden": "true" }, ico(x.icon, 16)), h("span", { class: "ihlt" }, h("b", {}, x.text))))); }
+}
+function ihAgo(t, now) { const m = Math.max(0, Math.round((now - t) / 6e4)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
 VIEWS.qbank = function () {
   if (!isTeacher()) { toast("The question bank with answers is for verified instructors."); back(); return; }
   document.getElementById("title").textContent = "Question bank";
@@ -9707,7 +9852,251 @@ function upcomingPanel() {
   box.appendChild(h("p", { class: "muted", style: "font-size:12px;margin-top:8px" }, "Times are in your time zone (" + tzL.replace(/_/g, " ") + "). Updated " + new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "; it refreshes by itself every minute."));
   return box;
 }
-function upRedraw() { const old = document.getElementById("up-panel"); if (!old) return; const nw = upcomingPanel(); if (nw) old.replaceWith(nw); }
+// 5.0 redesign part 2 (approved mockups 13/15): announcement popup when a student opens ChemFlip. It shows new class announcements and
+// this week's homework, quizzes, exams and lab reports. It appears at most once a day; "Don't show this again" hides it until something changes.
+let ANN_BUSY = false;
+async function annPopup(force) {
+  if (navigator.webdriver && !window.__annTest) return;   // automated test browsers opt in, so the older suites aren't interrupted
+  if (ANN_BUSY || isTeacher() || cur().view !== "home" || document.querySelector(".refsheet,.annpop,.tour")) return;
+  if (!force && S.annDay === today()) return;
+  ANN_BUSY = true;
+  try {
+    const ks = (await myClasses()).slice(0, 12), now = srvNow(), anns = [];
+    if (DB) for (const k of ks) { try { const r = await DB.get("classes", "code=eq." + k.code + "&select=code,name,announcement"); const a = r && r[0] && String(r[0].announcement || "").trim(); if (a) anns.push({ code: k.code, cls: r[0].name || k.name, text: a }); } catch (e) {} }
+    const c = S.dlCache && S.dlCache.who === "s" ? S.dlCache : null;
+    const soon = c ? c.items.filter(it => !it.done && Date.parse(it.due) > now && Date.parse(it.due) <= now + 7 * 864e5).sort((x, y) => Date.parse(x.due) - Date.parse(y.due)).slice(0, 5) : [];
+    if (!anns.length && !soon.length) return;
+    const key = anns.map(a => a.code + ":" + a.text).concat(soon.map(it => it.id + ":" + it.due)).join("|");
+    let hsh = 0; for (let i = 0; i < key.length; i++) hsh = (Math.imul(hsh, 31) + key.charCodeAt(i)) | 0;
+    if (!force && S.annHide === hsh) return;
+    if (cur().view !== "home" || document.querySelector(".refsheet,.annpop")) return;
+    S.annDay = today(); save();
+    const prev = document.activeElement, close = () => { if (cb.checked) { S.annHide = hsh; save(); } document.querySelectorAll(".annpop,.anndim").forEach(e => e.remove()); document.removeEventListener("keydown", esc, true); if (prev && prev.focus) prev.focus(); };
+    const esc = e => { if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "Tab") { const f = [...box.querySelectorAll("button,input")]; if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } };
+    const cb = h("input", { type: "checkbox", id: "ann-hide" });
+    const box = h("div", { class: "annpop", id: "ann-pop", role: "dialog", "aria-modal": "true", "aria-labelledby": "ann-h" },
+      h("div", { class: "annhd" }, h("span", { "aria-hidden": "true" }, ico("bell", 24)), h("h2", { id: "ann-h" }, "Announcements"), h("button", { class: "annx", id: "ann-x", "aria-label": "Close", onclick: close }, "✕")));
+    const body = h("div", { class: "annbd" });
+    anns.forEach(a => body.appendChild(h("div", { class: "annitem" }, h("b", {}, "From " + a.cls), h("p", {}, a.text.length > 600 ? a.text.slice(0, 600) + "…" : a.text))));
+    if (soon.length) { body.appendChild(h("h3", {}, "Due in the next 7 days"));
+      const ul = h("ul", { class: "annlist" }); soon.forEach(it => { const hrs = (Date.parse(it.due) - now) / 36e5;
+        ul.appendChild(h("li", {}, h("span", { class: "ihic", "aria-hidden": "true" }, ico(it.kind === "test" ? "exam" : it.kind === "lab" ? "flask" : "pen", 16)),
+          h("span", {}, h("b", {}, (new RegExp("^" + (KIND[it.kind] || "Activity"), "i").test(it.title) ? "" : (KIND[it.kind] || "Activity") + ": ") + it.title), " · " + it.cls + " · ", h("span", { class: hrs < 24 ? "annurgent" : "" }, hrs < 24 ? "Due in " + Math.max(1, Math.round(hrs)) + " h" : "Due " + fmtTz(it.due, it.tz))))); });
+      body.appendChild(ul); }
+    box.appendChild(body);
+    box.appendChild(h("div", { class: "annft" }, h("label", { class: "check", for: "ann-hide" }, cb, h("span", {}, "Don't show this again")), h("button", { class: "btn", id: "ann-ok", onclick: close }, "OK")));
+    document.body.appendChild(h("div", { class: "anndim", onclick: close })); document.body.appendChild(box);
+    document.addEventListener("keydown", esc, true); { const b = document.getElementById("ann-ok"); if (b) b.focus(); }
+  } finally { ANN_BUSY = false; }
+}
+/* ----- 5.0 redesign part 2: Messages & Announcements (approved mockup 19). Server: cf-x op "msg". ----- */
+function msgPoll() {
+  if (!DB || !DB.live || !S.profile || (msgPoll.at && Date.now() - msgPoll.at < 120e3)) return; msgPoll.at = Date.now();
+  xCall({ op: "msg", action: "unread" }).then(j => { const n = j.unread || 0; if (n !== (S.msgUnread || 0)) { S.msgUnread = n; save(); renderSide(); } }).catch(() => {});
+}
+const MSG_TABS = [["inbox", "Inbox"], ["starred", "Starred"], ["sent", "Sent"], ["archived", "Archived"], ["ann", "Announcements"]];
+const msgWhen = iso => { const d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { month: "short", day: "numeric" }); };
+VIEWS.msgs = function (arg) {
+  document.getElementById("title").textContent = "Messages";
+  const M = VIEWS.msgs.st = VIEWS.msgs.st || { tab: "inbox", cls: "", q: "", open: null, compose: false };
+  if (arg && arg.open) { M.open = arg.open; M.compose = false; arg.open = null; }
+  if (!DB || !DB.live) { app.appendChild(h("div", { class: "card muted" }, "Messages need ChemFlip's online service. Connect to the internet and try again.")); return; }
+  const tabs = h("div", { class: "msgtabs", role: "tablist", "aria-label": "Messages" });
+  MSG_TABS.forEach(([v, l]) => tabs.appendChild(h("button", { class: "msgtab" + (M.tab === v ? " on" : ""), role: "tab", id: "msg-tab-" + v, "aria-selected": M.tab === v ? "true" : "false", onclick: () => { M.tab = v; M.open = null; M.compose = false; render(); } }, l)));
+  app.appendChild(tabs);
+  const wrap = h("div", { class: "msgwrap" }), left = h("div", { class: "card msglist", id: "msg-list" }), right = h("div", { class: "card msgpane", id: "msg-pane" });
+  wrap.appendChild(left); wrap.appendChild(right); app.appendChild(wrap);
+  left.appendChild(h("p", { class: "muted" }, "Loading…"));
+  if (M.tab === "ann") { msgAnn(left, right); return; }
+  xCall({ op: "msg", action: "list" }).then(j => {
+    M.data = j; if ((j.unread || 0) !== (S.msgUnread || 0)) { S.msgUnread = j.unread || 0; save(); renderSide(); }
+    left.replaceChildren();
+    left.appendChild(h("button", { class: "btn wide", id: "msg-new", onclick: () => { M.compose = true; M.open = null; msgPane(right); } }, "✏️ New message"));
+    const ctl = h("div", { class: "msgctl" });
+    if ((j.classes || []).length > 1) ctl.appendChild(h("select", { class: "field", id: "msg-cls", "aria-label": "Class", onchange: e => { M.cls = e.target.value; render(); } }, [["", "All classes"]].concat(j.classes.map(k => [k.code, k.name])).map(([v, l]) => h("option", { value: v, selected: v === M.cls ? "" : null }, l))));
+    const q = h("input", { class: "field", id: "msg-q", type: "search", placeholder: "Search messages", "aria-label": "Search messages", value: M.q });
+    q.oninput = () => { M.q = q.value; draw(); }; ctl.appendChild(q); left.appendChild(ctl);
+    const list = h("div", { id: "msg-items", role: "list", "aria-label": MSG_TABS.find(x => x[0] === M.tab)[1] }); left.appendChild(list);
+    const draw = () => { list.replaceChildren(); const nd = M.q.trim().toLowerCase();
+      const th = (j.threads || []).filter(x => (!M.cls || x.class_code === M.cls) && (M.tab === "archived" ? x.archived : !x.archived) && (M.tab !== "starred" || x.starred) && (M.tab !== "sent" || x.sent) && (!nd || (x.subject + " " + x.preview + " " + x.last_from + " " + x.class_name).toLowerCase().includes(nd)));
+      if (!th.length) list.appendChild(h("p", { class: "muted", id: "msg-empty" }, M.tab === "inbox" ? (isTeacher() ? "No messages yet. Write to a student, a group or your whole class." : "No messages yet. You can write to your instructor with New message.") : "Nothing here."));
+      th.forEach(x => list.appendChild(h("button", { class: "msgitem" + (x.unread ? " un" : "") + (M.open === x.id ? " on" : ""), role: "listitem", id: "msg-t-" + x.id, onclick: () => { M.open = x.id; M.compose = false; x.unread = 0; draw(); msgPane(right); } },
+        h("span", { class: "msgav", "aria-hidden": "true" }, (x.last_from || "?").slice(0, 1).toUpperCase()),
+        h("span", { class: "msgtx" }, h("span", { class: "msgtop" }, h("b", {}, x.last_from), h("small", {}, msgWhen(x.last_at))), h("span", { class: "msgsub" }, x.subject), h("small", {}, x.class_name + " · " + x.preview)),
+        x.unread ? h("span", { class: "cnt hot", "aria-label": x.unread + " unread" }, String(x.unread)) : null, x.starred ? h("span", { "aria-label": "Starred" }, "★") : null))); };
+    draw(); msgPane(right);
+  }).catch(e => { left.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)); });
+};
+function msgPane(right) {
+  const M = VIEWS.msgs.st; right.replaceChildren();
+  if (M.compose) { msgCompose(right); return; }
+  if (!M.open) { right.appendChild(h("div", { class: "msgempty" }, h("span", { "aria-hidden": "true" }, ico("msg", 40)), h("p", { class: "muted" }, "Choose a conversation, or start a new message."))); return; }
+  right.appendChild(h("p", { class: "muted" }, "Loading…"));
+  xCall({ op: "msg", action: "thread", id: M.open }).then(j => { right.replaceChildren(); const T = j.thread;
+    const star = h("button", { class: "btn ghost small", id: "msg-star", "aria-pressed": T.starred ? "true" : "false", onclick: async () => { await xCall({ op: "msg", action: "flag", id: T.id, starred: !T.starred }); render(); } }, T.starred ? "★ Starred" : "☆ Star");
+    const arch = h("button", { class: "btn ghost small", id: "msg-arch", onclick: async () => { await xCall({ op: "msg", action: "flag", id: T.id, archived: !T.archived }); toast(T.archived ? "Moved to Inbox" : "Archived"); VIEWS.msgs.st.open = null; render(); } }, T.archived ? "Move to Inbox" : "Archive");
+    right.appendChild(h("div", { class: "msghd" }, h("div", { style: "flex:1;min-width:0" }, h("h2", { id: "msg-subject" }, T.subject), h("small", { class: "muted" }, T.class_name + " · to " + T.to)), star, arch));
+    const box = h("div", { class: "msgbubbles", id: "msg-bubbles", role: "log", "aria-label": "Conversation" });
+    j.messages.forEach(m => box.appendChild(h("div", { class: "msgb" + (m.mine ? " me" : "") }, h("div", { class: "msgbh" }, h("b", {}, m.from), m.private ? h("span", { class: "chip" }, "Private reply") : null, h("small", {}, new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))), h("div", { class: "msgbt" }, m.body))));
+    right.appendChild(box);
+    const ta = h("textarea", { class: "field", id: "msg-reply", rows: "4", maxlength: "4000", placeholder: "Type your reply…", "aria-label": "Reply" }); ta.value = (S.msgDrafts || {})[T.id] || "";
+    ta.oninput = () => { S.msgDrafts = S.msgDrafts || {}; S.msgDrafts[T.id] = ta.value; save(); };
+    const who = T.teacher ? (T.to_kind === "teacher" ? "Your reply goes to this student." : "Your reply goes to: " + T.to + ".") : "Your reply goes to your instructor only.";
+    right.appendChild(h("div", { class: "msgreply" }, ta, h("div", { class: "msgft" }, h("small", { class: "muted" }, who), h("button", { class: "btn", id: "msg-send", onclick: async e => { const v = ta.value.trim(); if (!v) { toast("Write a reply first."); return; } e.target.disabled = true;
+      try { await xCall({ op: "msg", action: "send", reply_to: T.id, body: v }); if (S.msgDrafts) { delete S.msgDrafts[T.id]; save(); } toast("✅ Sent"); render(); } catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, "Send"))));
+    box.scrollTop = box.scrollHeight;
+  }).catch(e => { right.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)); });
+}
+function msgCompose(right) {
+  const M = VIEWS.msgs.st, ks = (M.data && M.data.classes) || [], D = S.msgDraft = S.msgDraft || {};
+  right.appendChild(h("h2", { class: "msghd", style: "margin:0 0 8px" }, "New message"));
+  if (!ks.length) { right.appendChild(h("p", { class: "muted" }, isTeacher() ? "Create a class first." : "Join your class first, then you can write to your instructor.")); return; }
+  if (!D.cls || !ks.some(k => k.code === D.cls)) D.cls = M.cls || ks[0].code;
+  const k = ks.find(x => x.code === D.cls);
+  const f = h("div", { class: "msgform" }); right.appendChild(f);
+  f.appendChild(h("label", { class: "f", for: "msg-c-cls" }, "Class"));
+  f.appendChild(h("select", { class: "field", id: "msg-c-cls", onchange: e => { D.cls = e.target.value; D.to = ""; save(); msgPane(right); } }, ks.map(x => h("option", { value: x.code, selected: x.code === D.cls ? "" : null }, x.name))));
+  const to = h("select", { class: "field", id: "msg-c-to", onchange: e => { D.to = e.target.value; save(); } });
+  f.appendChild(h("label", { class: "f", for: "msg-c-to" }, "To"));
+  if (!k.teacher) { to.appendChild(h("option", { value: "teacher" }, "My instructor")); to.disabled = true; }
+  else { to.appendChild(h("option", { value: "class:" }, "Whole class"));
+    xCall({ op: "msg", action: "people", class_code: k.code }).then(p => { p.groups.forEach(g => to.appendChild(h("option", { value: "group:" + g }, "Group: " + g))); p.students.forEach(s => to.appendChild(h("option", { value: "student:" + s.sid }, s.name))); if (D.to) to.value = D.to; }).catch(() => {}); }
+  f.appendChild(to);
+  const sub = h("input", { class: "field", id: "msg-c-sub", maxlength: "120", value: D.sub || "" }); sub.oninput = () => { D.sub = sub.value; save(); };
+  f.appendChild(h("label", { class: "f", for: "msg-c-sub" }, "Subject")); f.appendChild(sub);
+  const body = h("textarea", { class: "field", id: "msg-c-body", rows: "7", maxlength: "4000" }); body.value = D.body || ""; body.oninput = () => { D.body = body.value; save(); };
+  f.appendChild(h("label", { class: "f", for: "msg-c-body" }, "Message")); f.appendChild(body);
+  f.appendChild(h("p", { class: "muted", style: "font-size:13px" }, k.teacher ? "Students can reply to you; their replies are private to the instructors." : "Only your instructors see this message. Other students never see it."));
+  f.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost", id: "msg-c-draft", onclick: () => { save(); toast("Draft saved on this device"); } }, "Save draft"),
+    h("button", { class: "btn", id: "msg-c-send", onclick: async e => { const v = body.value.trim(), s = sub.value.trim(); if (!s) { toast("Add a subject."); sub.focus(); return; } if (!v) { toast("Write a message first."); body.focus(); return; }
+      const [kind, ...rest] = (k.teacher ? to.value : "teacher:").split(":"); e.target.disabled = true;
+      try { const r = await xCall({ op: "msg", action: "send", class_code: k.code, to_kind: kind, to_target: rest.join(":") || null, subject: s, body: v }); S.msgDraft = {}; save(); toast("✅ Sent"); M.compose = false; M.open = r.thread; M.tab = "inbox"; render(); }
+      catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, "Send")));
+}
+function msgAnn(left, right) {
+  xCall({ op: "msg", action: "ann_list" }).then(j => { left.replaceChildren(); right.replaceChildren();
+    const mine = (S.tclasses || []);
+    if (isTeacher() && mine.length) { const sel = h("select", { class: "field", id: "ann-cls", "aria-label": "Class" }, mine.map(k => h("option", { value: k.code }, k.name)));
+      const ta = h("textarea", { class: "field", id: "ann-body", rows: "4", maxlength: "2000", placeholder: "Write an announcement for the whole class", "aria-label": "Announcement" });
+      left.appendChild(h("div", { id: "ann-new" }, h("b", {}, "New announcement"), sel, ta, h("p", { class: "muted", style: "font-size:13px" }, "It shows on your students' home screens, and students with email notices get an email."),
+        h("button", { class: "btn wide", id: "ann-post", onclick: async e => { const v = ta.value.trim(); if (!v) { toast("Write the announcement first."); return; } e.target.disabled = true;
+          try { await DB.patch("classes", "code=eq." + sel.value, { announcement: v }); await xCall({ op: "msg", action: "ann_log", class_code: sel.value, body: v }); toast("✅ Posted"); render(); } catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, "Post announcement"))); }
+    else left.appendChild(h("p", { class: "muted" }, "Announcements from your instructors, newest first."));
+    const list = h("div", { id: "ann-list" }); right.appendChild(h("h2", { class: "msghd", style: "margin:0 0 8px" }, "Announcements")); right.appendChild(list);
+    if (!j.announcements.length) list.appendChild(h("p", { class: "muted", id: "ann-none" }, "No announcements yet."));
+    j.announcements.forEach(a => list.appendChild(h("div", { class: "annitem" }, h("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap" }, h("b", {}, a.class_name), h("small", { class: "muted" }, new Date(a.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))), h("p", {}, a.body))));
+  }).catch(e => { left.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)); });
+}
+/* ----- 5.0 redesign part 2: Course resources (approved mockups 23/25). Server: cf-x op "res". ----- */
+const RES_FOLDERS = ["Lecture Slides", "Practice Problems", "Lab Materials", "Worksheets", "Solutions / Answer Keys", "Exam Reviews", "Supplemental Reading", "Guides & References"];
+const RES_ICON = { pdf: "📕", pptx: "📙", docx: "📘", xlsx: "📗", png: "🖼️", jpg: "🖼️", txt: "📄", csv: "📊" };
+VIEWS.res = function () {
+  document.getElementById("title").textContent = "Resources";
+  const Rz = VIEWS.res.st = VIEWS.res.st || { code: "", folder: "", q: "", sel: null };
+  if (!DB || !DB.live) { app.appendChild(h("div", { class: "card muted" }, "Resources need ChemFlip's online service. Connect to the internet and try again.")); return; }
+  const top = h("div", { class: "card", id: "res-top" }, h("p", { class: "muted" }, "Loading…")); app.appendChild(top);
+  (isTeacher() ? loadCourses().then(() => (S.tclasses || []).map(k => ({ code: k.code, name: k.name }))) : myClasses()).catch(() => []).then(ks => {
+    top.replaceChildren();
+    if (!ks.length) { top.appendChild(h("p", { class: "muted", id: "res-none" }, isTeacher() ? "Create a class first; then you can share files with it." : "Join your class to see the files your instructor shares.")); return; }
+    if (!Rz.code || !ks.some(k => k.code === Rz.code)) Rz.code = (S.cls && ks.some(k => k.code === S.cls.code)) ? S.cls.code : ks[0].code;
+    top.appendChild(h("label", { class: "f", for: "res-cls" }, "Class"));
+    top.appendChild(h("select", { class: "field", id: "res-cls", onchange: e => { Rz.code = e.target.value; Rz.folder = ""; Rz.sel = null; render(); } }, ks.map(k => h("option", { value: k.code, selected: k.code === Rz.code ? "" : null }, k.name))));
+    const wrap = h("div", { class: "reswrap" }), fold = h("div", { class: "card", id: "res-folders" }), mid = h("div", { class: "card", id: "res-files" }), pre = h("div", { class: "card", id: "res-preview" });
+    wrap.appendChild(fold); wrap.appendChild(mid); wrap.appendChild(pre); app.appendChild(wrap);
+    mid.appendChild(h("p", { class: "muted" }, "Loading…"));
+    xCall({ op: "res", action: "list", class_code: Rz.code }).then(j => resDraw(j, fold, mid, pre)).catch(e => mid.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
+  });
+};
+function resDraw(j, fold, mid, pre) {
+  const Rz = VIEWS.res.st, T = j.teacher, all = j.resources;
+  const folders = [...new Set((T ? RES_FOLDERS : []).concat(all.map(r => r.folder)))];
+  fold.replaceChildren(h("h3", { class: "ihph", style: "margin:0 0 8px;font-size:17px;color:var(--navy)" }, "Folders"));
+  const fb = (id, label, n) => fold.appendChild(h("button", { class: "resfold" + (Rz.folder === id ? " on" : ""), id: "res-f-" + (id ? folders.indexOf(id) : "all"), "aria-pressed": Rz.folder === id ? "true" : "false", onclick: () => { Rz.folder = id; Rz.sel = null; resDraw(j, fold, mid, pre); } }, h("span", { "aria-hidden": "true" }, ico("folder", 18)), h("span", { style: "flex:1" }, label), h("small", {}, "(" + n + ")")));
+  fb("", "All resources", all.length); folders.forEach(f => fb(f, f, all.filter(r => r.folder === f).length));
+  mid.replaceChildren();
+  if (T) { const inp = h("input", { type: "file", id: "res-file", multiple: "", accept: ".pdf,.pptx,.docx,.xlsx,.png,.jpg,.jpeg,.txt,.csv", style: "display:none" });
+    const fsel = h("select", { class: "field", id: "res-up-folder", "aria-label": "Folder for the upload" }, folders.map(f => h("option", { value: f, selected: f === (Rz.folder || RES_FOLDERS[0]) ? "" : null }, f)));
+    const sh = h("input", { type: "checkbox", id: "res-up-share" }); sh.checked = true;
+    const msg = h("div", { class: "muted", id: "res-up-msg", role: "status", "aria-live": "polite" });
+    inp.onchange = async () => { const files = [...inp.files]; inp.value = ""; let ok = 0;
+      for (const f of files) { if (f.size > 15 * 1048576) { msg.textContent = "❌ " + f.name + " is larger than 15 MB."; continue; } msg.textContent = "⏳ Uploading " + f.name + "…";
+        const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(f); });
+        try { await xCall({ op: "res", action: "upload", class_code: Rz.code, folder: fsel.value, name: f.name, data, shared: sh.checked }); ok++; } catch (e) { msg.textContent = "❌ " + f.name + ": " + e.message; } }
+      if (ok) { toast("✅ " + ok + " file" + (ok > 1 ? "s" : "") + " added"); render(); } };
+    mid.appendChild(h("div", { class: "resup" }, inp, fsel, h("label", { class: "check", for: "res-up-share" }, sh, h("span", {}, "Students can see it")), h("button", { class: "btn", id: "res-upload", onclick: () => inp.click() }, "⬆️ Upload files"), msg));
+    mid.appendChild(h("p", { class: "muted", style: "font-size:12px;margin:4px 0 8px" }, "PDF, PowerPoint, Word, Excel, PNG/JPG, text or CSV, up to 15 MB each.")); }
+  const q = h("input", { class: "field", type: "search", id: "res-q", placeholder: "Search resources", "aria-label": "Search resources", value: Rz.q }); mid.appendChild(q);
+  const tbw = h("div", { style: "overflow-x:auto" }), tb = h("table", { class: "t", id: "res-table" }); tbw.appendChild(tb); mid.appendChild(tbw);
+  const list = () => { const nd = Rz.q.trim().toLowerCase(); return all.filter(r => (!Rz.folder || r.folder === Rz.folder) && (!nd || (r.title + " " + r.name + " " + r.type + " " + r.folder).toLowerCase().includes(nd))); };
+  const rows = () => { tb.replaceChildren(h("thead", {}, h("tr", {}, ...["Title", "Type", "Size", "Added"].concat(T ? ["Students"] : []).map(x => h("th", { scope: "col" }, x)))));
+    const body = h("tbody", {}), L = list();
+    if (!L.length) body.appendChild(h("tr", {}, h("td", { colspan: T ? "5" : "4", class: "muted", id: "res-empty" }, T ? "No files here yet. Upload slides, worksheets or answer keys." : "Your instructor hasn't shared files here yet.")));
+    L.forEach(r => body.appendChild(h("tr", { class: Rz.sel === r.id ? "on" : "" }, h("td", {}, h("button", { class: "linkbtn", id: "res-r-" + r.id, onclick: () => { Rz.sel = r.id; rows(); resPreview(j, pre); } }, (RES_ICON[r.type] || "📄") + " " + r.title)),
+      h("td", {}, r.type.toUpperCase()), h("td", {}, fmtBytes(r.size)), h("td", {}, new Date(r.created_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })), T ? h("td", {}, r.shared ? "Shared" : "Hidden") : null)));
+    tb.appendChild(body); };
+  q.oninput = () => { Rz.q = q.value; rows(); };
+  rows(); resPreview(j, pre);
+}
+function resPreview(j, pre) {
+  const Rz = VIEWS.res.st, r = j.resources.find(x => x.id === Rz.sel); pre.replaceChildren(h("h3", { style: "margin:0 0 8px;font-size:17px;color:var(--navy)" }, "Details"));
+  if (!r) { pre.appendChild(h("p", { class: "muted" }, "Choose a file to open or download it.")); return; }
+  const open = async dl => { try { const x = await xCall({ op: "res", action: "open", id: r.id, download: dl }); window.open(x.url, "_blank", "noopener"); } catch (e) { toast("❌ " + e.message); } };
+  pre.appendChild(h("div", { class: "resbig", "aria-hidden": "true" }, RES_ICON[r.type] || "📄"));
+  pre.appendChild(h("b", { id: "res-p-title" }, r.title)); pre.appendChild(h("p", { class: "muted", style: "margin:2px 0 10px;font-size:13px" }, r.name + " · " + fmtBytes(r.size) + " · " + r.folder));
+  pre.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "res-open", onclick: () => open(false) }, "View"), h("button", { class: "btn ghost", id: "res-dl", onclick: () => open(true) }, "Download")));
+  if (!j.teacher) return;
+  const sh = h("input", { type: "checkbox", id: "res-p-share" }); sh.checked = r.shared;
+  sh.onchange = async () => { try { await xCall({ op: "res", action: "update", id: r.id, shared: sh.checked }); r.shared = sh.checked; toast(sh.checked ? "Students can see it" : "Hidden from students"); VIEWS.res.st.sel = r.id; render(); } catch (e) { toast("❌ " + e.message); } };
+  pre.appendChild(h("label", { class: "check", for: "res-p-share" }, sh, h("span", {}, "Students can see it")));
+  const mv = h("select", { class: "field", id: "res-p-folder", "aria-label": "Move to folder" }, [...new Set(RES_FOLDERS.concat(j.resources.map(x => x.folder)))].map(f => h("option", { value: f, selected: f === r.folder ? "" : null }, f)));
+  mv.onchange = async () => { try { await xCall({ op: "res", action: "update", id: r.id, folder: mv.value }); toast("Moved to " + mv.value); render(); } catch (e) { toast("❌ " + e.message); } };
+  pre.appendChild(h("label", { class: "f", for: "res-p-folder" }, "Folder")); pre.appendChild(mv);
+  pre.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "res-del", onclick: async () => { if (!confirm("Remove “" + r.title + "” for everyone in this class?")) return; try { await xCall({ op: "res", action: "delete", id: r.id }); VIEWS.res.st.sel = null; toast("Removed"); render(); } catch (e) { toast("❌ " + e.message); } } }, "Remove")));
+}
+/* ----- 5.0 redesign part 2: My Group (approved mockups 32/37). Server: cf-x op "grp". ----- */
+VIEWS.mygroup = function () {
+  const T = isTeacher(); document.getElementById("title").textContent = T ? "Group Discussions" : "My Group";
+  const G = VIEWS.mygroup.st = VIEWS.mygroup.st || { key: "" };
+  if (!DB || !DB.live) { app.appendChild(h("div", { class: "card muted" }, "Groups need ChemFlip's online service. Connect to the internet and try again.")); return; }
+  const top = h("div", { class: "card", id: "grp-top" }, h("p", { class: "muted" }, "Loading…")); app.appendChild(top);
+  xCall({ op: "grp", action: "mine" }).then(j => { top.replaceChildren();
+    if (!j.groups.length) { top.appendChild(h("p", { class: "muted", id: "grp-none" }, T ? "No groups yet. Make groups for a class in My Courses → the class → Homework, quizzes & exams → Groups." : "You're not in a group yet. Your instructor puts students into groups.")); return; }
+    if (!G.key || !j.groups.some(g => g.class_code + "|" + g.grp === G.key)) G.key = j.groups[0].class_code + "|" + j.groups[0].grp;
+    const g = j.groups.find(x => x.class_code + "|" + x.grp === G.key);
+    top.appendChild(h("label", { class: "f", for: "grp-sel" }, "Group"));
+    top.appendChild(h("select", { class: "field", id: "grp-sel", onchange: e => { G.key = e.target.value; render(); } }, j.groups.map(x => h("option", { value: x.class_code + "|" + x.grp, selected: x.class_code + "|" + x.grp === G.key ? "" : null }, x.grp + " · " + x.class_name))));
+    const wrap = h("div", { class: "grpwrap" }), disc = h("div", { class: "card", id: "grp-disc" }), side = h("div", { class: "grpside" });
+    wrap.appendChild(disc); wrap.appendChild(side); app.appendChild(wrap);
+    side.appendChild(h("div", { class: "card", id: "grp-info" }, h("h3", {}, g.grp), h("p", { class: "muted", style: "margin:2px 0 8px" }, g.class_name + " · " + g.members.length + " student" + (g.members.length === 1 ? "" : "s")),
+      h("ul", { class: "grpmem", id: "grp-members", "aria-label": "Group members" }, g.members.map(m => h("li", {}, h("span", { class: "msgav", "aria-hidden": "true" }, m.name.slice(0, 1).toUpperCase()), m.name + (m.me ? " (you)" : ""))))));
+    side.appendChild(h("div", { class: "card grpnote", id: "grp-note" }, "ℹ️ " + (T ? "Students see only their own group's discussion. You can read every group and remove posts." : "You can only see and post within your own group. Your instructor can read it too.")));
+    disc.appendChild(h("h3", {}, "Group discussion"));
+    const ta = h("textarea", { class: "field", id: "grp-text", rows: "3", maxlength: "2000", placeholder: "Write a message to " + g.grp + "…", "aria-label": "Message to " + g.grp });
+    disc.appendChild(ta); disc.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "grp-post", onclick: async e => { const v = ta.value.trim(); if (!v) { toast("Write something first."); return; } e.target.disabled = true;
+      try { await xCall({ op: "grp", action: "post", class_code: g.class_code, grp: g.grp, body: v }); toast("✅ Posted"); render(); } catch (x) { e.target.disabled = false; toast("❌ " + x.message); } } }, "Post")));
+    const list = h("div", { id: "grp-posts", role: "feed", "aria-label": "Posts" }, h("p", { class: "muted" }, "Loading…")); disc.appendChild(list);
+    xCall({ op: "grp", action: "posts", class_code: g.class_code, grp: g.grp }).then(r => { list.replaceChildren();
+      if (!r.posts.length) list.appendChild(h("p", { class: "muted", id: "grp-empty" }, "No posts yet. Start the discussion."));
+      r.posts.forEach(p => { const like = h("button", { class: "btn ghost small", id: "grp-like-" + p.id, "aria-pressed": p.liked ? "true" : "false", "aria-label": "Like, " + p.likes + " so far", onclick: async () => { try { const x = await xCall({ op: "grp", action: "like", class_code: g.class_code, grp: g.grp, id: p.id }); like.textContent = "👍 " + x.likes; like.setAttribute("aria-pressed", x.liked ? "true" : "false"); like.setAttribute("aria-label", "Like, " + x.likes + " so far"); } catch (e) { toast("❌ " + e.message); } } }, "👍 " + p.likes);
+        list.appendChild(h("article", { class: "grppost", id: "grp-p-" + p.id }, h("span", { class: "msgav", "aria-hidden": "true" }, p.name.slice(0, 1).toUpperCase()),
+          h("div", { style: "flex:1;min-width:0" }, h("div", { class: "msgbh" }, h("b", {}, p.name), h("small", {}, new Date(p.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))), h("div", { class: "msgbt" }, p.body),
+            h("div", { class: "btnrow", style: "margin-top:4px" }, like, p.mine || r.teacher ? h("button", { class: "btn ghost small", id: "grp-del-" + p.id, onclick: async () => { try { await xCall({ op: "grp", action: "delete", class_code: g.class_code, grp: g.grp, id: p.id }); toast("Removed"); render(); } catch (e) { toast("❌ " + e.message); } } }, p.mine ? "Delete" : "Remove") : null)))); });
+    }).catch(e => list.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
+  }).catch(e => top.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)));
+};
+function suFill() {
+  const el = id => document.getElementById("su-s-" + id); if (!el("classes")) return;
+  const c = S.dlCache, now = srvNow(), ks = (S.myCls && S.myCls.list) || [];
+  const codes = new Set(ks.map(k => k.code)); if (S.cls) codes.add(S.cls.code); if (c && c.who === "s") c.items.forEach(it => codes.add(it.code));
+  el("classes").textContent = String(codes.size);
+  if (!c || c.who !== "s") return;
+  const open = c.items.filter(it => !it.done && Date.parse(it.lock || it.due) > now);
+  el("week").textContent = String(open.filter(it => Date.parse(it.due) <= now + 7 * 864e5).length);
+  el("exams").textContent = String(open.filter(it => it.kind === "test").length);
+  const g = c.items.filter(it => it.released && it.grade && Number(it.grade.total) > 0 && !it.grade.pending).map(it => Number(it.grade.score) * (1 - (Number(it.grade.penalty_pct) || 0) / 100) / Number(it.grade.total) * 100);
+  el("avg").textContent = g.length ? Math.round(g.reduce((a, b) => a + b, 0) / g.length) + "%" : "—";
+}
+function upRedraw() { suFill(); const old = document.getElementById("up-panel"); if (!old) return; const nw = upcomingPanel(); if (nw) old.replaceWith(nw); }
 // Keeps the panel current while the dashboard is open: countdowns every 30 s, the server list every minute and when the app comes back.
 let UP_T = null;
 function upStart() {
