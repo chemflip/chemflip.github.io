@@ -3176,7 +3176,7 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp", "mara"]);   // 5.0 redesign part 2: messages, resources and groups live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
@@ -7398,17 +7398,17 @@ VIEWS.updo = function (arg) {
 
 /* ================= 5.0 INSTRUCTOR QUESTION COLLECTIONS (Ultimate Master Phase 7) =================
    An instructor's own questions (multiple choice, true/false, multiple answer, numeric with units and sig figs, short answer,
-   structure, balanced equation) with course, chapter, topic, difficulty, learning objective and tags. Kept on the server
+   structure, balanced equation, matching, essay) with course, chapter, topic, difficulty, learning objective and tags. Kept on the server
    (cf-x op "qc"), reused in homework, quizzes and exams (assignment builder step 3), imported and exported as CSV or JSON. */
 const QC = { F: { col: "", q: "", type: "", diff: "", tag: "" }, items: null };
 async function qcCall(body) { return await xCall(Object.assign({ op: "qc" }, body)); }
-const QC_COLS = ["collection", "course", "chapter", "topic", "difficulty", "objective", "tags", "type", "stem", "options", "answer", "unit", "sig", "tol_pct", "smiles", "equation", "rubric", "points", "solution"];
+const QC_COLS = ["collection", "course", "chapter", "topic", "difficulty", "objective", "tags", "type", "stem", "options", "answer", "unit", "sig", "tol_pct", "smiles", "equation", "rubric", "points", "solution", "left", "right", "pairs", "min_words", "max_words"];
 const QC_DIFF = { 1: "Easy", 2: "Medium", 3: "Hard" };
 async function qcLoad(force) { if (!QC.items || force) QC.items = (await qcCall({ action: "list" })).items; return QC.items; }
 function qcCsvCell(v) { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function qcToRow(r) { const it = r.item, L = k => String.fromCharCode(65 + k);
   const ans = it.type === "mc" ? L(it.answer) : it.type === "tf" ? (it.answer === 0 ? "True" : "False") : it.type === "ma" ? (it.answers || []).map(L).join("") : it.type === "num" ? it.value : "";
-  return [r.collection, r.course, r.chapter, r.topic, r.difficulty, r.objective, (r.tags || []).join(";"), it.type, it.stem, (it.options && it.type !== "tf" ? it.options.join("|") : ""), ans, it.unit, it.sig, it.tol_pct, it.smiles, it.equation, it.rubric, it.points, it.solution]; }
+  return [r.collection, r.course, r.chapter, r.topic, r.difficulty, r.objective, (r.tags || []).join(";"), it.type, it.stem, (it.options && it.type !== "tf" ? it.options.join("|") : ""), ans, it.unit, it.sig, it.tol_pct, it.smiles, it.equation, it.rubric, it.points, it.solution, (it.left || []).join("|"), (it.right || []).join("|"), (it.pairs || []).map(p => p + 1).join("|"), it.min_words, it.max_words]; }
 function qcCsvParse(text) { const rows = []; let row = [], f = "", q = false;
   for (let i = 0; i < text.length; i++) { const ch = text[i];
     if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; continue; }
@@ -7424,6 +7424,8 @@ function qcFromRow(head, r) { const g = k => { const i = head.indexOf(k); return
   if (type === "struct") Object.assign(item, { smiles: g("smiles") });
   if (type === "eq") item.equation = g("equation") || ans;
   if (type === "short") item.rubric = g("rubric");
+  if (type === "match") { const sp = k => g(k) ? g(k).split("|").map(x => x.trim()) : []; Object.assign(item, { left: sp("left"), right: sp("right"), pairs: sp("pairs").map(x => (+x || 0) - 1) }); }
+  if (type === "essay") Object.assign(item, { rubric: g("rubric"), min_words: g("min_words") || null, max_words: g("max_words") || null });
   return { collection: g("collection"), course: g("course"), chapter: g("chapter"), topic: g("topic"), difficulty: g("difficulty") ? ({ easy: 1, medium: 2, hard: 3 }[g("difficulty").toLowerCase()] || +g("difficulty")) : null, objective: g("objective"), tags: g("tags"), item }; }
 function qcDownload(name, text, type) { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name }); document.body.appendChild(a); a.click(); a.remove(); }
 function qcFilter(list) { const F = QC.F, s = F.q.toLowerCase();
@@ -7489,6 +7491,18 @@ VIEWS.myqedit = function (arg) {
   if (it.type === "struct") row.appendChild(fld("qe-smiles", "smiles", "Correct structure (SMILES)", it, { spellcheck: "false" }));
   if (it.type === "eq") { const w = fld("qe-eq", "equation", "Correct balanced equation", it, { spellcheck: "false", placeholder: "CH4 + 2O2 -> CO2 + 2H2O" }); card.appendChild(w); card.appendChild(swEqKeys(w.querySelector("input"))); }
   if (it.type === "short") card.appendChild(fld("qe-rub", "rubric", "What a full answer includes (only you see this)", it, { rows: "2" }, "textarea"));
+  if (it.type === "match") { if (!Array.isArray(it.left)) Object.assign(it, { left: ["", ""], right: ["", ""], pairs: [0, 1] });
+    card.appendChild(h("b", { style: "display:block;margin-top:6px" }, "Choices"));
+    it.right.forEach((o, k) => { const inp = h("input", { class: "field", id: "qe-r-" + k, placeholder: "Choice " + (k + 1), "aria-label": "Choice " + (k + 1), style: "flex:1" }); inp.value = o; inp.oninput = () => { it.right[k] = inp.value; card.querySelectorAll("select[id^=qe-p-]").forEach(sl => { if (sl.options[k]) sl.options[k].textContent = (k + 1) + ". " + (String(it.right[k]).trim() || "(empty)"); }); };
+      card.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px" }, h("span", { class: "muted", style: "font-size:12px;min-width:24px" }, String(k + 1)), inp)); });
+    if (it.right.length < 12) card.appendChild(h("button", { class: "btn ghost small", id: "qe-r-add", onclick: () => { it.right.push(""); render(); } }, "+ choice"));
+    card.appendChild(h("b", { style: "display:block;margin-top:8px" }, "Items and their right match"));
+    it.left.forEach((o, k) => { const inp = h("input", { class: "field", id: "qe-l-" + k, placeholder: "Item " + "ABCDEFGHIJ"[k], "aria-label": "Item " + "ABCDEFGHIJ"[k], style: "flex:1" }); inp.value = o; inp.oninput = () => it.left[k] = inp.value;
+      const sel = h("select", { class: "field", id: "qe-p-" + k, "aria-label": "Right match for item " + "ABCDEFGHIJ"[k], style: "flex:0 1 200px", onchange: e => { it.pairs[k] = +e.target.value; } }, it.right.map((r, m) => h("option", { value: m, selected: it.pairs[k] === m ? "" : null }, (m + 1) + ". " + (String(r).trim() || "(empty)"))));
+      card.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap" }, inp, h("span", { "aria-hidden": "true" }, "→"), sel)); });
+    if (it.left.length < 10) card.appendChild(h("button", { class: "btn ghost small", id: "qe-l-add", onclick: () => { it.left.push(""); it.pairs.push(0); if (it.right.length < it.left.length) it.right.push(""); render(); } }, "+ item")); }
+  if (it.type === "essay") { row.appendChild(fld("qe-minw", "min_words", "Minimum words (optional)", it, { type: "number", min: "1", max: "5000" })); row.appendChild(fld("qe-maxw", "max_words", "Maximum words (optional)", it, { type: "number", min: "1", max: "5000" }));
+    card.appendChild(fld("qe-rub", "rubric", "What a full answer includes (only you see this)", it, { rows: "2" }, "textarea")); }
   card.appendChild(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, fld("qe-pts", "points", "Points", it, { type: "number", min: "0.5", max: "100", step: "0.5" }), fld("qe-sol", "solution", "Worked solution / explanation", it, { rows: "2" }, "textarea")));
   app.appendChild(card);
   app.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "qe-save", onclick: async () => { msg.textContent = "";
@@ -9581,7 +9595,7 @@ function ihAgo(t, now) { const m = Math.max(0, Math.round((now - t) / 6e4)); ret
 VIEWS.qbank = function () {
   if (!isTeacher()) { toast("The question bank with answers is for verified instructors."); back(); return; }
   document.getElementById("title").textContent = "Question bank";
-  if (DB && DB.live) app.appendChild(h("div", { class: "card", id: "qb-mine", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("div", { style: "flex:1 1 260px" }, h("b", {}, "✏️ My question collections"), h("div", { class: "muted", style: "font-size:13px" }, "Your own questions (multiple choice, true/false, multiple answer, numeric, short answer, structures, equations) with topics, difficulty, learning objectives and tags. Import and export CSV or JSON.")), h("button", { class: "btn sec2 small", id: "qb-mine-open", onclick: () => go("myq") }, "Open")));
+  if (DB && DB.live) app.appendChild(h("div", { class: "card", id: "qb-mine", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("div", { style: "flex:1 1 260px" }, h("b", {}, "✏️ My question collections"), h("div", { class: "muted", style: "font-size:13px" }, "Your own questions (multiple choice, true/false, multiple answer, numeric, short answer, structures, equations, matching, essays) with topics, difficulty, learning objectives and tags. Import and export CSV or JSON.")), h("button", { class: "btn sec2 small", id: "qb-mine-open", onclick: () => go("myq") }, "Open")));
   const Q = VIEWS.qbank.st = VIEWS.qbank.st || { course: course().id, ch: 0, L: 0, q: "", n: 40 };
   const crs = CFG.courses.find(c => c.id === Q.course) || course();
   const chs = crs.ch.map(n => CHBYN[n]).filter(Boolean); if (!Q.ch || !chs.some(c => c.n === Q.ch)) Q.ch = chs[0] && chs[0].n;
@@ -10842,8 +10856,8 @@ VIEWS.asgedit = function (arg) {
         const rows = h("div", { id: "ae-it-" + i + "-match" });
         const drawM = () => { rows.replaceChildren();
           rows.appendChild(h("b", { style: "display:block;margin-top:6px" }, "Choices"));
-          it.right.forEach((o, k) => { const inp = h("input", { class: "field", id: "ae-it-" + i + "-r-" + k, placeholder: "Choice " + (k + 1), style: "flex:1" }); inp.value = o; inp.oninput = () => { it.right[k] = inp.value; };
-            inp.onchange = drawM; rows.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px" }, h("label", { for: inp.id, class: "muted", style: "font-size:12px;min-width:24px" }, String(k + 1)), inp)); });
+          it.right.forEach((o, k) => { const inp = h("input", { class: "field", id: "ae-it-" + i + "-r-" + k, placeholder: "Choice " + (k + 1), style: "flex:1" }); inp.value = o; inp.oninput = () => { it.right[k] = inp.value; rows.querySelectorAll("select").forEach(sl => { if (sl.options[k]) sl.options[k].textContent = (k + 1) + ". " + (String(it.right[k]).trim() || "(empty)"); }); };
+            rows.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;margin-top:4px" }, h("label", { for: inp.id, class: "muted", style: "font-size:12px;min-width:24px" }, String(k + 1)), inp)); });
           if (it.right.length < 12) rows.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-r-add", onclick: () => { it.right.push(""); drawM(); } }, "+ choice"));
           rows.appendChild(h("b", { style: "display:block;margin-top:8px" }, "Items and their right match"));
           it.left.forEach((o, k) => { const inp = h("input", { class: "field", id: "ae-it-" + i + "-l-" + k, placeholder: "Item " + "ABCDEFGHIJ"[k], style: "flex:1" }); inp.value = o; inp.oninput = () => { it.left[k] = inp.value; };
@@ -10864,7 +10878,7 @@ VIEWS.asgedit = function (arg) {
         box.appendChild(w); box.appendChild(swEqKeys(w.querySelector("input")));
       }
       box.appendChild(fi("solution", "Worked solution (students see it after the solution date)", "textarea", {}, true));
-      if (DB && DB.live && it.type !== "match" && it.type !== "essay") box.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-keep", onclick: () => { const e = aeCheck({ title: "x", items: [it] }, 3); if (e) { toast(e.replace("Question 1: ", "")); return; } qcSaveItem(it); } }, "📚 Save to my question collections"));
+      if (DB && DB.live) box.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-keep", onclick: () => { const e = aeCheck({ title: "x", items: [it] }, 3); if (e) { toast(e.replace("Question 1: ", "")); return; } qcSaveItem(it); } }, "📚 Save to my question collections"));
       c.appendChild(box);
     });
     c.appendChild(h("div", { class: "btnrow", style: "flex-wrap:wrap" }, ...Object.entries(ITYPE).map(([t, lab]) => h("button", { class: "btn sec2 small", id: "ae-add-" + t, onclick: () => { F.items.push(aeNewItem(t, aeNextId(F))); render(); } }, "+ " + lab))));
