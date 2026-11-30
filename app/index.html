@@ -416,7 +416,7 @@ body.signedout .wrap { margin-left: auto !important; }
 .mailst b { font-weight: 700; }
 .authbox { padding: 22px; }
 .authbox h2 { margin: 4px 0 14px; }
-.authlogo { font-size: 34px; }
+.authlogo { font-size: 34px; line-height: 0; display: flex; justify-content: center; margin-bottom: 4px; } .cf-biglogo svg { display: block; margin: 0 auto; }
 .authf { display: block; margin: 0 0 10px; }
 .authf > span { display: block; font-weight: 600; margin-bottom: 4px; }
 .authf small { display: block; margin-top: 3px; }
@@ -2362,7 +2362,7 @@ function qCoach(card, answered) {
 
 /* ---------- 🎬 animated feature tour ---------- */
 const FEAT = [
-  { bg: "linear-gradient(160deg,#0E2841,#156082)", big: "⚗️", t: "Welcome to ChemFlip", s: "Chemistry practice for college and university students.", pts: ["General & Organic Chemistry", "Inorganic · Analytical · Physical", "Organometallic · Spectroscopy", "Intro Chemistry & Mechanisms"] },
+  { bg: "linear-gradient(160deg,#0E2841,#156082)", big: "LOGO", t: "Welcome to ChemFlip", s: "Chemistry practice for college and university students.", pts: ["General & Organic Chemistry", "Inorganic · Analytical · Physical", "Organometallic · Spectroscopy", "Intro Chemistry & Mechanisms"] },
   { big: "📖", t: "Thousands of questions", s: "Every question comes with a worked solution.", pts: ["🟢 Easy · 🟡 Medium · 🔴 Hard", "📈 Spectra of unknowns to solve", "⭐ Bookmark questions to review later"] },
   { big: "🎓", t: "Learn how before you answer", s: "A quick coach shows how to tackle a question step by step.", pts: ["🔍 Read what's asked", "🧠 Plan the idea or formula", "✂️ Rule out wrong choices", "💡 Read the solution"] },
   { mech: true, t: "Draw the mechanism yourself", s: "Tap where the electrons start, then where they go. The app checks every arrow.", pts: ["➰ Curved arrows and 🪝 fishhooks", "⌨️ Keyboard of charges, lone pairs and symbols", "🎓 Guided tutorial before your first one"] },
@@ -2391,6 +2391,7 @@ VIEWS.features = function (i) {
   const sl = h("div", { class: "fslide", id: "fslide", style: F.bg ? "background:" + F.bg + ";color:#fff" : "" });
   sl.appendChild(h("div", { class: "fnum fa", style: "--d:0s" }, (k + 1) + " / " + FEAT.length));
   if (F.mech) sl.appendChild(h("div", { class: "fbig fa", style: "--d:.1s", html: mechDemoSvg() }));
+  else if (F.big === "LOGO") { const lg = h("div", { class: "fbig fpop cf-biglogo", style: "--d:.05s" }); lg.innerHTML = LOGO_SVG.replace('width="30" height="30"', 'width="96" height="96"'); sl.appendChild(lg); }   // 6.0: the real ChemFlip logo, arrows spinning
   else sl.appendChild(h("div", { class: "fbig fpop", style: "--d:.05s" }, F.big));
   sl.appendChild(h("h2", { class: "ftitle fa", style: "--d:.25s" }, F.t));
   sl.appendChild(h("div", { class: "fsub fa", style: "--d:.4s" }, F.s));
@@ -8850,7 +8851,7 @@ function renderAuth() {
   document.getElementById("title").textContent = titles[AUTHV.screen] || "Sign in"; document.title = (titles[AUTHV.screen] || "Sign in") + " · " + CFG.short;
   let m0 = ""; try { m0 = sessionStorage.getItem(KEY + "-signout-msg") || ""; sessionStorage.removeItem(KEY + "-signout-msg"); } catch (e) {} if (m0 && !AUTHV.msg) AUTHV.msg = m0;
   const box = h("div", { class: "card authbox", role: "form", "aria-labelledby": "auth-h" });
-  box.appendChild(h("div", { class: "authlogo", "aria-hidden": "true" }, "⚗️"));
+  { const lg = h("div", { class: "authlogo", "aria-hidden": "true" }); lg.innerHTML = LOGO_SVG.replace('width="30" height="30"', 'width="64" height="64"'); box.appendChild(lg); }   // 6.0: same logo as the app and chemflip.org
   box.appendChild(h("h2", { id: "auth-h" }, titles[AUTHV.screen]));
   const msg = h("p", { id: "auth-msg", role: "alert", class: AUTHV.msg ? "authmsg" : "", style: AUTHV.msg ? "" : "display:none" }, AUTHV.msg || "");
   if (navigator.onLine === false || AUTHV.offline) box.appendChild(h("div", { id: "auth-offline" }, h("p", { class: "authmsg" }, "📡 You're offline. ChemFlip needs the internet to sign in, but you can still study and do your homework."),
