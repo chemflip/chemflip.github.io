@@ -208,7 +208,7 @@ textarea.field{font:inherit}
 :focus-visible{outline:3px solid var(--teal,#156082);outline-offset:2px}
 .hbtn.bell{position:relative}.hbtn.bell .bdg{position:absolute;top:-6px;right:-6px;background:#b3261e;color:#fff;border-radius:9px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-weight:800}
 body.signedout #bellbtn{display:none !important}
-.set-save{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:10px 14px;margin-top:14px;box-shadow:var(--shadow,0 4px 14px rgba(0,0,0,.12))}.hbtn.addc{gap:4px;padding:0 10px;font-size:13.5px;white-space:nowrap}.hbtn.addc span:first-child{font-size:16px;line-height:1}@media (max-width:560px){.hbtn.addc .addc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hbtn.addc{padding:0 8px}}.hbtn{background:transparent;border:1.5px solid currentColor;border-radius:10px;min-width:34px;height:34px;padding:0 8px;color:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;opacity:.85;cursor:pointer}.hbtn:hover{opacity:1}
+.set-save{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:10px 14px;margin-top:14px;box-shadow:var(--shadow,0 4px 14px rgba(0,0,0,.12))}.ch.off .main{background:var(--chip,#f1edf9);border-style:dashed}.ch.off{display:flex;align-items:center;gap:8px}.hbtn.addc{gap:4px;padding:0 10px;font-size:13.5px;white-space:nowrap}.hbtn.addc span:first-child{font-size:16px;line-height:1}@media (max-width:430px){header.top #plan{display:none}}@media (max-width:560px){.hbtn.addc .addc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hbtn.addc{padding:0 8px}}.hbtn{background:transparent;border:1.5px solid currentColor;border-radius:10px;min-width:34px;height:34px;padding:0 8px;color:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;opacity:.85;cursor:pointer}.hbtn:hover{opacity:1}
 .crumbs{font-size:13px}.crumbs ol{list-style:none;display:flex;flex-wrap:wrap;gap:2px 0;margin:6px auto 0;padding:0;max-width:1040px}.crumbs li{display:flex;align-items:center}.crumbs li+li::before{content:"\203a";padding:0 6px;opacity:.6}
 .crumbs .crumb{background:none;border:0;padding:2px 0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;opacity:.85}.crumbs [aria-current]{font-weight:600}
 .bulkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px;border-radius:10px;background:var(--chip)}tr.hit td{background:var(--okbg)}
@@ -8662,13 +8662,25 @@ VIEWS.decklib = function () {
   app.appendChild(list);
 };
 
+// 6.0 (Dr. Mo): when students change courses, the ones they haven't bought are off (shown locked, with a way to buy them)
+function courseOn(id) { return (typeof eduOk === "function" && eduOk()) || isPremium(id) || (S.profile && S.profile.course === id && !S.prem && trialLeft() > 0); }
+function buyCourse(id) {
+  if (PAID.includes(id)) { WP_COURSES = [id]; if (PM_SEL && !(S.prem && S.prem.src === "store")) PM_SEL.sel = [id]; else if (!PM_SEL) PM_SEL = { v: "n", sel: [id], mode: null }; }
+  document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
+  document.getElementById("addcoursebtn").click();
+}
+function courseRow(c, onPick, idp) {
+  const on = courseOn(c.id), cur = course().id === c.id;
+  return h("div", { class: "ch" + (on ? "" : " off") }, h("button", { class: "main", id: (idp || "course-") + c.id, onclick: () => { if (on || cur) onPick(); else buyCourse(c.id); } },
+      h("div", { style: "font-size:26px;flex:0 0 34px;text-align:center" }, on ? c.emoji : "🔒"), h("div", { style: "flex:1" }, h("div", { class: "t" }, c.name + (cur ? "  ✓" : "")), h("div", { class: "meta" }, on ? (c.desc || "") : "Not purchased yet. Tap to buy this course."))),
+    on || cur ? null : h("button", { class: "btn small", id: (idp || "course-") + "buy-" + c.id, onclick: () => buyCourse(c.id) }, "Buy"));
+}
 function courseSheet() {
   document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
   const close = () => document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
   const box = h("div", { class: "refsheet", id: "course-sheet" }, h("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:8px" }, h("b", {}, "📘 Choose your course"), h("button", { class: "btn ghost small", onclick: close }, "✕")));
-  CFG.courses.filter(c => typeof ltiCourseOk !== "function" || ltiCourseOk(c.id)).forEach(c => box.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "course-" + c.id, onclick: () => { S.profile.course = c.id; save(); close(); stack = [{ view: "home" }]; render(); toast("📘 Switched to " + c.name); sfx("ok"); } },
-    h("div", { style: "font-size:26px;flex:0 0 34px;text-align:center" }, c.emoji), h("div", { style: "flex:1" }, h("div", { class: "t" }, c.name + (course().id === c.id ? "  ✓" : "")), h("div", { class: "meta" }, c.desc || ""))))));
-  box.appendChild(h("p", { class: "muted" }, "Your progress in every course is kept when you switch."));
+  CFG.courses.filter(c => typeof ltiCourseOk !== "function" || ltiCourseOk(c.id)).forEach(c => box.appendChild(courseRow(c, () => { S.profile.course = c.id; save(); close(); stack = [{ view: "home" }]; render(); toast("📘 Switched to " + c.name); sfx("ok"); })));
+  box.appendChild(h("p", { class: "muted" }, "Your progress in every course is kept when you switch. Courses you haven't bought are locked."));
   document.body.appendChild(h("div", { class: "refdim", onclick: close })); document.body.appendChild(box);
 }
 
@@ -10950,8 +10962,7 @@ VIEWS.mycourses = function () {
     sg.appendChild(el); });
   ss.appendChild(sg);
   const more = CFG.courses.filter(c => !stuSubjects().includes(c.id) && (typeof ltiCourseOk !== "function" || ltiCourseOk(c.id)));
-  if (more.length) ss.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-add", onclick: () => sheet("mc-add-sheet", "Add a subject", (b2, close) => more.forEach(c => b2.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "mc-add-" + c.id, onclick: () => { S.studySubjects = stuSubjects().concat([c.id]); save(); close(); render(); toast("📘 Added " + c.name); } },
-    h("div", { style: "font-size:26px;flex:0 0 34px;text-align:center" }, c.emoji), h("div", { style: "flex:1" }, h("div", { class: "t" }, c.name), h("div", { class: "meta" }, c.desc || ""))))))) }, "➕ Add a subject")));
+  if (more.length) ss.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-add", onclick: () => sheet("mc-add-sheet", "Add a subject", (b2, close) => more.forEach(c => b2.appendChild(courseRow(c, () => { S.studySubjects = stuSubjects().concat([c.id]); save(); close(); render(); toast("📘 Added " + c.name); }, "mc-add-")))) }, "➕ Add a subject")));
   app.appendChild(ss);
 };
 VIEWS.study = function (id) {
