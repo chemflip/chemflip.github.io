@@ -3321,7 +3321,7 @@ const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CF
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : body.op === "shell" ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
@@ -8772,7 +8772,7 @@ function heartbeat() { clearInterval(HB); HB = setInterval(authCheck, 60e3); }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") authCheck(); });
 async function signOut(msg, already) {
   if (AUTH && !already) { try { await authFetch({ action: "logout" }); } catch (e) {} }
-  try { sessionStorage.removeItem(KEY + "-sess"); sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
+  try { sessionStorage.removeItem(KEY + "-sess"); sessionStorage.removeItem(KEY + "-adm2"); sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
   location.reload();   // nothing of the session stays in memory
 }
 function offerPasskey() {
@@ -14344,9 +14344,40 @@ function iaMsg(title, label, required, send) {
   const msg = h("div", { class: "muted", role: "status", id: "ia-m-msg" }), ta = h("textarea", { class: "field", id: "ia-m-text", rows: "4", maxlength: "2000" });
   const m = gbModal("ia-m", title, h("label", { class: "f", for: "ia-m-text" }, label), ta, h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ia-m-send", onclick: async e => { if (required && !ta.value.trim()) { msg.textContent = "Write the message first."; return; } e.target.disabled = true; try { await send(ta.value.trim()); m.remove(); } catch (er) { e.target.disabled = false; msg.textContent = "❌ " + er.message; } } }, "Send")), msg);
 }
+// 6.0: two-step sign-in for the whole Administrator page. Besides the administrator account, a 6-digit code emailed to
+// that address opens the page on this device for 12 hours (the server keeps the session; closing the tab or signing out
+// ends it here). Lock ends it at once.
+const ADM = { s: null, exp: 0, sent: false, checked: 0, to: "" };
+try { const a = JSON.parse(sessionStorage.getItem(KEY + "-adm2") || "null"); if (a && a.s) { ADM.s = a.s; ADM.exp = a.exp; } } catch (e) {}
+function admSave() { try { if (ADM.s) sessionStorage.setItem(KEY + "-adm2", JSON.stringify({ s: ADM.s, exp: ADM.exp })); else sessionStorage.removeItem(KEY + "-adm2"); } catch (e) {} }
+async function admCall(body) { const t = await acctToken(); if (!t) throw Object.assign(new Error("Sign in with the administrator account first."), { status: 401 }); return xCall(Object.assign({ op: "admin2", token: t, session: ADM.s }, body)); }
 VIEWS.admin = function () {
   document.getElementById("title").textContent = "Administrator";
-  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Administrator"), h("h2", {}, "Platform and instructor approvals"), h("div", { class: "muted" }, "Requests from school addresses that couldn't be approved automatically (student-looking addresses, non-.edu institutions). Approving lets that person create classes; revoking removes instructor access on all their devices.")));
+  if (DB && DB.live && DB.call) {
+    if (!ADM.s || Date.now() > ADM.exp) { ADM.s = null; admSave(); adminLock(); return; }
+    if (Date.now() - ADM.checked > 5 * 60e3) admCall({ action: "check" }).then(j => { ADM.checked = Date.now(); if (!j.valid) { ADM.s = null; admSave(); toast("Your administrator session ended. Unlock again."); if (cur().view === "admin") render(); } }).catch(() => {});
+  }
+  adminPage();
+};
+function adminLock() {
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Administrator"), h("h2", {}, "Confirm it's you"),
+    h("div", { class: "muted" }, "The Administrator page needs a second step: a 6-digit code sent to the administrator email. It opens the page on this device for 12 hours.")));
+  const msg = h("div", { class: "muted", id: "adm2-msg", "aria-live": "polite", style: "margin-top:6px" });
+  const who = (S.acct && S.acct.email) || (typeof AUTH !== "undefined" && AUTH && AUTH.account && AUTH.account.email) || "";
+  const c = h("div", { class: "card", id: "adm2-lock" }, h("b", {}, "Two-step sign-in"),
+    h("p", { class: "muted", style: "margin:4px 0 8px" }, ADM.sent ? "We sent a code to " + (ADM.to || "the administrator email") + ". It works for 10 minutes." : who ? "Signed in as " + who + "." : "Sign in with the administrator account, then ask for a code."),
+    h("div", { class: "btnrow" }, h("button", { class: ADM.sent ? "btn sec2" : "btn", id: "adm2-send", onclick: async e => { const b0 = e.currentTarget; b0.disabled = true; msg.textContent = "Sending…"; try { const j = await admCall({ action: "start" }); ADM.sent = true; ADM.to = j.to; render(); setTimeout(() => { const i = document.getElementById("adm2-code"); if (i) i.focus(); }, 50); } catch (x) { msg.textContent = "❌ " + x.message; b0.disabled = false; } } }, ADM.sent ? "Send a new code" : "Email me a code")));
+  if (ADM.sent) { const ci = h("input", { class: "field", id: "adm2-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", style: "max-width:170px" });
+    const go2 = async () => { msg.textContent = "Checking…"; try { const j = await admCall({ action: "verify", code: ci.value }); ADM.s = j.session; ADM.exp = Date.parse(j.expires_at) - 60e3; ADM.sent = false; ADM.checked = Date.now(); admSave(); sfx("ok"); render(); } catch (x) { msg.textContent = "❌ " + x.message; ci.select(); } };
+    ci.addEventListener("keydown", e => { if (e.key === "Enter") go2(); });
+    c.append(h("label", { class: "f", for: "adm2-code" }, "Code from the email"), ci, h("div", { class: "btnrow" }, h("button", { class: "btn", id: "adm2-verify", onclick: go2 }, "Unlock"))); }
+  c.appendChild(msg); app.appendChild(c);
+}
+function adminPage() {
+  document.getElementById("title").textContent = "Administrator";
+
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Administrator"), h("h2", {}, "Platform and instructor approvals"), h("div", { class: "muted" }, "Requests from school addresses that couldn't be approved automatically (student-looking addresses, non-.edu institutions). Approving lets that person create classes; revoking removes instructor access on all their devices."),
+    ADM.s ? h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "adm2-lockbtn", onclick: async () => { try { await admCall({ action: "lock" }); } catch (e) {} ADM.s = null; admSave(); toast("🔒 Administrator page locked"); render(); } }, "🔒 Lock the Administrator page"), h("span", { class: "muted", style: "font-size:13px" }, "Unlocked until " + new Date(ADM.exp + 60e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))) : null));
   const box = h("div", { id: "admin-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
   const call = async (body) => { const t = await acctToken(); if (!t) throw Object.assign(new Error("Sign in with the administrator email under Settings → Sync first."), { status: 401 }); return DB.call(Object.assign({ op: "admin", token: t }, body)); };
   call({ action: "list" }).then(j => {
