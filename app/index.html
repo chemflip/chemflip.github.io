@@ -346,6 +346,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.005em}
 .pq-chip{font-size:12px}.typed-ans{margin-top:6px}
 .work-th{padding:0;border:1px solid var(--rule,#D6DEE4);border-radius:6px;overflow:hidden;width:54px;height:54px;background:#fff;cursor:pointer}
 .work-th img{width:100%;height:100%;object-fit:cover;display:block}
+.se-canvas:focus-visible{outline:3px solid var(--teal,#156082);outline-offset:2px}.se-lewis{margin-top:3px;font-size:13px}
+.wk-view{margin-top:8px;padding:8px 10px;border:1px solid var(--hair,#C9D6DE);border-radius:10px;background:var(--card,#fff);width:100%;cursor:default}.wk-view[role=button]{cursor:pointer}
+.wk-title{font-weight:700;font-size:13px;margin-bottom:4px}.wk-blk{padding:4px 0;border-top:1px dashed var(--hair,#C9D6DE)}.wk-blk:first-of-type{border-top:0}
+.wk-da{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:15px}.wk-frac{display:inline-flex;flex-direction:column;align-items:center;text-align:center;line-height:1.25}
+.wk-frac .wk-n{padding:0 4px}.wk-frac .wk-d{padding:0 4px;border-top:1.5px solid currentColor;min-width:2em}.wk-frac .wk-d:empty,.wk-frac .wk-d>span:empty{border-top:0}
+.wk-op{font-weight:700;color:var(--grey,#5B6B75)}s.wk-cx{text-decoration-color:var(--bad,#c0392b);text-decoration-thickness:2px}
+.wk-tbl{border-collapse:collapse;font-size:14px}.wk-tbl th,.wk-tbl td{border:1px solid var(--hair,#C9D6DE);padding:3px 8px}.wk-tbl-ed td,.wk-tbl-ed th{padding:2px}
+.wk-ed{margin:8px 0;padding:10px}.wk-head{display:flex;align-items:center;gap:4px;margin-bottom:6px}.wk-frow{display:flex;align-items:center;gap:6px;margin:6px 0}.wk-fin{display:flex;flex-direction:column;gap:3px;flex:1}
+.wk-fin input:first-child{border-bottom:2px solid var(--ink,#1A1A1A)}.wk-axes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.wk-axes input{flex:1;min-width:140px}.wk-pv{margin-top:6px}
 
 /* 5.0 dashboards */
 .dh{font-family:var(--serif,inherit);color:var(--navy);font-size:17px;margin:18px 2px 8px}
@@ -3184,7 +3193,7 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
@@ -3638,10 +3647,15 @@ function workPanel(q) {
     if (!ph) return; try { await workAdd(q.id, ph); toast("📄 Saved with this question (" + ph.kb + " KB)"); refresh(); } catch (e) { toast("Couldn't save the photo on this device (storage full or private browsing)."); } } }, "📷 Photo of my work");
   refresh();
   const dthumb = h("span", { id: "work-draw-th" });
-  const showDraw = () => { const m = S.draw && S.draw[q.id]; dthumb.innerHTML = ""; if (m && typeof structSvg === "function") dthumb.appendChild(h("button", { class: "work-th", "aria-label": "Open my drawn structure", onclick: () => structSheet(q.id, showDraw), html: structSvg(m, 72, 54) })); };
+  const showDraw = () => { const th = document.getElementById("work-draw-th") || dthumb, m = S.draw && S.draw[q.id]; th.innerHTML = ""; if (m && typeof structSvg === "function") th.appendChild(h("button", { class: "work-th", "aria-label": "Open my drawn structure", onclick: () => structSheet(q.id, showDraw), html: structSvg(m, 72, 54) })); };
   const dbtn = typeof structSheet === "function" ? h("button", { class: "btn sec2 small", id: "work-draw", onclick: () => structSheet(q.id, showDraw) }, "✏️ Draw structure") : null;
   showDraw();
-  return h("div", { class: "work", id: "work-panel" }, h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, btn, dbtn), strip, dthumb);
+  const wthumb = h("div", { id: "work-pad-th" });
+  // the question screen may have been drawn again while the sheet was open: update the copy that's on screen now
+  const showWork = () => { const th = document.getElementById("work-pad-th") || wthumb, w = typeof workOf === "function" ? workOf(q.id) : null; th.innerHTML = ""; if (w && !workEmpty(w)) { const v = workRender(w, "work-pad-view"); v.setAttribute("role", "button"); v.tabIndex = 0; v.title = "Edit my work"; v.onclick = () => workSheet(q.id, showWork); v.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); workSheet(q.id, showWork); } }; th.appendChild(v); } };
+  const wbtn = typeof workSheet === "function" ? h("button", { class: "btn sec2 small", id: "work-pad", onclick: () => workSheet(q.id, showWork) }, "🧮 Type my work") : null;
+  showWork();
+  return h("div", { class: "work", id: "work-panel" }, h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, btn, dbtn, wbtn), strip, dthumb, wthumb);
 }
 
 /* ---------- lab report scanner (5.0 independent platform) ----------
@@ -7700,13 +7714,70 @@ function seParseSmiles(smi) {
   return mol;
 }
 
+/* ---------- Lewis structures: lone pairs and the electron count ---------- */
+const SE_VE = { H: 1, B: 3, C: 4, Si: 4, N: 5, P: 5, O: 6, S: 6, F: 7, Cl: 7, Br: 7, I: 7 };
+// directions (radians) for n lone pairs on atom i: as far as possible from its bonds and from each other
+function seLpDirs(mol, i, n) {
+  const a = mol.atoms[i], used = mol.bonds.filter(b => b.a === i || b.b === i).map(b => { const o = mol.atoms[b.a === i ? b.b : b.a]; return Math.atan2(o.y - a.y, o.x - a.x); });
+  const gap = (t, u) => { const d = Math.abs(((t - u) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d; }, out = [];
+  for (let k = 0; k < Math.min(4, n); k++) { let best = 0, bs = -1;
+    for (let c = 0; c < 24; c++) { const t = c * Math.PI / 12 - Math.PI / 2, all = used.concat(out), sc = all.length ? Math.min(...all.map(u => gap(t, u))) : (c === 0 ? 9 : 0); if (sc > bs + 1e-9) { bs = sc; best = t; } }
+    out.push(best); }
+  return out;
+}
+// electrons drawn (bonds, lone pairs and the implied hydrogens) against the valence electrons the formula and charge need
+function seLewisCount(mol) {
+  let need = 0, have = 0;
+  mol.atoms.forEach((a, i) => { const hh = seImplicitH(mol, i); need += (SE_VE[a.el] || 0) + hh - (a.chg || 0); have += 2 * (a.lp || 0) + 2 * hh; });
+  mol.bonds.forEach(b => { have += 2 * (b.o === 1.5 ? 1.5 : b.o); });
+  return { need, have };
+}
+function seLewisNote(mol, id) {
+  if (!mol.atoms.some(a => a.lp)) return "";
+  const c = seLewisCount(mol), ok = c.have === c.need;
+  return "<div id=\"" + id + "-lewis\" class=\"se-lewis\">" + (ok ? "✅ " : "⚠️ ") + "Lewis structure: " + c.have + " valence electron" + (c.have === 1 ? "" : "s") + " shown, " + c.need + " expected" + (ok ? "" : c.have < c.need ? " (add lone pairs or bonds)" : " (too many electrons)") + "</div>";
+}
+// SMILES -> a drawing with 2-D positions (for keyboard users and for "Draw it" in the editors). Aromatic rings become alternating double bonds.
+function seKekulize(mol) {
+  const ar = mol.bonds.map((b, k) => b.o === 1.5 ? k : -1).filter(k => k >= 0); if (!ar.length) return mol;
+  const need = mol.atoms.map((a, i) => { if (!a.arom) return false; const v = (SE_VAL[a.el] || [0])[0] + (["N", "P"].includes(a.el) ? (a.chg || 0) : ["O", "S"].includes(a.el) ? (a.chg || 0) : a.el === "C" ? -Math.abs(a.chg || 0) : 0);
+    const nonAr = mol.bonds.reduce((s, b) => s + ((b.a === i || b.b === i) && b.o !== 1.5 ? b.o : 0), 0), arc = mol.bonds.filter(b => (b.a === i || b.b === i) && b.o === 1.5).length;
+    return v - (a.h || 0) - nonAr - arc >= 1; });
+  const dbl = new Set(), done = new Set();
+  const solve = () => { const i = need.findIndex((x, k) => x && !done.has(k)); if (i < 0) return true;
+    for (const k of ar) { const b = mol.bonds[k]; if (b.a !== i && b.b !== i) continue; const j = b.a === i ? b.b : b.a; if (!need[j] || done.has(j)) continue;
+      done.add(i); done.add(j); dbl.add(k); if (solve()) return true; done.delete(i); done.delete(j); dbl.delete(k); }
+    return false; };
+  if (!solve()) throw new Error("ChemFlip couldn't draw alternating double bonds for that aromatic ring. Draw it by hand instead.");
+  ar.forEach(k => { mol.bonds[k].o = dbl.has(k) ? 2 : 1; });
+  return mol;
+}
+function seFromSmiles(smi, W, H) {
+  if (smi.length > 120) throw new Error("That SMILES is too long for the drawing area.");
+  const src = seParseSmiles(smi); if (!src.atoms.length) throw new Error("Type a SMILES, e.g. CCO for ethanol.");
+  if (src.atoms.length > 40) throw new Error("That molecule has too many atoms to draw here (40 at most).");
+  const mol = seKekulize(JSON.parse(JSON.stringify(src)));
+  mol.atoms.forEach(a => { delete a.arom; delete a.h; });
+  if (seFormula(mol) !== seFormula(src)) throw new Error("ChemFlip couldn't keep the hydrogens of that SMILES in a drawing (radicals and unusual valences can't be drawn). Draw it by hand instead.");
+  // a simple spring layout, the same every time
+  const n = mol.atoms.length, L = 40, P = mol.atoms.map((a, i) => [Math.cos(i * 2.4) * (10 + i * 6), Math.sin(i * 2.4) * (10 + i * 6)]);
+  for (let it = 0; it < 400; it++) { const F = P.map(() => [0, 0]), T = 8 * (1 - it / 400) + 0.5;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], d = Math.hypot(dx, dy) || 0.01; const f = L * L / d / d; F[i][0] += dx * f / 4; F[i][1] += dy * f / 4; F[j][0] -= dx * f / 4; F[j][1] -= dy * f / 4; }
+    mol.bonds.forEach(b => { const dx = P[b.b][0] - P[b.a][0], dy = P[b.b][1] - P[b.a][1], d = Math.hypot(dx, dy) || 0.01, f = (d - L) / d; F[b.a][0] += dx * f / 2; F[b.a][1] += dy * f / 2; F[b.b][0] -= dx * f / 2; F[b.b][1] -= dy * f / 2; });
+    P.forEach((p, i) => { const m = Math.hypot(F[i][0], F[i][1]) || 1, s = Math.min(m, T) / m; p[0] += F[i][0] * s; p[1] += F[i][1] * s; }); }
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sc = Math.min(1, (W - 50) / ((x1 - x0) || 1), (H - 50) / ((y1 - y0) || 1));
+  mol.atoms.forEach((a, i) => { a.x = Math.round(W / 2 + (P[i][0] - (x0 + x1) / 2) * sc); a.y = Math.round(H / 2 + (P[i][1] - (y0 + y1) / 2) * sc); a.chg = a.chg || 0; });
+  return mol;
+}
+
 /* ---------- molecular structure editor (SVG) ---------- */
 // opts: { id, value(mol), onChange(mol) } -> { el, get(), set(mol) }
 function structEditor(opts) {
   opts = opts || {};
   const id = opts.id || "se", W = 360, H = 240, GRID = 20;
   let mol = opts.value ? JSON.parse(JSON.stringify(opts.value)) : { atoms: [], bonds: [] };
-  const hist = []; let el = "C", order = 1, tool = "draw", sel = -1;
+  const hist = []; let el = "C", order = 1, tool = "draw", sel = -1, lewis = !!(mol.atoms || []).some(a => a.lp);
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "se-canvas"); svg.setAttribute("id", id + "-canvas"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Structure drawing area");
   const info = h("div", { class: "se-info", id: id + "-info", "aria-live": "polite" });
@@ -7726,15 +7797,18 @@ function structEditor(opts) {
         const t = svgEl("text", { x: a.x, y: a.y + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: a.el === "O" ? "#c0392b" : a.el === "N" ? "#1f5fbf" : "var(--ink,#1A1A1A)", "font-family": "inherit" });
         t.textContent = a.el + (hh ? "H" + (hh > 1 ? subN(hh) : "") : "") + (a.chg ? (Math.abs(a.chg) > 1 ? Math.abs(a.chg) : "") + (a.chg > 0 ? "+" : "−") : ""); svg.appendChild(t); }
       else svg.appendChild(svgEl("circle", { cx: a.x, cy: a.y, r: 3, fill: "var(--ink,#1A1A1A)" }));
+      if (a.lp) seLpDirs(mol, i, a.lp).forEach(t => { const cx = a.x + Math.cos(t) * 14, cy = a.y + Math.sin(t) * 14, px = -Math.sin(t) * 3, py = Math.cos(t) * 3;
+        [1, -1].forEach(f => svg.appendChild(svgEl("circle", { cx: cx + px * f, cy: cy + py * f, r: 1.9, fill: "var(--ink,#1A1A1A)", class: "se-lp" }))); });
       if (i === sel) svg.appendChild(svgEl("circle", { cx: a.x, cy: a.y, r: 13, fill: "none", stroke: "var(--teal,#156082)", "stroke-width": 2, "stroke-dasharray": "3 2" })); });
     if (!mol.atoms.length) { const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", "font-size": 13, fill: "var(--grey,#5B6B75)" }); t.textContent = "Tap to place an atom, then tap another to bond"; svg.appendChild(t); }
-    info.innerHTML = mol.atoms.length ? "<b>" + chemFormat(seFormula(mol)) + "</b> · " + seMass(mol).toFixed(2) + " g/mol · SMILES <code id=\"" + id + "-smiles\">" + CE_ESC(seSmiles(mol)) + "</code>" : "";
+    info.innerHTML = mol.atoms.length ? "<b>" + chemFormat(seFormula(mol)) + "</b> · " + seMass(mol).toFixed(2) + " g/mol · SMILES <code id=\"" + id + "-smiles\">" + CE_ESC(seSmiles(mol)) + "</code>" + seLewisNote(mol, id) : "";
   }
   const subN = n => String(n).split("").map(d => "₀₁₂₃₄₅₆₇₈₉"[+d]).join("");
   svg.addEventListener("click", e => {
     const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
     const ai = atomAt(x, y), bi = ai < 0 ? bondAt(x, y) : -1;
     if (tool === "erase") { if (ai >= 0) { push(); mol.bonds = mol.bonds.filter(b => b.a !== ai && b.b !== ai).map(b => ({ a: b.a > ai ? b.a - 1 : b.a, b: b.b > ai ? b.b - 1 : b.b, o: b.o })); mol.atoms.splice(ai, 1); sel = -1; changed(); } else if (bi >= 0) { push(); mol.bonds.splice(bi, 1); changed(); } return; }
+    if (tool === "lp") { if (ai >= 0) { push(); const a = mol.atoms[ai]; a.lp = ((a.lp || 0) + 1) % 5; if (!a.lp) delete a.lp; sel = ai; changed(); say(a.el + ": " + (a.lp || 0) + " lone pair" + (a.lp === 1 ? "" : "s")); } return; }
     if (tool === "charge") { if (ai >= 0) { push(); const a = mol.atoms[ai]; a.chg = a.chg === 0 || !a.chg ? 1 : a.chg === 1 ? -1 : 0; changed(); } return; }
     if (bi >= 0 && ai < 0) { push(); const b = mol.bonds[bi]; b.o = b.o >= 3 ? 1 : b.o + 1; changed(); return; }
     if (ai >= 0) {
@@ -7754,23 +7828,57 @@ function structEditor(opts) {
     ["C", "H", "N", "O", "S", "P", "F", "Cl", "Br", "I"].forEach(x => palette.appendChild(btn(x, "el-" + x, tool === "draw" && el === x, () => { el = x; tool = "draw"; tools(); }, "Element " + x)));
     [[1, "—", "Single bond"], [2, "═", "Double bond"], [3, "≡", "Triple bond"]].forEach(([o, t, a]) => palette.appendChild(btn(t, "bond-" + o, order === o, () => { order = o; tool = "draw"; tools(); }, a)));
     palette.appendChild(btn("±", "charge", tool === "charge", () => { tool = tool === "charge" ? "draw" : "charge"; sel = -1; tools(); draw(); }, "Charge tool: tap an atom for +, −, none"));
+    palette.appendChild(btn("··", "lp", tool === "lp", () => { tool = tool === "lp" ? "draw" : "lp"; sel = -1; tools(); draw(); }, "Lone pair tool: tap an atom to add a lone pair (tap again for more, up to 4)"));
     palette.appendChild(btn("🧽", "erase", tool === "erase", () => { tool = tool === "erase" ? "draw" : "erase"; sel = -1; tools(); draw(); }, "Eraser: tap an atom or bond"));
     palette.appendChild(btn("↶", "undo", false, () => { if (hist.length) { mol = JSON.parse(hist.pop()); sel = -1; changed(); } }, "Undo"));
     palette.appendChild(btn("✖", "clear", false, () => { if (!mol.atoms.length) return; push(); mol = { atoms: [], bonds: [] }; sel = -1; changed(); }, "Clear all"));
     palette.appendChild(btn("⊙", "deselect", false, () => { sel = -1; draw(); }, "Start a new branch (deselect)"));
   };
+  // keyboard alternative: focus the drawing, then use the keys listed in the hint
+  const live = h("div", { class: "sr-only", id: id + "-say", "aria-live": "assertive" }); function say(t) { live.textContent = t; }
+  const freeSpot = i => { const a = mol.atoms[i]; for (let r = 2; r <= 4; r += 2) for (let k = 0; k < 8; k++) { const t = k * Math.PI / 4 - Math.PI / 6 * (k % 2), x = Math.round((a.x + Math.cos(t) * GRID * r / 2) / GRID) * GRID, y = Math.round((a.y + Math.sin(t) * GRID * r / 2) / GRID) * GRID;
+      if (x >= GRID && x <= W - GRID && y >= GRID && y <= H - GRID && atomAt(x, y) < 0) return [x, y]; } return [Math.min(W - GRID, a.x + GRID), a.y]; };
+  const desc = i => { const a = mol.atoms[i], nb = mol.bonds.filter(b => b.a === i || b.b === i).map(b => mol.atoms[b.a === i ? b.b : b.a].el + (b.o > 1 ? (b.o === 2 ? " (double)" : " (triple)") : ""));
+    return "Atom " + (i + 1) + " of " + mol.atoms.length + ": " + a.el + (a.chg ? (a.chg > 0 ? " plus " : " minus ") + Math.abs(a.chg) : "") + (a.lp ? ", " + a.lp + " lone pair" + (a.lp > 1 ? "s" : "") : "") + (nb.length ? ", bonded to " + nb.join(", ") : ", no bonds"); };
+  svg.setAttribute("tabindex", "0"); svg.setAttribute("aria-describedby", id + "-keys");
+  svg.addEventListener("keydown", e => {
+    const k = e.key, n = mol.atoms.length; let used = true;
+    if (k === "ArrowRight" || k === "ArrowDown") { if (n) { sel = (sel + 1) % n; draw(); say(desc(sel)); } }
+    else if (k === "ArrowLeft" || k === "ArrowUp") { if (n) { sel = sel <= 0 ? n - 1 : sel - 1; draw(); say(desc(sel)); } }
+    else if (k === "Enter" || k === " ") { push(); const [x, y] = sel >= 0 ? freeSpot(sel) : [W / 2, H / 2]; mol.atoms.push({ el, x, y, chg: 0 }); const j = mol.atoms.length - 1; if (sel >= 0) mol.bonds.push({ a: sel, b: j, o: order }); sel = j; changed(); say("Added " + el + ". " + desc(j)); }
+    else if (/^[1-3]$/.test(k)) { order = +k; tools(); if (sel >= 0) { const bs = mol.bonds.filter(b => b.a === sel || b.b === sel); if (bs.length) { push(); bs[bs.length - 1].o = order; changed(); } } say(["", "Single", "Double", "Triple"][order] + " bond"); }
+    else if (sel >= 0 && (k === "+" || k === "-" || k === "=")) { push(); const a = mol.atoms[sel]; a.chg = Math.max(-3, Math.min(3, (a.chg || 0) + (k === "-" ? -1 : 1))); changed(); say(desc(sel)); }
+    else if (sel >= 0 && (k === "l" || k === "L")) { push(); const a = mol.atoms[sel]; a.lp = ((a.lp || 0) + (e.shiftKey ? 4 : 1)) % 5; if (!a.lp) delete a.lp; changed(); say(desc(sel)); }
+    else if (sel >= 0 && (k === "Delete" || k === "Backspace")) { push(); const ai = sel; mol.bonds = mol.bonds.filter(b => b.a !== ai && b.b !== ai).map(b => ({ a: b.a > ai ? b.a - 1 : b.a, b: b.b > ai ? b.b - 1 : b.b, o: b.o })); mol.atoms.splice(ai, 1); sel = mol.atoms.length ? Math.min(ai, mol.atoms.length - 1) : -1; changed(); say(sel >= 0 ? "Deleted. " + desc(sel) : "Deleted. The drawing is empty."); }
+    else if (k === "Escape") { sel = -1; draw(); say("Nothing selected. Enter adds an unbonded atom."); }
+    else if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "Z")) { if (hist.length) { mol = JSON.parse(hist.pop()); if (sel >= mol.atoms.length) sel = mol.atoms.length - 1; changed(); say("Undone" + (sel >= 0 ? ". " + desc(sel) : "")); } }
+    else if (/^[a-zA-Z]$/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey && k.toLowerCase() !== "l") { const up = k.toUpperCase(), opts = ["C", "H", "N", "O", "S", "P", "F", "Cl", "Br", "I"].filter(x => x[0] === up);
+      if (!opts.length) { used = false; } else { el = opts.length > 1 && el === opts[0] ? opts[1] : opts[0]; tools();
+        // a letter picks the element for the next atom (Enter adds it); with Shift it changes the chosen atom
+        if (e.shiftKey && sel >= 0 && mol.atoms[sel].el !== el) { push(); mol.atoms[sel].el = el; changed(); say(desc(sel)); } else say("Next atom: " + el + ". Press Enter to add it."); } }
+    else used = false;
+    if (used) e.preventDefault();
+  });
+  const smi = h("input", { class: "field", id: id + "-smi", placeholder: "or type a SMILES, e.g. CCO", autocomplete: "off", spellcheck: "false", "aria-label": "Type the structure as a SMILES string", style: "flex:1;min-width:140px" });
+  const loadSmi = () => { const v = smi.value.trim(); if (!v) return; try { const m = seFromSmiles(v, W, H); push(); mol = m; sel = -1; changed(); say("Loaded " + seFormula(m).replace(/\^/g, "")); smi.value = ""; } catch (err) { say("⚠️ " + err.message); if (typeof toast === "function") toast("⚠️ " + err.message); } };
+  smi.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); loadSmi(); } });
+  const smiRow = h("div", { class: "se-smi", style: "display:flex;gap:6px;margin-top:6px;align-items:center" }, smi, h("button", { type: "button", class: "btn sec2 small", id: id + "-smi-go", onclick: loadSmi }, "Draw it"));
   tools(); draw();
-  const root = h("div", { class: "se", id }, palette, h("div", { class: "se-wrap" }, svg), info,
-    h("div", { class: "muted ce-hint" }, "Pick an element, then tap empty space to add it (it bonds to the selected atom). Tap two atoms to bond them; tap a bond for single/double/triple; tap a selected atom again to change it to the chosen element. Hydrogens are added automatically."));
+  const root = h("div", { class: "se", id }, palette, h("div", { class: "se-wrap" }, svg), info, live, smiRow,
+    h("div", { class: "muted ce-hint" }, "Pick an element, then tap empty space to add it (it bonds to the selected atom). Tap two atoms to bond them; tap a bond for single/double/triple; tap a selected atom again to change it to the chosen element. Hydrogens are added automatically. For a Lewis structure, use ·· to add lone pairs."),
+    h("details", { class: "muted ce-hint", id: id + "-keys" }, h("summary", {}, "⌨️ Keyboard"), "Tab to the drawing, then: ← → choose an atom · Enter adds an atom bonded to it · letters C H N O S P F (press C twice for Cl, B for Br, I) choose the next atom's element (with Shift they change the chosen atom) · 1 2 3 set the bond order · + and − change the charge · L adds a lone pair (Shift+L removes one) · Delete removes the atom · Esc deselects · Ctrl+Z undoes. You can also type a SMILES in the box above."));
   return { el: root, get: () => JSON.parse(JSON.stringify(mol)), set: m => { mol = JSON.parse(JSON.stringify(m)); sel = -1; draw(); } };
 }
 // Small static picture of a saved drawing (for thumbnails).
 function structSvg(mol, w, hgt) {
   if (!mol || !mol.atoms.length) return "";
-  const xs = mol.atoms.map(a => a.x), ys = mol.atoms.map(a => a.y), x0 = Math.min(...xs) - 14, y0 = Math.min(...ys) - 14, ww = Math.max(...xs) - x0 + 14, hh = Math.max(...ys) - y0 + 14;
+  const pad = mol.atoms.some(a => a.lp) ? 20 : 14, xs = mol.atoms.map(a => a.x), ys = mol.atoms.map(a => a.y), x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, ww = Math.max(...xs) - x0 + pad, hh = Math.max(...ys) - y0 + pad;
   let s = `<svg viewBox="${x0} ${y0} ${ww} ${hh}" width="${w || 80}" height="${hgt || 60}" xmlns="http://www.w3.org/2000/svg">`;
-  mol.bonds.forEach(b => { const A = mol.atoms[b.a], B = mol.atoms[b.b]; s += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#1A1A1A" stroke-width="${b.o * 1.6}"/>`; });
-  mol.atoms.forEach(a => { if (a.el !== "C") s += `<text x="${a.x}" y="${a.y + 5}" text-anchor="middle" font-size="14" font-weight="700">${a.el}</text>`; });
+  mol.bonds.forEach(b => { const A = mol.atoms[b.a], B = mol.atoms[b.b], L = Math.hypot(B.x - A.x, B.y - A.y) || 1, ox = -(B.y - A.y) / L * 3.5, oy = (B.x - A.x) / L * 3.5;
+    (b.o === 2 ? [-1, 1] : b.o === 3 ? [-1.6, 0, 1.6] : [0]).forEach(f => { s += `<line x1="${A.x + ox * f}" y1="${A.y + oy * f}" x2="${B.x + ox * f}" y2="${B.y + oy * f}" stroke="#1A1A1A" stroke-width="2"/>`; }); });
+  mol.atoms.forEach((a, i) => { const lone = !mol.bonds.some(b => b.a === i || b.b === i);
+    if (a.el !== "C" || a.chg || lone) s += `<circle cx="${a.x}" cy="${a.y}" r="9" fill="#fff"/><text x="${a.x}" y="${a.y + 5}" text-anchor="middle" font-size="14" font-weight="700">${a.el}${a.chg ? (Math.abs(a.chg) > 1 ? Math.abs(a.chg) : "") + (a.chg > 0 ? "+" : "−") : ""}</text>`;
+    if (a.lp) seLpDirs(mol, i, a.lp).forEach(t => { const cx = a.x + Math.cos(t) * 14, cy = a.y + Math.sin(t) * 14, px = -Math.sin(t) * 3, py = Math.cos(t) * 3; s += `<circle cx="${cx + px}" cy="${cy + py}" r="1.9"/><circle cx="${cx - px}" cy="${cy - py}" r="1.9"/>`; }); });
   return s + "</svg>";
 }
 // Sheet with the editor; saves the drawing with a question (S.draw[qid]) or as a scratch structure.
@@ -7794,6 +7902,165 @@ VIEWS.draw = function () {
   cmp.appendChild(inp); cmp.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "se-cmp-go", onclick: () => { try { const t = seParseSmiles(inp.value.trim()); const same = seSame(ed.get(), t); out.innerHTML = (same ? "✅ Same compound" : "❌ Different: yours is " + chemFormat(seFormula(ed.get())) + ", the SMILES is " + chemFormat(seFormula(t))); } catch (e) { out.textContent = "⚠️ " + e.message; } } }, "Compare")));
   cmp.appendChild(out); app.appendChild(cmp);
 };
+
+/* ================= 5.0 Phase 11: "Show your work" pad — dimensional analysis, math lines, tables and graphs =================
+   Saved with the question: S.work[qid] in practice, and answers["w:" + qid] in graded homework, so the instructor sees it
+   next to the answer. Only the answer itself is graded automatically; the work is for the instructor to read. */
+const WK_MAX = 12, WK_TYPES = { da: "🧮 Dimensional analysis", ln: "✍️ Math or explanation line", tb: "▦ Table", gr: "📈 Graph" };
+const wkS = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, n);
+function workClean(w) {
+  if (!w || !Array.isArray(w.b)) return null;
+  const b = w.b.slice(0, WK_MAX).map(x => {
+    if (!x || !WK_TYPES[x.t]) return null;
+    if (x.t === "da") return { t: "da", s: wkS(x.s, 80), f: (Array.isArray(x.f) ? x.f : []).slice(0, 8).map(p => [wkS((p || [])[0], 60), wkS((p || [])[1], 60)]), r: wkS(x.r, 80) };
+    if (x.t === "ln") return { t: "ln", s: wkS(x.s, 600) };
+    if (x.t === "tb") { const c = (Array.isArray(x.c) ? x.c : []).slice(0, 12).map(r => (Array.isArray(r) ? r : []).slice(0, 6).map(v => wkS(v, 40))); const nc = Math.max(1, ...c.map(r => r.length)); return { t: "tb", c: c.map(r => { while (r.length < nc) r.push(""); return r; }) }; }
+    return { t: "gr", x: wkS(x.x, 40), y: wkS(x.y, 40), p: wkS(x.p, 1200), fit: x.fit ? 1 : 0 };
+  }).filter(Boolean);
+  return b.length ? { v: 1, b } : null;
+}
+function workEmpty(w) { return !w || !w.b || !w.b.some(x => x.t === "da" ? x.s || x.f.some(p => p[0] || p[1]) || x.r : x.t === "ln" ? x.s.trim() : x.t === "tb" ? x.c.some(r => r.some(v => v.trim())) : x.p.trim()); }
+function wkNum(n, sig) { if (!Number.isFinite(n)) return "—"; const s = sig ? n.toPrecision(Math.max(1, Math.min(10, sig))) : String(+n.toPrecision(6)); return s.replace(/e\+?(-?)(\d+)$/, (m, sg, e) => " × 10^" + sg + e); }
+const wkFit = v => wkNum(Math.abs(v) < 1e-12 ? 0 : +v.toPrecision(4));
+// units left after cancelling: numerator units / denominator units (matched by exact text, spaces ignored)
+function daSolve(x) {
+  const parts = [parseNumAnswer(x.s)].concat(...x.f.map(p => [parseNumAnswer(p[0]), parseNumAnswer(p[1])]));
+  const key = u => String(u || "").replace(/\s+/g, " ").trim();
+  const num = [key(parts[0] && parts[0].unit)], den = []; x.f.forEach((p, k) => { num.push(key(parts[1 + 2 * k] && parts[1 + 2 * k].unit)); den.push(key(parts[2 + 2 * k] && parts[2 + 2 * k].unit)); });
+  const cn = num.map(() => false), cd = den.map(() => false);
+  num.forEach((u, i) => { if (!u) return; const j = den.findIndex((d, k) => !cd[k] && d === u); if (j >= 0) { cn[i] = true; cd[j] = true; } });
+  const left = num.filter((u, i) => u && !cn[i]), under = den.filter((u, i) => u && !cd[i]);
+  let val = null, sig = null;
+  if (parts.every(Boolean) && x.f.length) { val = parts[0].value; x.f.forEach((p, k) => { val = val * parts[1 + 2 * k].value / parts[2 + 2 * k].value; });
+    // whole numbers without a decimal point (1 mol, 1000 mL, 2 mol in a ratio) are treated as exact
+    const meas = parts.filter((q, i) => i === 0 || !/^[+-]?\d+$/.test(q.raw.split(" ")[0])); sig = Math.min(...meas.map(q => q.sig)); }
+  return { cn, cd, units: left.join(" · ") + (under.length ? " / " + under.join(" · ") : ""), val, sig };
+}
+function wkFrac(top, bot, ct, cb) {
+  const u = (t, c) => { const p = parseNumAnswer(t), sp = h("span", {}); if (p && p.unit && c) { const i = t.lastIndexOf(p.unit); sp.innerHTML = chemFormat(t.slice(0, i)) + "<s class=\"wk-cx\">" + chemFormat(p.unit) + "</s>"; } else sp.innerHTML = chemFormat(t || " "); return sp; };
+  if (bot === "") return h("span", { class: "wk-frac wk-one" }, h("span", { class: "wk-n" }, u(top, ct)));
+  return h("span", { class: "wk-frac" }, h("span", { class: "wk-n" }, u(top, ct)), h("span", { class: "wk-d" }, u(bot, cb)));
+}
+function wkGraphSvg(x) {
+  const pts = String(x.p || "").split(/\n|;/).map(l => l.split(/[,\t ]+/).filter(Boolean).map(Number)).filter(p => p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).slice(0, 60);
+  const W = 320, H = 210, L = 48, R = 12, T = 12, B = 38;
+  if (pts.length < 1) return { svg: "", pts, fit: null };
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  if (x0 === x1) { x0 -= 1; x1 += 1; } if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const px = v => L + (v - x0) / (x1 - x0) * (W - L - R), py = v => H - B - (v - y0) / (y1 - y0) * (H - T - B);
+  let fit = null;
+  if (x.fit && pts.length >= 2) { const n = pts.length, sx = pts.reduce((s, p) => s + p[0], 0), sy = pts.reduce((s, p) => s + p[1], 0), sxx = pts.reduce((s, p) => s + p[0] * p[0], 0), sxy = pts.reduce((s, p) => s + p[0] * p[1], 0), syy = pts.reduce((s, p) => s + p[1] * p[1], 0);
+    const d = n * sxx - sx * sx; if (d) { const m = (n * sxy - sx * sy) / d, b = (sy - m * sx) / n, r = (n * sxy - sx * sy) / Math.sqrt(d * (n * syy - sy * sy) || 1); fit = { m, b, r2: r * r }; } }
+  const esc = CE_ESC; let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Graph of ${esc(x.y || "y")} against ${esc(x.x || "x")}, ${pts.length} points" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#5B6B75"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="#5B6B75"/>`;
+  [[x0, "start"], [x1, "end"]].forEach(([v, a]) => { s += `<text x="${px(v)}" y="${H - B + 14}" font-size="11" text-anchor="${a}" fill="currentColor">${esc(wkNum(v))}</text>`; });
+  [[y0, H - B], [y1, T + 9]].forEach(([v, yy]) => { s += `<text x="${L - 4}" y="${yy}" font-size="11" text-anchor="end" fill="currentColor">${esc(wkNum(v))}</text>`; });
+  s += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="currentColor">${esc(x.x || "x")}</text><text x="12" y="${(T + H - B) / 2}" font-size="12" text-anchor="middle" fill="currentColor" transform="rotate(-90 12 ${(T + H - B) / 2})">${esc(x.y || "y")}</text>`;
+  if (fit) s += `<line x1="${px(x0)}" y1="${py(fit.m * x0 + fit.b)}" x2="${px(x1)}" y2="${py(fit.m * x1 + fit.b)}" stroke="#156082" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+  else if (pts.length > 1) { const sp = pts.slice().sort((a, b) => a[0] - b[0]); s += `<polyline fill="none" stroke="#156082" stroke-width="1.4" points="${sp.map(p => px(p[0]) + "," + py(p[1])).join(" ")}"/>`; }
+  pts.forEach(p => { s += `<circle cx="${px(p[0])}" cy="${py(p[1])}" r="3.4" fill="#0E2841"/>`; });
+  return { svg: s + "</svg>", pts, fit };
+}
+// read-only view (student preview, instructor grading, review)
+function workRender(w, id) {
+  w = workClean(w); const box = h("div", { class: "wk-view", id: id || null });
+  if (!w || workEmpty(w)) return box;
+  box.appendChild(h("div", { class: "wk-title" }, "🧮 Shown work"));
+  w.b.forEach((x, i) => {
+    const row = h("div", { class: "wk-blk wk-" + x.t, "data-i": i });
+    if (x.t === "da") { const r = daSolve(x), line = h("div", { class: "wk-da" });
+      line.appendChild(wkFrac(x.s, "", r.cn[0], false)); x.f.forEach((p, k) => { line.appendChild(h("span", { class: "wk-op" }, "×")); line.appendChild(wkFrac(p[0], p[1], r.cn[k + 1], r.cd[k])); });
+      if (x.r) { line.appendChild(h("span", { class: "wk-op" }, "=")); line.appendChild(h("b", { html: chemFormat(x.r) })); }
+      row.appendChild(line); }
+    else if (x.t === "ln") row.appendChild(h("div", { style: "white-space:pre-wrap", html: chemFormat(x.s) }));
+    else if (x.t === "tb") { const t = h("table", { class: "t wk-tbl" }); x.c.forEach((r, ri) => t.appendChild(h("tr", {}, ...r.map(v => h(ri ? "td" : "th", ri ? { html: chemFormat(v) } : { scope: "col", html: chemFormat(v) }))))); row.appendChild(h("div", { style: "overflow-x:auto" }, t)); }
+    else { const g = wkGraphSvg(x); row.appendChild(h("div", { html: g.svg || "<i>No points</i>" })); if (g.fit) row.appendChild(h("div", { class: "muted", style: "font-size:12.5px" }, "Trend line: y = " + wkFit(g.fit.m) + "x " + (g.fit.b < 0 ? "− " : "+ ") + wkFit(Math.abs(g.fit.b)) + " · R² = " + g.fit.r2.toFixed(4))); }
+    box.appendChild(row);
+  });
+  return box;
+}
+// editor: { el, get() }
+function workPad(opts) {
+  opts = opts || {}; const id = opts.id || "wk";
+  let w = workClean(opts.value) || { v: 1, b: [] };
+  const list = h("div", { class: "wk-list", id: id + "-list" }), live = h("div", { class: "sr-only", "aria-live": "polite", id: id + "-say" });
+  const emit = () => { if (opts.onChange) opts.onChange(workClean(w)); };
+  const fld = (val, ph, aria, on, extra) => { const e = h("input", Object.assign({ class: "field", value: val || "", placeholder: ph, "aria-label": aria, autocomplete: "off", spellcheck: "false" }, extra || {})); e.addEventListener("input", () => { on(e.value); emit(); if (extra && extra.after) extra.after(); }); return e; };
+  function blk(x, i) {
+    const n = w.b.length, wrap = h("div", { class: "card wk-ed wk-" + x.t, id: id + "-b" + i, role: "group", "aria-label": WK_TYPES[x.t] + " " + (i + 1) });
+    const head = h("div", { class: "wk-head" }, h("b", {}, WK_TYPES[x.t]), h("span", { style: "flex:1" }),
+      h("button", { type: "button", class: "btn ghost small", id: id + "-b" + i + "-up", disabled: i === 0, "aria-label": "Move up", onclick: () => { [w.b[i - 1], w.b[i]] = [w.b[i], w.b[i - 1]]; paint(); emit(); } }, "↑"),
+      h("button", { type: "button", class: "btn ghost small", id: id + "-b" + i + "-dn", disabled: i === n - 1, "aria-label": "Move down", onclick: () => { [w.b[i + 1], w.b[i]] = [w.b[i], w.b[i + 1]]; paint(); emit(); } }, "↓"),
+      h("button", { type: "button", class: "btn ghost small", id: id + "-b" + i + "-del", "aria-label": "Remove this part", onclick: () => { w.b.splice(i, 1); paint(); emit(); live.textContent = "Removed"; } }, "✕"));
+    wrap.appendChild(head);
+    if (x.t === "da") {
+      const pv = h("div", { class: "wk-pv", id: id + "-b" + i + "-pv", "aria-live": "polite" });
+      const show = () => { pv.innerHTML = ""; const r = daSolve(x); pv.appendChild(workRender({ b: [x] }).lastChild || h("span"));
+        const tip = h("div", { class: "muted wk-calc", id: id + "-b" + i + "-calc", style: "font-size:12.5px" });
+        tip.textContent = (r.units ? "Units left: " + r.units : "") + (r.val != null ? (r.units ? " · " : "") + "Calculator: " + wkNum(r.val) + (r.sig ? " → " + r.sig + " sig figs: " + wkNum(r.val, r.sig) : "") : "");
+        if (tip.textContent) pv.appendChild(tip); };
+      wrap.appendChild(h("label", { class: "muted", style: "font-size:12.5px" }, "Start with (number and unit)"));
+      wrap.appendChild(fld(x.s, "e.g. 25.0 g H2O", "Starting quantity", v => x.s = v, { id: id + "-b" + i + "-s", after: show }));
+      x.f.forEach((p, k) => {
+        wrap.appendChild(h("div", { class: "wk-frow" }, h("span", { class: "wk-op", "aria-hidden": "true" }, "×"),
+          h("div", { class: "wk-fin" }, fld(p[0], "top, e.g. 1 mol H2O", "Conversion factor " + (k + 1) + " top", v => p[0] = v, { id: id + "-b" + i + "-f" + k + "t", after: show }),
+            fld(p[1], "bottom, e.g. 18.02 g H2O", "Conversion factor " + (k + 1) + " bottom", v => p[1] = v, { id: id + "-b" + i + "-f" + k + "b", after: show })),
+          h("button", { type: "button", class: "btn ghost small", "aria-label": "Remove conversion factor " + (k + 1), onclick: () => { x.f.splice(k, 1); paint(); emit(); } }, "✕")));
+      });
+      wrap.appendChild(h("div", { class: "btnrow" }, h("button", { type: "button", class: "btn sec2 small", id: id + "-b" + i + "-addf", disabled: x.f.length >= 8, onclick: () => { x.f.push(["", ""]); paint(); emit(); const f = document.getElementById(id + "-b" + i + "-f" + (x.f.length - 1) + "t"); if (f) f.focus(); } }, "+ Conversion factor")));
+      wrap.appendChild(h("label", { class: "muted", style: "font-size:12.5px" }, "Result"));
+      wrap.appendChild(fld(x.r, "e.g. 1.39 mol H2O", "Result", v => x.r = v, { id: id + "-b" + i + "-r", after: show }));
+      wrap.appendChild(pv); show();
+    } else if (x.t === "ln") {
+      const pv = h("div", { class: "wk-pv", "aria-hidden": "true" }); const ta = h("textarea", { class: "field", id: id + "-b" + i + "-s", rows: "2", maxlength: "600", "aria-label": "Math or explanation line", placeholder: "e.g. PV = nRT, so n = PV/RT = (1.00 atm)(2.50 L)/(0.08206 × 298 K)", style: "width:100%;font:inherit" });
+      ta.value = x.s; const sh = () => { pv.innerHTML = /[\^_]|\d[A-Z]|[A-Z][a-z]?\d/.test(x.s) ? chemFormat(x.s) : ""; };
+      ta.addEventListener("input", () => { x.s = ta.value; sh(); emit(); }); wrap.appendChild(ta); wrap.appendChild(pv); sh();
+    } else if (x.t === "tb") {
+      const t = h("table", { class: "t wk-tbl wk-tbl-ed" });
+      x.c.forEach((r, ri) => t.appendChild(h("tr", {}, ...r.map((v, ci) => h(ri ? "td" : "th", ri ? {} : { scope: "col" }, fld(v, ri ? "" : "Heading", (ri ? "Row " + ri : "Heading") + ", column " + (ci + 1), nv => x.c[ri][ci] = nv, { id: id + "-b" + i + "-c" + ri + "-" + ci, style: "min-width:70px;padding:6px" }))))));
+      wrap.appendChild(h("div", { style: "overflow-x:auto" }, t));
+      const nc = x.c[0].length;
+      wrap.appendChild(h("div", { class: "btnrow" },
+        h("button", { type: "button", class: "btn sec2 small", id: id + "-b" + i + "-addr", disabled: x.c.length >= 12, onclick: () => { x.c.push(Array(nc).fill("")); paint(); emit(); } }, "+ Row"),
+        h("button", { type: "button", class: "btn sec2 small", id: id + "-b" + i + "-addc", disabled: nc >= 6, onclick: () => { x.c.forEach(r => r.push("")); paint(); emit(); } }, "+ Column"),
+        h("button", { type: "button", class: "btn ghost small", disabled: x.c.length <= 2, onclick: () => { x.c.pop(); paint(); emit(); } }, "− Row"),
+        h("button", { type: "button", class: "btn ghost small", disabled: nc <= 1, onclick: () => { x.c.forEach(r => r.pop()); paint(); emit(); } }, "− Column")));
+    } else {
+      const pv = h("div", { class: "wk-pv", id: id + "-b" + i + "-pv" }), note = h("div", { class: "muted", id: id + "-b" + i + "-fit", style: "font-size:12.5px" });
+      const sh = () => { const g = wkGraphSvg(x); pv.innerHTML = g.svg; note.textContent = (g.pts.length ? g.pts.length + " point" + (g.pts.length > 1 ? "s" : "") : "Type one x, y pair per line.") + (g.fit ? " · Trend line: y = " + wkFit(g.fit.m) + "x " + (g.fit.b < 0 ? "− " : "+ ") + wkFit(Math.abs(g.fit.b)) + ", R² = " + g.fit.r2.toFixed(4) : ""); };
+      wrap.appendChild(h("div", { class: "wk-axes" }, fld(x.x, "x-axis label, e.g. Time (s)", "x-axis label", v => x.x = v, { id: id + "-b" + i + "-x", after: sh }), fld(x.y, "y-axis label, e.g. ln[A]", "y-axis label", v => x.y = v, { id: id + "-b" + i + "-y", after: sh })));
+      const ta = h("textarea", { class: "field", id: id + "-b" + i + "-p", rows: "4", "aria-label": "Data points, one x, y pair per line", placeholder: "0, 1.00\n10, 0.82\n20, 0.67", style: "width:100%;font:inherit" }); ta.value = x.p;
+      ta.addEventListener("input", () => { x.p = ta.value; sh(); emit(); }); wrap.appendChild(ta);
+      const cb = h("input", { type: "checkbox", id: id + "-b" + i + "-fitcb" }); cb.checked = !!x.fit; cb.onchange = () => { x.fit = cb.checked ? 1 : 0; sh(); emit(); };
+      wrap.appendChild(h("label", { class: "check", for: cb.id, style: "display:flex;gap:6px;align-items:center;margin:6px 0" }, cb, "Show a straight trend line (least squares)"));
+      wrap.appendChild(pv); wrap.appendChild(note); sh();
+    }
+    return wrap;
+  }
+  const add = h("div", { class: "btnrow wk-add", role: "group", "aria-label": "Add to your work" });
+  const mk = { da: () => ({ t: "da", s: "", f: [["", ""]], r: "" }), ln: () => ({ t: "ln", s: "" }), tb: () => ({ t: "tb", c: [["", ""], ["", ""], ["", ""]] }), gr: () => ({ t: "gr", x: "", y: "", p: "", fit: 0 }) };
+  Object.keys(WK_TYPES).forEach(t => add.appendChild(h("button", { type: "button", class: "btn sec2 small", id: id + "-add-" + t, onclick: () => { if (w.b.length >= WK_MAX) { live.textContent = "Up to " + WK_MAX + " parts."; return; } w.b.push(mk[t]()); paint(); emit(); live.textContent = WK_TYPES[t] + " added"; const f = list.lastChild && list.lastChild.querySelector("input,textarea"); if (f) f.focus(); } }, "+ " + WK_TYPES[t])));
+  function paint() { list.innerHTML = ""; w.b.forEach((x, i) => list.appendChild(blk(x, i))); if (!w.b.length) list.appendChild(h("p", { class: "muted" }, "Add the steps you used: a dimensional-analysis chain, a math line, a data table or a graph. They're saved with this question.")); add.querySelectorAll("button").forEach(b => b.disabled = w.b.length >= WK_MAX); }
+  paint();
+  return { el: h("div", { class: "wk", id }, list, add, live), get: () => workClean(w) };
+}
+// Sheet with the pad. In graded homework the work goes with the answers; in practice it stays on this device (S.work).
+function workSheet(qid, onSave) {
+  const Z = typeof QUIZ !== "undefined" ? QUIZ : null, asg = !!(Z && Z.asg && Z.list && Z.list.some(q => q.id === qid));
+  S.work = S.work || {};
+  const cur = asg ? Z.ans["w:" + qid] : S.work[qid];
+  sheet("work-sheet", "🧮 Show your work", (box, close) => {
+    const pad = workPad({ id: "wk", value: cur }); box.appendChild(pad.el);
+    box.appendChild(h("p", { class: "muted", style: "font-size:12.5px" }, asg ? "Your instructor sees this work with your answer. Only the answer itself is checked automatically." : "Saved on this device with this question."));
+    box.appendChild(h("div", { class: "btnrow" },
+      h("button", { class: "btn", id: "wk-save", onclick: () => { const v = pad.get(), keep = v && !workEmpty(v);
+        if (asg) { if (keep) Z.ans["w:" + qid] = v; else delete Z.ans["w:" + qid]; if (typeof asgAutosave === "function") asgAutosave(true); }
+        else { if (keep) S.work[qid] = v; else delete S.work[qid]; save(); }
+        toast(keep ? "🧮 Work saved with this question" : "Work removed"); close(); if (onSave) onSave(keep ? v : null); } }, "💾 Save my work"),
+      h("button", { class: "btn ghost", onclick: close }, "Cancel")));
+  });
+}
+function workOf(qid) { const Z = typeof QUIZ !== "undefined" ? QUIZ : null; if (Z && Z.asg && Z.ans) return Z.ans["w:" + qid] || null; return (S.work || {})[qid] || null; }
 
 function courseSheet() {
   document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
@@ -8260,6 +8527,8 @@ async function offHwSync() {
   for (const id of ids) { const H = offHw(u), d = H.drafts[id]; if (!d) continue;
     try { const r = await asgCall({ action: "start", assignment_id: id }), okIds = new Set(r.qids), ans = Object.assign({}, r.answers || {});
       Object.entries(d.a || {}).forEach(([k, v]) => { if (okIds.has(k) && v !== undefined && v !== null && v !== "") ans[k] = v; });
+      const wk = {}; Object.entries(d.a || {}).forEach(([k, v]) => { if (k.startsWith("w:") && okIds.has(k.slice(2)) && v) wk[k] = v; else if (okIds.has(k) && v && v.atoms) wk[k] = v; });
+      try { await asgWorkSend(r.attempt_id, wk, null); } catch (e) { /* the work is optional */ }
       if (d.submit) { try { const s2 = await asgCall({ action: "submit", attempt_id: r.attempt_id, answers: ans }); done.push(d.title + (s2.late ? " (submitted late)" : " (submitted)")); }
         catch (e) { if (e.status !== 409) throw e; done.push(d.title + " (already submitted)"); } }
       else { await asgCall({ action: "autosave", attempt_id: r.attempt_id, answers: ans }); (S.asgDraft = S.asgDraft || {})[r.attempt_id] = { a: ans, t: Date.now() }; done.push(d.title + " (answers saved; not submitted)"); }
@@ -11429,6 +11698,7 @@ VIEWS.asggrade = function (arg) {
       c.appendChild(h("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px" }, pin, full, zero, cm, ov ? h("button", { class: "btn ghost small", id: "gr-clear-" + it.id, onclick: () => { pin.value = ""; cm.value = ""; edits[it.id] = null; } }, "Use auto score") : null));
       box.appendChild(c);
     });
+    asgWorkFill({ attempt_id: arg.attempt_id }, q => { const el = document.getElementById("gr-it-" + q); if (!el) return null; let slot = el.querySelector(".gr-work"); if (!slot) { slot = h("div", { class: "gr-work", id: "gr-work-" + q }); const ans = el.children[2]; ans ? ans.after(slot) : el.appendChild(slot); } return slot; });
     const ofb = h("textarea", { class: "field", id: "gr-feedback", rows: "3", maxlength: "4000", placeholder: "Overall feedback for " + (j.student ? j.student.name : "the student") + " (optional)", style: "width:100%;font:inherit" }); ofb.value = at.feedback || "";
     const fc = h("div", { class: "card", id: "gr-overall" }, h("label", { class: "f", for: "gr-feedback" }, h("b", {}, "Overall feedback")), ofb,
       h("div", { style: "margin-top:6px" }, h("b", {}, "Files for the student"), h("span", { class: "muted", style: "font-size:12.5px" }, " (e.g. a worked solution; they see them when grades are released)")),
@@ -12447,6 +12717,22 @@ async function asgStart(a, tz) {
   if (a.effective.time_limit_min && !a.in_progress) confirmBox("Start " + a.title + "?", "You'll have " + a.effective.time_limit_min + " minutes once you start (the timer keeps running if you leave). " + (a.effective.max_attempts ? "Attempts: " + (a.attempts_used + 1) + " of " + a.effective.max_attempts + "." : ""), go1, "Start now");
   else go1();
 }
+// Phase 11: the "Show your work" pad and full structure drawings (lone pairs) are kept beside the attempt by cf-m op "work"
+function asgWorkParts(ans) { const work = {}, mols = {};
+  Object.entries(ans || {}).forEach(([k, v]) => { if (k.startsWith("w:")) { if (v) work[k.slice(2)] = v; } else if (v && typeof v === "object" && Array.isArray(v.atoms) && v.atoms.some(a => a.lp)) mols[k] = v; });
+  return { work, mols }; }
+async function asgWorkSend(attemptId, ans, prev) {
+  const p = asgWorkParts(ans), js = JSON.stringify(p); if (js === (prev || JSON.stringify({ work: {}, mols: {} }))) return js;
+  const old = prev ? JSON.parse(prev) : { work: {}, mols: {} };
+  Object.keys(old.work || {}).forEach(k => { if (!(k in p.work)) p.work[k] = null; }); Object.keys(old.mols || {}).forEach(k => { if (!(k in p.mols)) p.mols[k] = null; });
+  await xCall({ op: "work", action: "save", attempt_id: attemptId, work: p.work, mols: p.mols }); return js;
+}
+async function asgWorkFill(get, into) {   // into(qid) -> element to add the work to; get = { attempt_id } or { assignment_id } (my latest)
+  try { const j = await xCall(Object.assign({ op: "work", action: get.attempt_id ? "get" : "mine" }, get));
+    Object.entries(j.work || {}).forEach(([q, w]) => { const el = into(q); if (el && !el.querySelector(".wk-view")) el.appendChild(workRender(w, "wk-of-" + q)); });
+    Object.entries(j.mols || {}).forEach(([q, m]) => { const el = into(q), host = el && (el.closest(".gr-item, .rv-item") || el), sv = host && host.querySelector("span > svg"); if (sv) sv.outerHTML = structSvg(m, 90, 64); });
+    return j; } catch (e) { return null; }
+}
 async function asgAutosave(force) {
   const Z = QUIZ; if (!Z || !Z.asg || Z.asg.busy) return;
   const ans = Object.assign({}, Z.ans); if (Z.picked != null && Z.list[Z.i]) ans[Z.list[Z.i].id] = Z.picked;
@@ -12455,7 +12741,8 @@ async function asgAutosave(force) {
   if (js !== (Z.asg.local || "")) { Z.asg.local = js; S.asgDraft = S.asgDraft || {}; S.asgDraft[Z.asg.attempt] = { a: ans, t: Date.now() }; save(); }   // scalability: local draft first
   if (!force && (js === Z.asg.saved || Date.now() - (Z.asg.try || 0) < (Z.asg.wait || 5000))) return;
   Z.asg.busy = true; Z.asg.try = Date.now(); const el = document.getElementById("asg-save");
-  try { await asgCall({ action: "autosave", attempt_id: Z.asg.attempt, answers: ans }); Z.asg.saved = js; Z.asg.savedAt = Date.now(); Z.asg.err = null; Z.asg.wait = 5000; }
+  try { await asgCall({ action: "autosave", attempt_id: Z.asg.attempt, answers: ans }); Z.asg.saved = js; Z.asg.savedAt = Date.now(); Z.asg.err = null; Z.asg.wait = 5000;
+    try { Z.asg.wsaved = await asgWorkSend(Z.asg.attempt, ans, Z.asg.wsaved); } catch (e) { /* the work is sent again with the next save */ } }
   catch (e) { Z.asg.err = e.message; Z.asg.wait = Math.min(60000, (Z.asg.wait || 5000) * 2) * (0.75 + Math.random() * 0.5); }   // back off while the server is busy
   Z.asg.busy = false; asgSaveChip();
 }
@@ -12474,6 +12761,7 @@ async function asgFinish() {
     if (OFFLINE) offBar(); return; }
   const box = h("div", { class: "card", id: "asg-submitting" }, "⏳ Submitting…"); app.innerHTML = ""; app.appendChild(box);
   S.asgDraft = S.asgDraft || {}; S.asgDraft[Z.asg.attempt] = { a: Z.ans, t: Date.now() }; save();
+  try { Z.asg.wsaved = await asgWorkSend(Z.asg.attempt, Z.ans, Z.asg.wsaved); } catch (e) { /* the answers still go in; the work is optional */ }
   const endT = Number.isFinite(Z.asg.endsAt) ? Z.asg.endsAt - (ASG.off || 0) + 55e3 : Date.now() + 600e3;   // untimed work (no end) → keep trying for 10 min
   const until = Math.max(endT, Date.now() + 60e3);
   for (let k = 0, wait = 1500; k < 12 && Date.now() < until; k++, wait = Math.min(30e3, wait * 2)) {
@@ -12535,6 +12823,7 @@ async function asgReview(a, tz) {
         if (cm) d.appendChild(h("div", { class: "rv-comment", style: "margin-top:4px;padding:6px 8px;background:var(--chip);border-radius:8px" }, "💬 " + cm));
         if (r.solutions_released) { const sol = q ? q.s : it.solution; if (sol) d.appendChild(h("div", { class: "muted", style: "white-space:pre-wrap;margin-top:4px" }, sol)); }
         box.appendChild(d); });
+      if (last.n) asgWorkFill({ assignment_id: a.id }, q => document.getElementById("rv-" + q));
     });
   } catch (e) { toast("❌ " + e.message); }
 }
@@ -13089,7 +13378,7 @@ function adminDash(call, box) {
   const pc = h("div", { class: "card", id: "admin-pay" }, h("b", {}, "💎 Premium subscriptions"), h("div", { class: "muted" }, "⏳ Loading…")); box.appendChild(pc);
   const payShow = j => { pc.innerHTML = ""; pc.appendChild(h("b", {}, "💎 Premium subscriptions"));
     pc.appendChild(h("div", { id: "pay-totals", style: "font-size:13.5px;margin-top:4px" }, j.active + " active (" + j.monthly + " monthly · " + j.yearly + " yearly; " + j.by_provider.stripe + " card · " + j.by_provider.paypal + " PayPal)" + (j.ending ? " · " + j.ending + " not renewing" : "") + " · " + j.trials + " free trials started"));
-    pc.appendChild(h("div", { class: "muted", id: "pay-ready", style: "font-size:13px" }, "Card (Stripe): " + (j.card ? "connected" : "not connected") + " · PayPal: " + (j.paypal ? "connected (" + j.paypal_env + ")" : "not connected: add PAYPAL_CLIENT_ID and PAYPAL_SECRET") + " · Prices: $" + j.prices.monthly.toFixed(2) + "/month, $" + j.prices.yearly.toFixed(2) + "/year"));
+    pc.appendChild(h("div", { class: "muted", id: "pay-ready", style: "font-size:13px" }, "Card (Stripe): " + (j.card ? "connected" : j.card_why ? "connected, but Stripe hasn't turned on live payments yet (" + j.card_why + "). Finish activating the account in the Stripe Dashboard" : "not connected") + " · PayPal: " + (j.paypal ? "connected (" + j.paypal_env + ")" : "not connected: add PAYPAL_CLIENT_ID and PAYPAL_SECRET") + " · Prices: $" + j.prices.monthly.toFixed(2) + "/month, $" + j.prices.yearly.toFixed(2) + "/year"));
     const msg = h("div", { class: "muted", id: "pay-setup-msg", role: "status", "aria-live": "polite" });
     pc.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", id: "pay-setup", onclick: async () => { msg.textContent = "Setting up…"; try { const r = await acctToken().then(t => payFetch({ op: "admin", token: t, action: "pay_setup" })); msg.textContent = "✅ Ready." + (r.stripe_webhook ? " Stripe webhook " + r.stripe_webhook + (r.stripe_live ? " (live mode)" : " (test mode)") + "." : "") + (r.paypal_webhook ? " PayPal webhook " + r.paypal_webhook + "." : ""); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Set up payments (products, prices, webhooks)")), msg);
     if (j.recent && j.recent.length) pc.appendChild(h("details", {}, h("summary", { style: "padding:6px 0;cursor:pointer" }, "Latest " + Math.min(20, j.recent.length)), h("table", { style: "width:100%;border-collapse:collapse;font-size:12.5px" }, h("caption", { class: "sr-only" }, "Latest subscriptions"),
