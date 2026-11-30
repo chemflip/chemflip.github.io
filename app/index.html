@@ -1289,6 +1289,9 @@ function studySwitch(to) {   // Flashcards <-> Practice Questions, keeping subje
     h("button", { role: "tab", class: to === "practice" ? "on" : "", "aria-selected": String(to === "practice"), id: "sw-practice", onclick: () => { if (cur().view !== "practice") { stack[stack.length - 1] = { view: "practice" }; render(); } } }, "Practice Questions"));
 }
 const FC = { flipped: false };
+// 6.0 spaced repetition (Leitner boxes): "I knew it" moves a card up a box and pushes its next review further out; "Still learning" sends it back to box 0.
+const FC_GAP = [10 * 60e3, 864e5, 3 * 864e5, 7 * 864e5, 14 * 864e5, 30 * 864e5];
+const fcDue = id => { const f = S.fc && S.fc[id]; return !!f && (f.due || (f.t + FC_GAP[f.k ? 1 : 0])) <= Date.now(); };
 function fcState(o, mode, shuf) {   // the deck for this subject/chapter/topic/mode, kept so studying resumes where it stopped
   S.fcDeck = S.fcDeck || {}; S.fc = S.fc || {}; S.fcHard = S.fcHard || [];
   const key = course().id + "|" + o.ch + "|" + (o.tp || "*") + "|" + mode;
@@ -1296,6 +1299,7 @@ function fcState(o, mode, shuf) {   // the deck for this subject/chapter/topic/m
   if (mode === "hard") all = all.filter(q => S.fcHard.includes(q.id));
   else if (mode === "new") all = all.filter(q => !S.fc[q.id]);
   else if (mode === "studied") all = all.filter(q => S.fc[q.id]);
+  else if (mode === "due") all = all.filter(q => fcDue(q.id));
   const ids = all.map(q => q.id); let d = S.fcDeck[key];
   const same = d && d.ids.length === ids.length && d.ids.every(id => ids.includes(id));
   if (!same || d.shuf !== !!shuf) { d = S.fcDeck[key] = { ids: shuf ? shuffle(ids) : ids, i: d && same ? Math.min(d.i, ids.length - 1) : 0, shuf: !!shuf }; }
@@ -1309,16 +1313,16 @@ VIEWS.flash = function () {
   app.appendChild(studySwitch("flash"));
   app.appendChild(studyPicker(() => { FC.flipped = false; render(); }));
   const st = fcState(o, opt.mode, opt.shuf), d = st.d, n = d.ids.length;
-  const studiedN = studyQs(o).filter(q => S.fc[q.id]).length, hardN = studyQs(o).filter(q => S.fcHard.includes(q.id)).length;
+  const studiedN = studyQs(o).filter(q => S.fc[q.id]).length, dueN = studyQs(o).filter(q => fcDue(q.id)).length, hardN = studyQs(o).filter(q => S.fcHard.includes(q.id)).length;
   const modes = h("div", { class: "seg", id: "fc-modes", role: "group", "aria-label": "Which cards" });
-  [["all", "All cards"], ["new", "Not studied yet"], ["hard", "Difficult (" + hardN + ")"], ["studied", "Studied (" + studiedN + ")"]].forEach(([m, t]) =>
+  [["all", "All cards"], ["due", "Due for review (" + dueN + ")"], ["new", "Not studied yet"], ["hard", "Difficult (" + hardN + ")"], ["studied", "Studied (" + studiedN + ")"]].forEach(([m, t]) =>
     modes.appendChild(h("button", { class: opt.mode === m ? "on" : "", id: "fcm-" + m, "aria-pressed": String(opt.mode === m), onclick: () => { opt.mode = m; FC.flipped = false; save(); render(); } }, t)));
   const ctl = h("div", { class: "card", id: "fc-ctl" }, modes, h("div", { class: "btnrow" },
     h("button", { class: "btn sec2 small", id: "fc-shuffle", "aria-pressed": String(opt.shuf), onclick: () => { opt.shuf = !opt.shuf; delete S.fcDeck[st.key]; FC.flipped = false; save(); render(); } }, opt.shuf ? "🔀 Shuffled · put back in order" : "🔀 Shuffle"),
     h("span", { class: "muted", id: "fc-count", style: "align-self:center" }, studiedN + " of " + studyQs(o).filter(q => !q.mk && !q.custom).length + " cards studied in this " + (o.tp ? "topic" : "chapter"))));
   app.appendChild(ctl);
   if (!n) {
-    app.appendChild(h("div", { class: "card", id: "fc-empty" }, h("b", {}, opt.mode === "hard" ? "No difficult cards here yet." : opt.mode === "studied" ? "You haven't studied any cards here yet." : opt.mode === "new" ? "You've studied every card here. 🎉" : "No flashcards here yet."),
+    app.appendChild(h("div", { class: "card", id: "fc-empty" }, h("b", {}, opt.mode === "hard" ? "No difficult cards here yet." : opt.mode === "due" ? "Nothing due for review right now. 🎉" : opt.mode === "studied" ? "You haven't studied any cards here yet." : opt.mode === "new" ? "You've studied every card here. 🎉" : "No flashcards here yet."),
       h("p", { class: "muted" }, opt.mode === "hard" ? "Mark a card as difficult while studying and it will appear here." : "Pick another chapter or topic, or choose All cards."),
       opt.mode !== "all" ? h("button", { class: "btn", id: "fc-all", onclick: () => { opt.mode = "all"; save(); render(); } }, "Show all cards") : null));
     if (st.locked) app.appendChild(lockCard(st.locked));
@@ -1329,11 +1333,11 @@ VIEWS.flash = function () {
   const front = h("div", { class: "fc-front", "aria-hidden": String(FC.flipped) }, h("div", { class: "fc-lab" }, "Question · " + q.tp), q.im && FIGS[q.im] ? h("div", { class: "fig", html: FIGS[q.im] }) : null, h("div", { class: "fc-q", id: "fc-q" }, q.q),
     h("div", { class: "muted fc-tip" }, "Tap the card, press Flip or press Space to see the answer"));
   const flip = () => { FC.flipped = !FC.flipped; if (FC.flipped && !S.fc[q.id]) { S.fc[q.id] = { t: Date.now(), k: 0 }; save(); } sfx("tap"); render(); setTimeout(() => { const c2 = document.getElementById("fc-flip"); if (c2 && document.activeElement === document.body) c2.focus(); }, 0); };
-  app.appendChild(h("div", { class: "fc-wrap" }, h("div", { class: "fc-count", id: "fc-pos", role: "status" }, "Card " + (d.i + 1) + " of " + n + (seen ? " · studied" : "") + (hard ? " · marked difficult" : "")),
+  app.appendChild(h("div", { class: "fc-wrap" }, h("div", { class: "fc-count", id: "fc-pos", role: "status" }, "Card " + (d.i + 1) + " of " + n + (seen ? " · studied" + (seen.due ? " · next review " + (seen.due <= Date.now() ? "now" : new Date(seen.due).toLocaleDateString()) : "") : "") + (hard ? " · marked difficult" : "")),
     h("div", { class: "fcard" + (FC.flipped ? " flipped" : ""), id: "fc-card", "aria-live": "polite", onclick: e => { if (!e.target.closest("button,a,summary")) flip(); } },
       FC.flipped ? back : front)));
   const step = k => { d.i = (d.i + k + n) % n; FC.flipped = false; save(); render(); };
-  const mark = known => { S.fc[q.id] = { t: Date.now(), k: known ? 1 : 0 }; if (!known && !S.fcHard.includes(q.id)) S.fcHard.push(q.id); if (known && opt.mode !== "hard") { const i = S.fcHard.indexOf(q.id); if (i >= 0) S.fcHard.splice(i, 1); } save(); step(1); };
+  const mark = known => { const was = S.fc[q.id] || {}, box = known ? Math.min(5, (was.box || 0) + 1) : 0; S.fc[q.id] = { t: Date.now(), k: known ? 1 : 0, box, due: Date.now() + FC_GAP[box] }; if (!known && !S.fcHard.includes(q.id)) S.fcHard.push(q.id); if (known && opt.mode !== "hard") { const i = S.fcHard.indexOf(q.id); if (i >= 0) S.fcHard.splice(i, 1); } save(); if (opt.mode === "due") { FC.flipped = false; render(); } else step(1); };
   app.appendChild(h("div", { class: "btnrow fc-nav" },
     h("button", { class: "btn ghost", id: "fc-prev", onclick: () => step(-1), "aria-label": "Previous card" }, "← Previous"),
     h("button", { class: "btn", id: "fc-flip", onclick: flip }, FC.flipped ? "Show question" : "Flip"),
@@ -3311,15 +3315,15 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CFN_OPS = new Set(["ticket", "instadm", "owner"]);   // 6.0: support, school administration and the owner overview live in cf-n   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
-  if (!XREAD.has(body.action) && body.op !== "lb" && !CFM_OPS.has(body.op) && DB.clearCache) DB.clearCache();   // only changes clear the read cache (reads and the heartbeat don't)
+  if (!XREAD.has(body.action) && body.op !== "lb" && !CFM_OPS.has(body.op) && !CFN_OPS.has(body.op) && DB.clearCache) DB.clearCache();   // only changes clear the read cache (reads and the heartbeat don't)
   return j;
 }
 function applyPay(j) {
@@ -11483,20 +11487,178 @@ VIEWS.help = function (id) {
   document.getElementById("title").textContent = "Help";
   const q = h("input", { class: "field", id: "help-q", type: "search", placeholder: "Search help", "aria-label": "Search help" }); q.value = GM.helpQ || "";
   app.appendChild(h("div", { class: "hero" }, h("h2", {}, "Help"), h("div", { class: "muted" }, isTeacher() ? "Articles for instructors and everyone." : "Articles for students and everyone."), q));
+  app.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "help-support", onclick: () => go("support") }, "🛟 Contact support · my requests")));
   const list = h("div", { id: "help-list" }); app.appendChild(list);
   const draw = () => { list.innerHTML = ""; const t = q.value.trim().toLowerCase(); GM.helpQ = q.value;
     const arts = helpList().filter(a => !t || (a.t + " " + a.kw + " " + a.b.join(" ")).toLowerCase().includes(t));
-    if (!arts.length) list.appendChild(h("p", { class: "muted", id: "help-none" }, "No help article matches. Email admin@chemflip.org and we'll answer."));
+    if (!arts.length) list.appendChild(h("p", { class: "muted", id: "help-none" }, "No help article matches. Contact support and we'll answer."));
     arts.forEach(a => { const d = h("details", { class: "card help-a", id: "help-" + a.id }, h("summary", {}, h("b", {}, a.t)), ...a.b.map(p => h("p", {}, p))); if (a.id === id || (t && arts.length <= 3)) d.open = true; list.appendChild(d); });
     if (id) { const el = document.getElementById("help-" + id); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 30); } };
   q.oninput = () => { id = null; draw(); }; draw();
 };
 
+/* ---------- 6.0 Phase 20: support requests (tickets). People open and follow their own; support staff answer them in Administrator. ---------- */
+const TK_CAT = { bug: "Bug or problem", billing: "Billing or subscription", account: "Account or sign-in", general: "General question" };
+const TK_ST = { open: "Open", waiting: "Answered, waiting for you", resolved: "Resolved", closed: "Closed" };
+const tkCall = body => xCall(Object.assign({ op: "ticket" }, body));
+VIEWS.support = function () {
+  document.getElementById("title").textContent = "Support";
+  app.appendChild(h("div", { class: "hero" }, h("h2", {}, "Contact support"), h("div", { class: "muted" }, "Report a problem or ask a question. You'll get a reference number and can follow the answer here.")));
+  const F = h("div", { class: "card", id: "tk-new" }, h("b", {}, "New request"));
+  const cat = h("select", { class: "field", id: "tk-cat" }, ...Object.entries(TK_CAT).map(([k, t]) => h("option", { value: k }, t)));
+  const sub = h("input", { class: "field", id: "tk-subject", maxlength: "140" }), body = h("textarea", { class: "field", id: "tk-body", style: "min-height:120px", maxlength: "4000" });
+  const em = h("input", { class: "field", id: "tk-email", type: "email", autocomplete: "email", value: (S.acct && S.acct.email) || "" });
+  const msg = h("div", { class: "muted", role: "status", id: "tk-msg" });
+  F.append(h("label", { class: "f", for: "tk-cat" }, "What is it about?"), cat, h("label", { class: "f", for: "tk-subject" }, "Subject"), sub, h("label", { class: "f", for: "tk-body" }, "What happened? Include the steps, and what you expected"), body,
+    h("label", { class: "f", for: "tk-email" }, "Email for our answer (optional)"), em,
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "tk-send", onclick: async e => { e.target.disabled = true; msg.textContent = "Sending…";
+      try { const j = await tkCall({ action: "create", category: cat.value, subject: sub.value, body: body.value, email: em.value.trim() || null, context: { view: (stack[stack.length - 2] || {}).view || "", version: CFG.version || "", platform: CFG.flavor || "", course: course().id, ua: navigator.userAgent } });
+        toast("✅ Sent. Your reference is " + j.ticket.ref); go("ticket", j.ticket.id); } catch (err) { msg.textContent = "❌ " + err.message; e.target.disabled = false; } } }, "Send request")), msg,
+    h("p", { class: "muted", style: "font-size:13px" }, "We answer within 2 business days. Never include passwords or card numbers. You can also email admin@chemflip.org."));
+  app.appendChild(F);
+  const L = h("div", { class: "card", id: "tk-mine" }, h("b", {}, "My support requests"), h("div", { class: "muted" }, "⏳ Loading…")); app.appendChild(L);
+  tkCall({ action: "mine" }).then(j => { L.innerHTML = ""; L.appendChild(h("b", {}, "My support requests"));
+    if (!j.tickets.length) L.appendChild(h("p", { class: "muted", id: "tk-none" }, "None yet."));
+    j.tickets.forEach((t, i) => L.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "tk-open-" + i, onclick: () => go("ticket", t.id) },
+      h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t" }, t.subject), h("div", { class: "meta" }, t.ref + " · " + TK_CAT[t.category] + " · " + new Date(t.updated_at).toLocaleDateString())),
+      h("span", { class: "chip" + (t.status === "waiting" ? " ok" : "") }, TK_ST[t.status]))))); })
+    .catch(e => { L.innerHTML = ""; L.appendChild(h("b", {}, "My support requests")); L.appendChild(h("p", { class: "muted" }, "❌ " + e.message)); });
+};
+function tkThread(box, msgs, staffView) {
+  msgs.forEach(m => box.appendChild(h("div", { class: "msgb" + ((m.author === "staff") !== !!staffView ? "" : " me"), style: "margin:6px 0;white-space:pre-wrap" },
+    h("div", { class: "muted", style: "font-size:12px" }, (m.author === "staff" ? "ChemFlip Support" + (staffView && m.staff_email ? " (" + m.staff_email + ")" : "") : staffView ? "Customer" : "You") + " · " + new Date(m.created_at).toLocaleString()), m.body)));
+}
+VIEWS.ticket = function (id) {
+  document.getElementById("title").textContent = "Support request";
+  const box = h("div", { id: "tk-view" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
+  tkCall({ action: "get", id }).then(j => { box.innerHTML = ""; const t = j.ticket;
+    box.appendChild(h("div", { class: "card", id: "tk-head" }, h("div", { class: "kicker" }, t.ref + " · " + TK_CAT[t.category]), h("h2", { style: "margin:4px 0" }, t.subject), h("span", { class: "chip", id: "tk-status" }, TK_ST[t.status])));
+    const th = h("div", { class: "card", id: "tk-thread", style: "display:flex;flex-direction:column" }); tkThread(th, j.messages, false); box.appendChild(th);
+    if (t.status !== "closed") { const r = h("textarea", { class: "field", id: "tk-reply", style: "min-height:90px", "aria-label": "Your reply" }), m = h("div", { class: "muted", role: "status" });
+      box.appendChild(h("div", { class: "card" }, h("label", { class: "f", for: "tk-reply" }, "Reply"), r, h("div", { class: "btnrow" },
+        h("button", { class: "btn", id: "tk-reply-send", onclick: async () => { try { await tkCall({ action: "reply", id, body: r.value }); render(); } catch (e) { m.textContent = "❌ " + e.message; } } }, "Send reply"),
+        h("button", { class: "btn ghost", id: "tk-close", onclick: () => confirmBox("Close this request?", "Do this when your problem is solved. You can always open a new one.", async () => { await tkCall({ action: "close", id }).catch(() => {}); render(); }) }, "Close request")), m)); }
+  }).catch(e => { box.innerHTML = ""; box.appendChild(h("div", { class: "card" }, "❌ " + e.message)); });
+};
+// Administrator: support requests (staff = ChemFlip administrator sign-in)
+function tkAdminCard(box) {
+  const card = h("div", { class: "card", id: "admin-support" }, h("b", {}, "🛟 Support requests"), h("div", { class: "muted" }, "⏳ Loading…")); box.appendChild(card);
+  const call = async b => { const t = await acctToken(); if (!t) throw new Error("Sign in with the administrator email under Settings → Sync first."); return tkCall(Object.assign({ token: t }, b)); };
+  const F = tkAdminCard.f = tkAdminCard.f || { status: "active", category: "" };
+  Promise.all([call({ action: "s_list", status: F.status, category: F.category }), call({ action: "s_stats" })]).then(([L, st]) => { card.innerHTML = ""; card.appendChild(h("b", {}, "🛟 Support requests"));
+    card.appendChild(h("div", { class: "muted", id: "sup-stats", style: "font-size:13px;margin:4px 0" }, "Last 90 days: " + st.total + " · " + Object.entries(st.by_status).map(([k, v]) => v + " " + (TK_ST[k] || k).toLowerCase()).join(" · ") + (st.recurring.length ? " · recurring: " + st.recurring.slice(0, 5).map(r => r.word + " (" + r.tickets + ")").join(", ") : "")));
+    const fs = h("select", { class: "field", id: "sup-f-status", "aria-label": "Status", style: "max-width:200px", onchange: e => { F.status = e.target.value; card.remove(); tkAdminCard(box); } }, ...[["active", "Open and waiting"], ["open", "Open"], ["waiting", "Waiting"], ["resolved", "Resolved"], ["closed", "Closed"], ["all", "All"]].map(([v, t]) => h("option", { value: v, selected: F.status === v }, t)));
+    const fc = h("select", { class: "field", id: "sup-f-cat", "aria-label": "Category", style: "max-width:220px", onchange: e => { F.category = e.target.value; card.remove(); tkAdminCard(box); } }, h("option", { value: "" }, "Every category"), ...Object.entries(TK_CAT).map(([k, t]) => h("option", { value: k, selected: F.category === k }, t)));
+    card.appendChild(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, fs, fc));
+    if (!L.tickets.length) card.appendChild(h("p", { class: "muted", id: "sup-none" }, "Nothing here. 🎉"));
+    L.tickets.forEach((t, i) => card.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "sup-t-" + i, onclick: () => tkAdminOpen(t.id, call, () => { card.remove(); tkAdminCard(box); }) },
+      h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t" }, (t.priority === "urgent" ? "Urgent · " : t.priority === "high" ? "High priority · " : "") + t.subject), h("div", { class: "meta" }, t.ref + " · " + TK_CAT[t.category] + " · " + (t.email || "no email") + " · " + new Date(t.updated_at).toLocaleString() + (t.last_by === "user" ? " · needs an answer" : ""))),
+      h("span", { class: "chip" }, TK_ST[t.status])))));
+  }).catch(e => { card.innerHTML = ""; card.appendChild(h("b", {}, "🛟 Support requests")); card.appendChild(h("p", { class: "muted" }, "❌ " + e.message)); });
+}
+function tkAdminOpen(id, call, reload) {
+  call({ action: "s_get", id }).then(j => { const t = j.ticket, m = gbModal("sup-modal", t.ref + ": " + t.subject), b = m.querySelector(".box");
+    b.appendChild(h("p", { class: "muted", style: "font-size:13px" }, TK_CAT[t.category] + " · " + (t.email || "no email given") + (t.context && t.context.platform ? " · " + t.context.platform + " " + (t.context.version || "") : "") + (t.context && t.context.view ? " · from " + t.context.view : "")));
+    const th = h("div", { id: "sup-thread", style: "display:flex;flex-direction:column;max-height:40vh;overflow:auto" }); tkThread(th, j.messages, true); b.appendChild(th);
+    const r = h("textarea", { class: "field", id: "sup-reply", style: "min-height:100px", "aria-label": "Reply" }), st = h("select", { class: "field", id: "sup-status", "aria-label": "Status after replying" }, ...Object.entries(TK_ST).map(([k, v]) => h("option", { value: k, selected: k === "waiting" }, v)));
+    const pr = h("select", { class: "field", id: "sup-priority", "aria-label": "Priority", onchange: e => call({ action: "s_set", id, priority: e.target.value }).then(() => toast("Priority saved")) }, ...["low", "normal", "high", "urgent"].map(p => h("option", { value: p, selected: t.priority === p }, "Priority: " + p)));
+    const msg = h("div", { class: "muted", role: "status" });
+    b.append(h("label", { class: "f", for: "sup-reply" }, "Reply" + (t.email ? " (also emailed to " + t.email + ")" : "")), r, h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" }, st, pr),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "sup-send", onclick: async () => { try { const k = await call({ action: "s_reply", id, body: r.value, status: st.value }); m.remove(); toast(k.mailed ? "✅ Replied and emailed" : "✅ Replied"); reload(); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Send reply"),
+        h("button", { class: "btn ghost", id: "sup-resolve", onclick: async () => { await call({ action: "s_set", id, status: "resolved" }); m.remove(); reload(); } }, "Mark resolved")), msg);
+  }).catch(e => toast("❌ " + e.message));
+}
+
+/* ---------- 6.0 Phase 34.7: School administration (institutional administrators). Separate from instructor tools. ---------- */
+const iaCall = async body => { const t = await acctToken(); if (!t) throw new Error("Sign in with your school administrator email under Settings → Sync first."); return xCall(Object.assign({ op: "instadm", token: t }, body)); };
+const IAD = { open: null };
+VIEWS.schooladmin = function () {
+  document.getElementById("title").textContent = "School administration";
+  app.appendChild(h("div", { class: "hero" }, h("h2", {}, "School administration"), h("div", { class: "muted" }, "Your school's ChemFlip license: places, access codes, invitations and usage. This role doesn't include instructor tools.")));
+  const box = h("div", { id: "ia-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
+  iaCall({ action: "mine" }).then(j => { box.innerHTML = "";
+    if (!j.licenses.length) { box.appendChild(h("div", { class: "card", id: "ia-none" }, h("b", {}, "No school license for this account"), h("p", { class: "muted" }, "If your school bought ChemFlip, ask ChemFlip (admin@chemflip.org) to add " + ((S.acct && S.acct.email) || "your email") + " as an administrator."))); return; }
+    j.licenses.forEach((l, i) => box.appendChild(iaLicense(l, i)));
+  }).catch(e => { box.innerHTML = ""; box.appendChild(h("div", { class: "card", id: "ia-err" }, "❌ " + e.message)); });
+};
+function iaLicense(l, i) {
+  const left = Math.ceil((Date.parse(l.ends_at) - Date.now()) / 864e5), seat = (n, m, lab) => h("div", { style: "margin:6px 0" }, h("div", { style: "display:flex;justify-content:space-between" }, h("span", {}, lab), h("b", {}, n + (m != null ? " of " + m : " (no limit)"))), m ? h("div", { class: "bar", role: "progressbar", "aria-label": lab, "aria-valuenow": String(Math.round(100 * n / m)), "aria-valuemin": "0", "aria-valuemax": "100" }, h("i", { style: "width:" + Math.min(100, Math.round(100 * n / m)) + "%" })) : null);
+  const c = h("div", { class: "card", id: "ia-l-" + i },
+    h("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap" }, h("h3", { style: "margin:0" }, l.name + (l.department ? " · " + l.department : "")), h("span", { class: "chip" + (l.live ? " ok" : ""), id: "ia-st-" + i }, l.live ? "Active" : l.status === "suspended" ? "Paused" : Date.parse(l.starts_at) > Date.now() ? "Not started" : "Ended")),
+    h("p", { class: "muted", style: "margin:4px 0" }, new Date(l.starts_at).toLocaleDateString() + " – " + new Date(l.ends_at).toLocaleDateString() + (l.live ? " · " + left + " days left" : "") + " · " + (l.courses && l.courses.length ? l.courses.map(courseName).join(", ") : "every course") + (l.domains && l.domains.length ? " · school emails: " + l.domains.join(", ") : "")),
+    h("p", { class: "muted", style: "margin:4px 0", id: "ia-bill-" + i }, "Billing: " + (l.complimentary ? "complimentary" : l.price != null ? "$" + Number(l.price).toLocaleString() + (l.price_note ? " (" + l.price_note + ")" : "") : "by agreement with ChemFlip") + ". Invoices and payment changes: admin@chemflip.org."),
+    seat(l.students, l.max_students, "Student places used"), seat(l.instructors, l.max_instructors, "Instructor places used"));
+  if (l.live && left <= 30) c.appendChild(h("div", { role: "status", id: "ia-soon-" + i, style: "background:#fff4d6;color:#5a4300;border-radius:8px;padding:8px;margin:6px 0" }, "⚠️ This license ends in " + left + " days. Ask for a renewal so students keep access."));
+  const msg = h("div", { class: "muted", role: "status", id: "ia-msg-" + i });
+  c.appendChild(h("div", { class: "btnrow", style: "flex-wrap:wrap" },
+    h("button", { class: "btn small", id: "ia-det-" + i, onclick: () => { IAD.open = IAD.open === l.id ? null : l.id; render(); } }, IAD.open === l.id ? "Hide details" : "Members, codes and usage"),
+    h("button", { class: "btn small sec2", id: "ia-codes-" + i, disabled: !l.live, onclick: () => iaCodes(l, msg) }, "Generate access codes"),
+    h("button", { class: "btn small sec2", id: "ia-inv-" + i, disabled: !l.live, onclick: () => iaInvite(l, msg) }, "Invite by email"),
+    h("button", { class: "btn small ghost", id: "ia-renew-" + i, onclick: () => iaRenew(l, msg) }, "Ask for renewal")), msg);
+  if (IAD.open === l.id) { const d = h("div", { id: "ia-detail-" + i }, h("p", { class: "muted" }, "⏳ Loading…")); c.appendChild(d); iaDetail(l, d, i); }
+  return c;
+}
+async function iaDetail(l, d, i) {
+  try { const j = await iaCall({ action: "detail", id: l.id }); d.innerHTML = "";
+    d.appendChild(h("p", { id: "ia-act-" + i }, h("b", {}, j.active7), " active this week · ", h("b", {}, j.active30), " in the last 30 days · " + j.members.length + " members"));
+    const t = h("table", { class: "t", id: "ia-members-" + i }, h("caption", { class: "sr-only" }, "Members"), h("tr", {}, ...["Name", "Role", "Joined", "Last active", ""].map(x => h("th", { scope: "col" }, x))));
+    j.members.slice(0, 300).forEach((m, k) => t.appendChild(h("tr", {}, h("td", {}, m.name || m.email || "—"), h("td", {}, m.role === "instructor" ? "Instructor place" : "Student"), h("td", {}, new Date(m.joined_at).toLocaleDateString()), h("td", {}, m.last_seen ? new Date(m.last_seen).toLocaleDateString() : "never"),
+      h("td", {}, h("button", { class: "btn ghost small", id: "ia-rm-" + i + "-" + k, "aria-label": "Remove " + (m.name || m.email || "member"), onclick: () => confirmBox("Remove this member?", "They lose the school's Premium. Their own progress stays. The place becomes free again.", async () => { try { await iaCall({ action: "remove", id: l.id, sid: m.sid }); toast("Removed"); render(); } catch (e) { toast("❌ " + e.message); } }) }, "Remove")))));
+    d.appendChild(h("div", { style: "overflow-x:auto", tabindex: "0", role: "region", "aria-label": "Members" }, t));
+    d.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "ia-csv-" + i, onclick: () => { const rows = [["name", "role", "joined", "last_active"]].concat(j.members.map(m => [m.name || m.email || "", m.role, m.joined_at.slice(0, 10), (m.last_seen || "").slice(0, 10)]));
+      labDownload(new Blob([rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n")], { type: "text/csv" }), (l.name + "-members.csv").replace(/[^\w.-]+/g, "-")); } }, "⬇️ Members report (CSV)")));
+    if (j.codes.length) d.appendChild(h("div", { id: "ia-codelist-" + i }, h("b", {}, "Shared codes"), ...j.codes.map(cd => h("div", { style: "font-size:13px;margin:3px 0" }, h("span", { class: "chip", style: "font-family:monospace" }, cd.code), " " + (cd.role === "instructor" ? "instructor place" : "student") + " · used " + cd.uses + (cd.max_uses ? " of " + cd.max_uses : ""),
+      h("button", { class: "btn ghost small", "aria-label": "Revoke code " + cd.code, onclick: () => confirmBox("Revoke " + cd.code + "?", "Nobody new can use it. People who already joined keep access.", async () => { await iaCall({ action: "revoke", id: l.id, code: cd.code }); render(); }) }, "Revoke")))));
+    if (j.events.length) d.appendChild(h("details", {}, h("summary", {}, "History"), h("ul", { style: "font-size:13px" }, ...j.events.slice(0, 30).map(e => h("li", {}, new Date(e.at).toLocaleString() + " · " + e.action.replace("school_admin:", "") + " · " + e.by)))));
+  } catch (e) { d.innerHTML = ""; d.appendChild(h("p", { class: "muted" }, "❌ " + e.message)); }
+}
+function iaCodes(l, msg) {
+  const m = gbModal("ia-code-modal", "Access codes for " + l.name), b = m.querySelector(".box");
+  const n = h("input", { class: "field", id: "ia-c-n", type: "number", min: "1", max: "50", value: "1" }), role = h("select", { class: "field", id: "ia-c-role" }, h("option", { value: "student" }, "Students"), h("option", { value: "instructor" }, "Instructor places (Premium only; instructor tools need ChemFlip's own verification)"));
+  const uses = h("input", { class: "field", id: "ia-c-uses", type: "number", min: "1", placeholder: "No limit" }), out = h("div", { id: "ia-c-out", role: "status" });
+  b.append(h("label", { class: "f", for: "ia-c-role" }, "For"), role, h("label", { class: "f", for: "ia-c-n" }, "How many codes"), n, h("label", { class: "f", for: "ia-c-uses" }, "Uses per code (empty: until the places run out)"), uses,
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ia-c-go", onclick: async () => { try { const j = await iaCall({ action: "codes", id: l.id, n: +n.value, role: role.value, max_uses: uses.value }); out.innerHTML = ""; out.append(h("p", {}, "Share these codes (students enter them in Premium):"), h("pre", { style: "user-select:all" }, j.codes.join("\n")), h("button", { class: "btn sec2 small", onclick: () => copyText(j.codes.join("\n")) }, "Copy")); } catch (e) { out.textContent = "❌ " + e.message; } } }, "Generate")), out);
+}
+function iaInvite(l, msg) {
+  const m = gbModal("ia-inv-modal", "Invite by email: " + l.name), b = m.querySelector(".box");
+  const ta = h("textarea", { class: "field", id: "ia-i-emails", style: "min-height:120px", placeholder: "one@school.edu, two@school.edu" }), role = h("select", { class: "field", id: "ia-i-role" }, h("option", { value: "student" }, "Students"), h("option", { value: "instructor" }, "Instructor places"));
+  const out = h("div", { role: "status", id: "ia-i-out" });
+  b.append(h("label", { class: "f", for: "ia-i-emails" }, "Email addresses (up to 500, separated by commas or new lines)"), ta, h("label", { class: "f", for: "ia-i-role" }, "As"), role,
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ia-i-go", onclick: async () => { try { const j = await iaCall({ action: "invite", id: l.id, emails: ta.value, role: role.value }); m.remove(); toast("✅ " + j.sent + " of " + j.count + " invitations sent"); render(); } catch (e) { out.textContent = "❌ " + e.message; } } }, "Send invitations")), out);
+}
+function iaRenew(l, msg) {
+  const m = gbModal("ia-ren-modal", "Ask ChemFlip to renew " + l.name), b = m.querySelector(".box"), ta = h("textarea", { class: "field", id: "ia-r-note", style: "min-height:80px", placeholder: "e.g. Fall 2027, about 300 students" });
+  b.append(h("label", { class: "f", for: "ia-r-note" }, "Note (optional)"), ta, h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ia-r-go", onclick: async () => { try { await iaCall({ action: "renew_request", id: l.id, note: ta.value }); m.remove(); toast("✅ Sent to ChemFlip. We'll reply by email."); } catch (e) { toast("❌ " + e.message); } } }, "Send request")));
+}
+// Owner: choose a license's school administrators
+function iaOwnerAdmins(l) {
+  const m = gbModal("ia-own-modal", "School administrators: " + l.name), b = m.querySelector(".box"), ta = h("textarea", { class: "field", id: "ia-o-emails", style: "min-height:90px" }), nt = h("input", { type: "checkbox", id: "ia-o-notify" }); nt.checked = true;
+  const out = h("div", { role: "status", id: "ia-o-out", class: "muted" }, "⏳ Loading…");
+  b.append(h("p", { class: "muted", style: "font-size:13px" }, "They manage this license only (places, codes, invitations, usage, renewal requests). It doesn't make them instructors."), h("label", { class: "f", for: "ia-o-emails" }, "Email addresses, one per line"), ta, h("label", { class: "check", for: "ia-o-notify" }, nt, h("span", {}, "Email new administrators how to sign in")),
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ia-o-save", onclick: async () => { try { const j = await iaCall({ action: "o_admins", id: l.id, emails: ta.value.split(/[\s,;]+/).filter(Boolean), notify: nt.checked }); out.textContent = "✅ Saved: " + (j.admins.map(a => a.email).join(", ") || "none"); } catch (e) { out.textContent = "❌ " + e.message; } } }, "Save")), out);
+  iaCall({ action: "o_admins", id: l.id }).then(j => { ta.value = j.admins.map(a => a.email).join("\n"); out.textContent = j.admins.length ? j.admins.length + " now" : "None yet."; }).catch(e => out.textContent = "❌ " + e.message);
+}
+
+// 6.0 Phase 19: Owner overview (top of Administrator)
+function ownerOverview(box) {
+  const card = h("div", { class: "card", id: "owner-overview" }, h("b", {}, "👑 Owner overview"), h("div", { class: "muted" }, "⏳ Loading…")); box.insertBefore(card, box.firstChild);
+  acctToken().then(t => xCall({ op: "owner", token: t, action: "summary" })).then(j => { card.innerHTML = ""; const $ = c => "$" + (c / 100).toLocaleString(undefined, { maximumFractionDigits: 0 });
+    const tile = (id, n, l) => h("div", { id, style: "flex:1 1 130px;padding:8px;border:1px solid var(--hair);border-radius:10px" }, h("div", { style: "font-size:22px;font-weight:700" }, String(n)), h("div", { class: "muted", style: "font-size:12.5px" }, l));
+    card.append(h("b", {}, "👑 Owner overview"), h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" },
+      tile("ow-accounts", j.people.accounts, "accounts · " + j.people.new7 + " new this week · " + j.people.new30 + " in 30 days"), tile("ow-active", j.people.active7, "devices active this week"),
+      tile("ow-instr", j.people.instructors_verified, "verified instructors" + (j.people.instructors_pending ? " · " + j.people.instructors_pending + " waiting" : "")),
+      tile("ow-subs", j.money.active, "active subscriptions" + (j.money.ending ? " · " + j.money.ending + " not renewing" : "")), tile("ow-mrr", $(j.money.mrr_cents), "monthly recurring revenue (≈ " + $(j.money.arr_cents) + " a year)" + (j.money.unknown_amount ? " · " + j.money.unknown_amount + " without an amount" : "")),
+      tile("ow-cancel", j.money.canceled30, "cancellations in 30 days"), tile("ow-failed", j.money.failed, "failed or overdue payments"),
+      tile("ow-schools", j.schools.active, "active school licenses · " + $(100 * j.schools.contract_value) + " contract value"), tile("ow-support", j.support.open, "support requests to answer" + (j.support.waiting ? " · " + j.support.waiting + " waiting on the person" : ""))),
+      h("details", { id: "ow-audit" }, h("summary", { style: "padding:6px 0;cursor:pointer" }, "Latest recorded changes (" + j.audit.length + ")"), h("ul", { style: "font-size:12.5px;padding-left:18px" }, ...j.audit.map(a => h("li", {}, new Date(a.at).toLocaleString() + " · " + a.action + (a.class_code ? " · class " + a.class_code : ""))))),
+      h("div", { class: "muted", style: "font-size:12px" }, "As of " + new Date(j.at).toLocaleString() + ". Revenue counts active subscriptions at their price; refunds and fees are in Stripe and PayPal."));
+  }).catch(e => { card.innerHTML = ""; card.append(h("b", {}, "👑 Owner overview"), h("p", { class: "muted" }, "❌ " + e.message)); });
+}
 /* ----- search ----- */
 function searchPages() {
   const T = isTeacher(), P = [["home", "Home", "dashboard start"], ["exam", "Practice quiz", "exam build test"], ["mock", "Mock exams", "mock exam final cumulative timed practice"], ["progress", "My progress", "statistics accuracy"], ["calendar", "Calendar", "due dates deadlines reminders"], ["recs", "Study recommendations", "weak topics what next"],
     ["myasg", "Homework", "graded homework quiz exam test assignment receipts"], ["classes", "My class", "join class code"], ["draw", "Structure editor", "draw molecule smiles"], ["ref", "Reference tables", "periodic table constants"], ["games", "Games", "arcade duel quest"],
-    ["profile", "My profile", "badges"], ["settings", "Settings", "sync theme sound accessibility reminders delete"], ["premium", "Premium", "buy code unlock"], ["help", "Help", "support how to"], ["about", "About & tips", "study tips"]];
+    ["profile", "My profile", "badges"], ["settings", "Settings", "sync theme sound accessibility reminders delete"], ["premium", "Premium", "buy code unlock"], ["help", "Help", "how to"], ["support", "Contact support", "support ticket problem bug billing help request"], ["schooladmin", "School administration", "institution license school administrator seats codes"], ["about", "About & tips", "study tips"]];
   if (T) P.push(["teach", "My classes", "instructor students"], ["qbank", "Question bank", "answers solutions"], ["canvasSetup", "Canvas", "lti integration"]);
   return P.filter(p => !(T && ["myasg", "classes", "recs"].includes(p[0])));
 }
@@ -13496,6 +13658,7 @@ function instAdminCard(box) {
           h("button", { class: "btn ghost small", id: "inst-inv-" + i, onclick: () => instInvite(l, call, reload) }, "Invite / bulk enroll"),
           h("button", { class: "btn ghost small", id: "inst-ext-" + i, onclick: () => instDates(l, call, reload, "extend") }, "Extend"),
           h("button", { class: "btn ghost small", id: "inst-ren-" + i, onclick: () => instDates(l, call, reload, "renew") }, "Renew"),
+          h("button", { class: "btn ghost small", id: "inst-adm-" + i, onclick: () => iaOwnerAdmins(l) }, "School admins"),
           h("button", { class: "btn ghost small", id: "inst-use-" + i, onclick: () => instUsage(l, call) }, "Usage report"),
           h("button", { class: "btn ghost small", id: "inst-sus-" + i, style: l.status === "active" ? "color:var(--bad)" : "", onclick: () => l.status === "active" ? confirmBox("Suspend " + l.name + "?", "Its students and instructors lose license access until you activate it again. Nothing is deleted.", async () => { await call({ action: "status", id: l.id, status: "suspended" }); reload(); }, "Suspend") : call({ action: "status", id: l.id, status: "active" }).then(reload) }, l.status === "active" ? "Suspend" : "Activate")));
       card.appendChild(row); });
@@ -13827,7 +13990,7 @@ VIEWS.admin = function () {
   call({ action: "list" }).then(j => {
     S.isAdmin = true; save(); box.innerHTML = "";
     if (ownerHint()) box.appendChild(h("div", { class: "card", id: "admin-bizmail" }, h("b", {}, "📧 Business Email Management"), h("p", { class: "muted" }, "@chemflip.org mailboxes, departmental addresses, aliases, forwarding, signatures and the audit log. Owner only."), h("button", { class: "btn small", id: "admin-bizmail-go", onclick: () => go("bizmail") }, "Open")));
-    adminDash(call, box); iaAdminCard(box); instAdminCard(box); actAdminCard(box, true);
+    adminDash(call, box); ownerOverview(box); tkAdminCard(box); iaAdminCard(box); instAdminCard(box); actAdminCard(box, true);
     const groups = [["pending", "⏳ Waiting for review"], ["verified", "✅ Verified"], ["rejected", "⛔ Rejected"], ["revoked", "🚫 Revoked"]];
     groups.forEach(([st, t]) => { const rows = j.instructors.filter(r => r.status === st); if (!rows.length && st !== "pending") return;
       const card = h("div", { class: "card", id: "admin-" + st }, h("b", {}, t + " (" + rows.length + ")"));
@@ -14046,6 +14209,7 @@ VIEWS.settings = function () {
   if (S.edu && S.edu.email && !eduOk() && DB && DB.live) app.appendChild(h("div", { class: "card", id: "ia-settings" }, h("b", {}, "🎓 Instructor application"), h("p", { class: "muted" }, "Free instructor access for " + S.edu.email + ": see the status or add information."), h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "ia-settings-open", onclick: () => go("iapply") }, "Open my application"))));
   if (S.act && S.act.creator && eduOk()) app.appendChild(h("div", { class: "card", id: "acodes-settings" }, h("b", {}, "🔑 Course activation codes"), h("p", { class: "muted" }, "An administrator allowed you to create activation codes that unlock specific courses for students."), h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "acodes-open", onclick: () => go("acodes") }, "Open the Code Creator"))));
   { const nc = noticesCard(); if (nc) app.appendChild(nc); }
+  if (S.acct && S.acct.email) app.appendChild(h("div", { class: "card", id: "schooladmin-card" }, h("b", {}, "🏫 School administration"), h("p", { class: "muted" }, "For people who manage their college's or university's ChemFlip license."), h("button", { class: "btn sec2 small", id: "go-schooladmin", onclick: () => go("schooladmin") }, "Open")));
   app.appendChild(h("div", { class: "card", id: "sync-card" }, h("b", {}, "☁️ Sync across devices"), h("p", { class: "muted" }, S.acct && S.acct.email ? "Signed in as " + S.acct.email + (S.syncAt ? " · last synced " + new Date(S.syncAt).toLocaleString() : "") : "Sign in with your e-mail to continue on any device (Windows, Mac, iPhone, Android, web)."), h("button", { class: "btn small", id: "sync-btn", onclick: acctSheet }, S.acct && S.acct.email ? "Manage sync" : "☁️ Turn on sync")));
   { const wc = h("div", { class: "card", id: "work-card" }, h("b", {}, "📄 Photos of my work"), h("p", { class: "muted", id: "work-count" }, "Photos you take of your handwritten work are kept on this device, with their question."));
     app.appendChild(wc); workList().then(l => { const kb = l.reduce((a, r) => a + (r.kb || 0), 0); document.getElementById("work-count") && (document.getElementById("work-count").textContent = l.length ? l.length + " photo" + (l.length > 1 ? "s" : "") + " stored on this device (" + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") + "). Open a question to see its photos." : "No photos yet. Use 📷 Photo of my work on any question to save your handwritten calculation with it.");
