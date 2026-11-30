@@ -9612,6 +9612,118 @@ VIEWS.schools = function () {
   }).catch(() => { if (cur() === v) { box.innerHTML = ""; box.appendChild(h("div", { class: "card muted" }, "❌ Couldn't load school rankings. Check your connection.")); } });
 };
 
+/* ---------- Business Email Management (@chemflip.org on Google Workspace): OWNER ONLY. The server (cf-biz) checks every action:
+   the owner's sign-in, a code emailed to the owner, then a 30-minute session kept only in memory here. ---------- */
+let OWNER_EMAIL = CFG.ownerEmail || "chemflipp@gmail.com";
+const BZ = { s: null, exp: 0, tab: 0, ov: null, sent: false, shown: null };
+function ownerHint() { return !!(S.acct && S.acct.email && S.acct.email.toLowerCase() === OWNER_EMAIL); }
+async function bzCall(body) {
+  if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
+  const t = await acctToken(); if (!t) throw new Error("Sign in with the owner's email under Settings → Sync first.");
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/cf-biz", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key }, body: JSON.stringify(Object.assign({ token: t, session: BZ.s }, body)) }); }
+  catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { if (j && j.relock) { BZ.s = null; BZ.ov = null; } throw new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed."); }
+  return j;
+}
+function bzModal(id, title) { const m = gbModal(id, title); return { body: m.querySelector(".box"), close: () => m.remove() }; }
+const bzLoad = async () => { BZ.ov = await bzCall({ action: "overview" }); };
+async function bzDo(body, okMsg) {
+  try { const j = await bzCall(body); if (j.temp_password) BZ.shown = { email: j.email || body.email, pw: j.temp_password, note: j.note }; else if (j.note) toast(j.note); else toast("✅ " + okMsg); await bzLoad(); }
+  catch (e) { toast("❌ " + e.message); if (!BZ.s) BZ.ov = null; }
+  render();
+}
+VIEWS.bizmail = function () {
+  document.getElementById("title").textContent = "Business Email";
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Owner Control Center"), h("h2", {}, "Business Email Management"),
+    h("div", { class: "muted" }, "Mailboxes and departmental addresses at @chemflip.org, on Google Workspace. Only the ChemFlip owner can open this page; every action is checked on the server and recorded.")));
+  if (!ownerHint()) { app.appendChild(h("div", { class: "card", id: "bz-denied" }, h("b", {}, "🔒 Owner only"), h("p", { class: "muted" }, "Sign in with the owner's account under Settings → Sync. Instructors, administrators, institutional administrators and employees can't open Business Email Management."))); return; }
+  if (!BZ.s || Date.now() > BZ.exp) {
+    BZ.s = null;
+    const msg = h("div", { class: "muted", role: "status", id: "bz-msg" });
+    const c = h("div", { class: "card", id: "bz-lock" }, h("b", {}, "🔐 Second step"), h("p", { class: "muted" }, "We email a 6-digit code to " + OWNER_EMAIL + ". The page stays unlocked for 30 minutes on this screen only."),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "bz-send", onclick: async () => { msg.textContent = "Sending…"; try { await bzCall({ action: "start" }); BZ.sent = true; render(); } catch (e) { msg.textContent = "❌ " + e.message; } } }, BZ.sent ? "Send a new code" : "Email me a code")), msg);
+    if (BZ.sent) { const ci = h("input", { class: "field", id: "bz-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", style: "max-width:160px", "aria-label": "6-digit code" });
+      c.appendChild(h("label", { class: "f", for: "bz-code" }, "Code from the email")); c.appendChild(ci);
+      c.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "bz-verify", onclick: async () => { msg.textContent = "Checking…"; try { const j = await bzCall({ action: "verify", code: ci.value }); BZ.s = j.session; BZ.exp = Date.parse(j.expires_at) - 30e3; BZ.sent = false; await bzLoad(); render(); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Unlock"))); }
+    app.appendChild(c); return;
+  }
+  if (!BZ.ov) { app.appendChild(h("div", { class: "card muted", id: "bz-loading" }, "⏳ Loading…")); bzLoad().then(render).catch(e => { toast("❌ " + e.message); render(); }); return; }
+  const O = BZ.ov, A = O.accounts, g = O.gws || {};
+  if (BZ.shown) { const sh = BZ.shown; app.appendChild(h("div", { class: "card", id: "bz-temp", role: "alert", style: "border-left:5px solid var(--gold,#c98a00)" }, h("b", {}, "Temporary password for " + sh.email),
+    h("div", { style: "font:600 20px/1.4 monospace;margin:6px 0", id: "bz-temp-pw" }, sh.pw), h("p", { class: "muted" }, (sh.note || "") + " It is shown only now and isn't stored in ChemFlip."),
+    h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", onclick: () => copyText(sh.pw) }, "Copy"), h("button", { class: "btn small", id: "bz-temp-done", onclick: () => { BZ.shown = null; render(); } }, "Done")))); }
+  app.appendChild(h("div", { class: "card", id: "bz-top", style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center" },
+    h("span", { class: "chip" + (g.connected ? " ok" : ""), id: "bz-conn" }, g.connected ? "Google Workspace connected" : "Google Workspace not connected"),
+    h("span", { class: "muted", id: "bz-cost" }, O.cost.mailboxes + " paid mailbox" + (O.cost.mailboxes === 1 ? "" : "es") + " × $" + (O.cost.price_cents / 100).toFixed(2) + " ≈ $" + (O.cost.monthly_cents / 100).toFixed(2) + " a month"),
+    h("button", { class: "btn ghost small", id: "bz-lockbtn", style: "margin-left:auto", onclick: async () => { try { await bzCall({ action: "lock" }); } catch (e) {} BZ.s = null; BZ.ov = null; render(); } }, "🔒 Lock")));
+  const tabs = ["Mailboxes", "Departments", "New address", "Status & DNS", "Settings", "Audit log"], seg = h("div", { class: "seg", id: "bz-tabs", role: "tablist" });
+  tabs.forEach((t, i) => seg.appendChild(h("button", { class: BZ.tab === i ? "on" : "", id: "bz-tab-" + i, role: "tab", "aria-selected": String(BZ.tab === i), onclick: () => { BZ.tab = i; render(); } }, t)));
+  app.appendChild(seg);
+  const gu = {}; (g.users || []).forEach(u => gu[u.email] = u);
+  const ask = (id, label, cb, ph) => { const m = bzModal(id, label); const i = h("input", { class: "field", id: id + "-in", placeholder: ph || "" }); m.body.appendChild(h("label", { class: "f", for: id + "-in" }, label)); m.body.appendChild(i);
+    m.body.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: m.close }, "Cancel"), h("button", { class: "btn", id: id + "-ok", onclick: () => { const v = i.value.trim(); m.close(); cb(v); } }, "Save"))); setTimeout(() => i.focus(), 30); };
+  if (BZ.tab === 0 || BZ.tab === 1) {
+    const list = A.filter(a => (BZ.tab === 1) === (a.kind === "department"));
+    const c = h("div", { class: "card", id: BZ.tab ? "bz-depts" : "bz-boxes" }, h("b", {}, list.length + (BZ.tab ? " departmental address" : " mailbox") + (list.length === 1 ? "" : "es")));
+    if (!list.length) c.appendChild(h("p", { class: "muted" }, BZ.tab ? "None yet. Create one (support@, billing@, hello@) under New address." : "None yet. Create your own mailbox first under New address."));
+    list.forEach(a => { const k = a.email.replace(/[^a-z0-9]/g, "_"), gx = gu[a.email];
+      const b2 = (id, t, fn, sty) => h("button", { class: "btn small " + (sty || "ghost"), id: "bz-" + id + "-" + k, onclick: fn }, t);
+      const row = h("div", { class: "card", id: "bz-a-" + k, style: "margin:8px 0;border-left:4px solid " + (a.status === "active" ? "var(--teal,#156082)" : "#999") },
+        h("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap" }, h("b", {}, a.email), h("span", { class: "chip" + (a.status === "active" ? " ok" : ""), id: "bz-st-" + k }, a.offboarded_at ? "Offboarded" : a.status === "active" ? "Active" : "Suspended")),
+        h("div", { class: "muted", style: "font-size:13px" }, [a.kind === "owner" ? "Owner" : a.kind === "department" ? "Departmental" : "Employee", [a.first_name, a.last_name].filter(Boolean).join(" "), a.title, a.department].filter(Boolean).join(" · ")
+          + (a.aliases.length ? " · aliases " + a.aliases.join(", ") : "") + (a.kind === "department" ? " · delivers to " + (a.members.length ? a.members.join(", ") : "nobody yet") : "") + (a.forward_to ? " · forwards to " + a.forward_to : "")
+          + (gx ? " · 2-Step Verification " + (gx.two_step ? "on" : "OFF") : "")),
+        h("div", { class: "btnrow", style: "flex-wrap:wrap" },
+          b2("alias", "Add alias", () => ask("bz-al", "New alias (before @chemflip.org)", v => v && bzDo({ action: "alias_add", email: a.email, alias: v }, "Alias added"))),
+          ...a.aliases.map(al => b2("unal-" + al.split("@")[0], "Remove " + al.split("@")[0] + "@", () => bzDo({ action: "alias_del", email: a.email, alias: al }, "Alias removed"))),
+          ...(a.kind === "department" ? [b2("mem", "Add member", () => ask("bz-mem", "Member's email address", v => v && bzDo({ action: "member_add", email: a.email, member: v }, "Member added"))),
+            ...a.members.map(m => b2("unmem-" + m.split("@")[0], "Remove " + m, () => bzDo({ action: "member_del", email: a.email, member: m }, "Member removed")))] : [
+            b2("fwd", a.forward_to ? "Change forwarding" : "Forwarding", () => ask("bz-fw", "Forward mail to (leave empty to turn off)", v => bzDo({ action: "forward", email: a.email, to: v || null }, v ? "Forwarding set" : "Forwarding off"))),
+            b2("sig", "Signature", () => { const m = bzModal("bz-sg", "Signature for " + a.email); const t = h("textarea", { class: "field", id: "bz-sg-in", style: "min-height:110px" }); t.value = a.signature || ""; m.body.appendChild(h("label", { class: "f", for: "bz-sg-in" }, "Signature (plain text)")); m.body.appendChild(t);
+              m.body.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: m.close }, "Cancel"), h("button", { class: "btn", id: "bz-sg-ok", onclick: () => { m.close(); bzDo({ action: "signature", email: a.email, signature: t.value }, "Signature saved"); } }, "Save"))); }),
+            b2("reset", "Reset access", () => confirmBox("Reset access for " + a.email + "?", "They are signed out everywhere and get a new temporary password, shown to you once.", () => bzDo({ action: "reset", email: a.email }, "Reset"))),
+            a.kind !== "owner" ? (a.status === "active" ? b2("sus", "Suspend", () => confirmBox("Suspend " + a.email + "?", "They can't sign in or receive mail until you activate the mailbox again.", () => bzDo({ action: "suspend", email: a.email }, "Suspended")), "ghost") : b2("act", "Activate", () => bzDo({ action: "activate", email: a.email }, "Activated"))) : null,
+            a.kind !== "owner" && !a.offboarded_at ? b2("off", "Offboard", () => ask("bz-ob", "Offboard " + a.email + ": forward their mail to (optional)", v => bzDo({ action: "offboard", email: a.email, forward_to: v || null }, "Offboarded"), "dr.mo@chemflip.org")) : null]),
+          a.kind !== "owner" ? b2("del", "Delete", () => ask("bz-dl", "Type " + a.email + " to delete it and all its mail", v => bzDo({ action: "delete", email: a.email, confirm: v }, "Deleted")), "ghost") : null));
+      c.appendChild(row); });
+    app.appendChild(c);
+  } else if (BZ.tab === 2) {
+    const F = { kind: "employee" }, c = h("div", { class: "card", id: "bz-new" }, h("b", {}, "New address"));
+    const kind = h("select", { class: "field", id: "bz-n-kind", onchange: e => { F.kind = e.target.value; nm.style.display = F.kind === "department" ? "" : "none"; pp.style.display = F.kind === "department" ? "none" : ""; } }, h("option", { value: "employee" }, "Employee mailbox"), h("option", { value: "owner" }, "My own mailbox (owner)"), h("option", { value: "department" }, "Departmental address (support@, billing@ …)"));
+    const fld = (id, lab, ph) => { const i = h("input", { class: "field", id, placeholder: ph || "" }); return [h("label", { class: "f", for: id }, lab), i]; };
+    const [l1, em] = fld("bz-n-email", "Address (the part before @chemflip.org)", "jane.lee"), [l2, fn] = fld("bz-n-first", "First name"), [l3, ln] = fld("bz-n-last", "Last name"), [l4, ti] = fld("bz-n-title", "Job title (optional)"), [l5, de] = fld("bz-n-dept", "Department (optional)"), [l6, gn] = fld("bz-n-name", "Display name", "ChemFlip Support");
+    const pp = h("div", {}, l2, fn, l3, ln, l4, ti, l5, de), nm = h("div", { style: "display:none" }, l6, gn);
+    c.append(h("label", { class: "f", for: "bz-n-kind" }, "Kind"), kind, l1, em, pp, nm, h("p", { class: "muted", style: "font-size:13px" }, "A paid Google Workspace mailbox is created for people; departmental addresses are free groups that deliver to their members."),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "bz-n-go", onclick: () => bzDo({ action: "create", kind: F.kind, email: em.value, first_name: fn.value, last_name: ln.value, title: ti.value, department: de.value, name: gn.value }, "Created") }, "Create")));
+    app.appendChild(c);
+  } else if (BZ.tab === 3) {
+    const c = h("div", { class: "card", id: "bz-status" }, h("b", {}, "Google Workspace"));
+    if (g.connected) c.appendChild(h("p", {}, "Connected · domain " + O.domain + (g.domain_verified ? " verified" : " NOT verified yet") + " · " + (g.users || []).length + " Google accounts" + (g.licenses ? " · licenses: " + Object.entries(g.licenses).map(([k, v]) => v + " " + k).join(", ") : "")));
+    else c.appendChild(h("div", {}, h("p", { class: "muted" }, g.error ? "❌ " + g.error : "Not connected yet. To connect (once):"), h("ol", { id: "bz-steps", style: "padding-left:20px;font-size:14px" },
+      ...["Subscribe to Google Workspace for chemflip.org and verify the domain (Google gives a TXT record to add at your domain registrar).", "In Google Cloud, create a service account and a JSON key; in the Admin console → Security → API controls → Domain-wide delegation, allow its client ID these scopes: admin.directory.user, admin.directory.group, admin.directory.user.alias, admin.directory.domain.readonly, gmail.settings.basic, gmail.settings.sharing, apps.licensing.",
+        "In Supabase → Edge Functions → Secrets, add GWS_SERVICE_ACCOUNT_JSON (the key file's contents) and GWS_ADMIN_EMAIL (your super-admin address). Enter them yourself; never paste them into a chat.", "Add the DNS records below, then come back here."].map(t => h("li", {}, t)))));
+    app.appendChild(c);
+    const d = h("div", { class: "card", id: "bz-dns" }, h("b", {}, "DNS for " + O.domain), h("div", { class: "muted", id: "bz-dns-body" }, "⏳ Checking…")); app.appendChild(d);
+    bzCall({ action: "dns" }).then(j => { const b = document.getElementById("bz-dns-body"); if (!b) return; b.innerHTML = ""; b.className = "";
+      if (!j.read_ok) b.appendChild(h("p", { class: "muted" }, "Couldn't read DNS right now."));
+      j.checks.forEach(x => b.appendChild(h("div", { id: "bz-dns-" + x.id, style: "margin:6px 0" }, h("b", {}, (x.ok ? "✅ " : "⚠️ ") + x.name), h("div", { class: "muted", style: "font-size:13px" }, x.ok ? "Found: " + (x.found || []).join(" | ") : "Add: " + x.want)))); }).catch(e => { const b = document.getElementById("bz-dns-body"); if (b) b.textContent = "❌ " + e.message; });
+  } else if (BZ.tab === 4) {
+    const st = O.settings, c = h("div", { class: "card", id: "bz-set" }, h("b", {}, "Settings"));
+    const fld = (id, lab, v) => { const i = h("input", { class: "field", id, value: v == null ? "" : String(v) }); c.append(h("label", { class: "f", for: id }, lab), i); return i; };
+    const pr = fld("bz-s-price", "Price per mailbox per month (USD, from your Google plan)", (st.price_cents / 100).toFixed(2)), su = fld("bz-s-support", "Support address shown in ChemFlip", st.support_address);
+    const tp = h("textarea", { class: "field", id: "bz-s-sig", style: "min-height:90px" }); tp.value = st.signature_template; c.append(h("label", { class: "f", for: "bz-s-sig" }, "Signature for new mailboxes ({name} and {title} are filled in)"), tp);
+    c.append(h("p", { class: "muted", style: "font-size:13px" }, "App notices are sent from " + st.notices_from + " by the notice email service; that doesn't change here."),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "bz-s-save", onclick: () => bzDo({ action: "settings", settings: { price_cents: Math.round(parseFloat(pr.value) * 100), support_address: su.value, signature_template: tp.value } }, "Settings saved") }, "Save")));
+    app.appendChild(c);
+  } else {
+    const c = h("div", { class: "card", id: "bz-audit" }, h("b", {}, "Audit log (latest 60)"));
+    const t = h("table", { class: "t" }, h("caption", { class: "sr-only" }, "Business email audit log"), h("tr", {}, ...["When", "Who", "Action", "Address", "Result"].map(x => h("th", { scope: "col" }, x))));
+    O.audit.forEach(r => t.appendChild(h("tr", {}, h("td", {}, new Date(r.at).toLocaleString()), h("td", {}, r.actor), h("td", {}, r.action), h("td", {}, r.target || "—"), h("td", {}, r.ok ? "✅" : "⛔"))));
+    c.appendChild(h("div", { style: "overflow-x:auto", tabindex: "0", role: "region", "aria-label": "Audit log" }, t)); app.appendChild(c);
+  }
+};
+
 /* ---------- owner tools (publish one update to every version) ---------- */
 const OWNER = CFG.flavor === "direct" || CFG.flavor === "preview" || CFG.flavor === "msstore";
 const OKEY = KEY + "-owner";
@@ -13374,6 +13486,7 @@ VIEWS.admin = function () {
   const call = async (body) => { const t = await acctToken(); if (!t) throw Object.assign(new Error("Sign in with the administrator email under Settings → Sync first."), { status: 401 }); return DB.call(Object.assign({ op: "admin", token: t }, body)); };
   call({ action: "list" }).then(j => {
     S.isAdmin = true; save(); box.innerHTML = "";
+    if (ownerHint()) box.appendChild(h("div", { class: "card", id: "admin-bizmail" }, h("b", {}, "📧 Business Email Management"), h("p", { class: "muted" }, "@chemflip.org mailboxes, departmental addresses, aliases, forwarding, signatures and the audit log. Owner only."), h("button", { class: "btn small", id: "admin-bizmail-go", onclick: () => go("bizmail") }, "Open")));
     adminDash(call, box); iaAdminCard(box); instAdminCard(box); actAdminCard(box, true);
     const groups = [["pending", "⏳ Waiting for review"], ["verified", "✅ Verified"], ["rejected", "⛔ Rejected"], ["revoked", "🚫 Revoked"]];
     groups.forEach(([st, t]) => { const rows = j.instructors.filter(r => r.status === st); if (!rows.length && st !== "pending") return;
