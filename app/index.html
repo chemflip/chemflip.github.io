@@ -176,6 +176,24 @@ header .tourhl{background:rgba(255,255,255,.25)}
 textarea.field{font:inherit}
 .refdim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50}
 .refsheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));z-index:51;box-shadow:0 -8px 30px rgba(0,0,0,.3);max-width:900px;margin:0 auto}
+/* 6.0 lecture slides */
+.sx-stage{position:relative;width:1280px;height:720px;background:#fff;color:#1A1A1A;font-family:Calibri,Carlito,"IBM Plex Sans",Arial,sans-serif;overflow:hidden;transform-origin:0 0;box-sizing:border-box}
+.sx-bar{position:absolute;left:0;top:40px;width:15px;height:101px;background:#156082}
+.sx-title{position:absolute;left:58px;top:34px;width:1170px;height:115px;display:flex;align-items:center;font-size:53px;font-weight:700;color:#0E2841;line-height:1.1;overflow:hidden}
+.sx-body{position:absolute;left:58px;top:163px;width:1152px;height:528px;font-size:40px;line-height:1.22;overflow:hidden}
+.sx-body.half{width:643px}.sx-body p.sx-q{margin:0 0 10px;font-size:37px}.sx-body ul{margin:0;padding-left:44px}.sx-body li{margin:16px 0 0}
+.sx-body li.eq{list-style:none;text-align:center;font-size:45px;margin-left:-44px}.sx-body li.ans{list-style:none;margin-left:-44px;font-weight:700;color:#156082}.sx-body li.ch{list-style:none;margin-left:-44px;font-size:37px}
+.sx-pic{position:absolute;left:701px;top:173px;width:538px;height:500px;display:flex;align-items:center;justify-content:center}.sx-pic svg,.sx-pic img{max-width:100%;max-height:100%;height:auto}
+.sx-stage.sx-t .sx-bar{left:0;top:250px;width:1280px;height:12px}.sx-stage.sx-t .sx-title{top:86px;height:154px;align-items:flex-end;font-size:59px}
+.sx-stage.sx-t .sx-body{top:288px;font-size:40px;color:#156082}.sx-stage.sx-t .sx-body ul{list-style:none;padding:0}.sx-stage.sx-t .sx-body li+li{font-size:35px;color:#5B6B75}
+.sx-measure{position:fixed;left:-99999px;top:0;width:1280px;height:720px;visibility:hidden}
+.sx-wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;align-items:start}@media (max-width:760px){.sx-wrap{grid-template-columns:1fr}}
+.sx-side{position:sticky;top:8px}.sx-list{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}
+.sx-th{display:grid;grid-template-columns:28px 1fr;gap:2px 6px;width:100%;text-align:left;background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:6px 8px;margin:0 0 6px;color:inherit;font:inherit;cursor:pointer}
+.sx-th.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal)}.sx-th .n{grid-row:span 2;font-weight:700;color:var(--grey)}.sx-th .k{font-size:12px;color:var(--grey)}.sx-th .t{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-prev{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--hair);border-radius:8px;background:#fff;margin-bottom:10px}
+.sx-show{position:fixed;inset:0;z-index:9999;background:#000;cursor:pointer}.sx-show .sx-stage.big{position:absolute;left:50%;top:50%;transform-origin:center center}
+.sx-count{position:absolute;right:12px;bottom:8px;color:#bbb;font:14px system-ui}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.tlink{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--hair)}.acc-row{display:flex;gap:10px;align-items:flex-start}.acc-row>input{margin-top:14px}
 .pg-bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:92px;margin-top:8px}.pg-b{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.pg-b i{width:70%;border-radius:3px 3px 0 0;display:block}.pg-b span{font-size:11px;color:var(--grey)}
 .cal-nav{display:flex;gap:6px;align-items:center;margin-bottom:8px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.cal-h{font-size:12px;font-weight:600;text-align:center;color:var(--grey);padding:2px 0}
@@ -928,6 +946,7 @@ function renderSide() {
     g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
     g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
     g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
+    g1.appendChild(navItem("slides", "book", "Lecture Slides", reset("slides"), { on: v === "slides" || v === "slideedit" }));
     g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
     g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
     g1.appendChild(navItem("canvas", "canvas", "Canvas", reset("canvasSetup"), { on: v === "canvasSetup" }));
@@ -8160,6 +8179,327 @@ function workSheet(qid, onSave) {
   });
 }
 function workOf(qid) { const Z = typeof QUIZ !== "undefined" ? QUIZ : null; if (Z && Z.asg && Z.ans) return Z.ans["w:" + qid] || null; return (S.work || {})[qid] || null; }
+
+/* ---------- 6.0 Phase 33: instructor-only Lecture Slides builder ----------
+   Decks are made from the course's own chapters, topics and question bank (never recreated), edited here, shown in
+   Presentation mode, exported as an editable PowerPoint (.pptx written here: real text boxes, chemistry sub/superscripts,
+   one-paragraph-at-a-time "Appear" animations, pictures for structures and figures) and published to a class's
+   Resources ("Lecture Slides", shared with students). Classroom sizes: titles 40 pt, body 30 pt, nothing under 26 pt.
+   Each practice problem's solution is the next slide. Students never see this screen. */
+const SX = { tab: 0, cur: 0, deck: null, gen: null, present: null };
+const SX_PT = { title: 40, big: 44, body: 30, small: 26, eq: 34 };
+const SX_PAL = { navy: "0E2841", teal: "156082", ink: "1A1A1A", grey: "5B6B75", hair: "C9D6DE" };
+function sxDecks() { return S.decks = S.decks || []; }
+function sxSave() { const d = SX.deck; if (d) { d.updated = Date.now(); } try { save(); return true; } catch (e) { toast("⚠️ Not enough space on this device. Remove pictures or old decks."); return false; } }
+function sxId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function sxSnap(d, why) { d.versions = (d.versions || []).concat([{ t: Date.now(), why, title: d.title, slides: JSON.parse(JSON.stringify(d.slides)) }]).slice(-10); }
+const sxLines = t => String(t || "").split(/\n/).map(x => x.trim()).filter(Boolean);
+const sxSent = t => (String(t || "").replace(/\s+/g, " ").match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || []).map(x => x.trim()).filter(Boolean);
+// ---- generation from the existing course structure and question bank
+function sxQSlides(q, n, label) {
+  const L = ["A", "B", "C", "D", "E", "F"];
+  const prob = { id: sxId(), kind: "problem", title: label + " " + n, text: q.q, bullets: (q.o || []).map((o, i) => L[i] + ". " + o), qid: q.id, fig: q.im || null, anim: true };
+  const expl = sxSent(q.s).slice(0, 5);
+  const sol = { id: sxId(), kind: "solution", title: "Solution: " + label.toLowerCase() + " " + n, bullets: ["Answer: " + L[q.a] + ". " + q.o[q.a]].concat(expl), qid: q.id, anim: true };
+  return [prob, sol];
+}
+function sxGenerate(o) {
+  const c = CFG.courses.find(x => x.id === o.course) || course(), chs = o.chs.map(n => CHBYN[n]).filter(Boolean), slides = [];
+  const topics = []; chs.forEach(ch => ch.topics.forEach(tp => { if (!o.tps || o.tps[ch.n + "|" + tp]) { const qs = cqs(ch).filter(q => q.tp === tp && !q.mk && Array.isArray(q.o) && q.o[q.a] != null); if (qs.length) topics.push({ ch, tp, qs }); } }));
+  const who = (S.profile && S.profile.name) || "";
+  slides.push({ id: sxId(), kind: "title", title: chs.length === 1 ? chs[0].title : chs.map(x => x.title).slice(0, 2).join(" & ") + (chs.length > 2 ? " and more" : ""), bullets: [c.name, who].filter(Boolean) });
+  slides.push({ id: sxId(), kind: "bullets", title: "Today's topics", bullets: topics.slice(0, 7).map(t => t.tp).concat(topics.length > 7 ? ["…and " + (topics.length - 7) + " more"] : []), anim: true });
+  let ex = 0, pr = 0; const used = new Set();
+  topics.forEach(t => {
+    const easy = t.qs.filter(q => q.L === 1 && q.s).concat(t.qs.filter(q => q.L !== 1 && q.s)), ideas = [];
+    for (const q of easy) { const s = sxSent(q.s)[0]; if (s && s.length <= 150 && !/^(they|it|this|that|these|those|so|but|and|then|here|its|their)\b/i.test(s) && !ideas.some(x => x.toLowerCase() === s.toLowerCase())) ideas.push(s); if (ideas.length >= 3) break; }
+    slides.push({ id: sxId(), kind: "bullets", title: t.tp, bullets: ideas.length ? ideas : ["Key idea: edit this line"], anim: true, notes: "Chapter: " + t.ch.title });
+    const pool = shuffle(t.qs.filter(q => !used.has(q.id))).sort((a, b) => a.L - b.L);
+    pool.slice(0, o.ex).forEach(q => { used.add(q.id); ex++; slides.push(...sxQSlides(q, ex, "Worked example")); });
+  });
+  if (o.practice) { const rest = shuffle(topics.flatMap(t => t.qs.filter(q => !used.has(q.id)))).slice(0, o.practice); if (rest.length) slides.push({ id: sxId(), kind: "title", title: "Your turn", bullets: ["Practice problems"] });
+    rest.forEach(q => { used.add(q.id); pr++; slides.push(...sxQSlides(q, pr, "Practice problem")); }); }
+  slides.push({ id: sxId(), kind: "bullets", title: "Summary", bullets: topics.slice(0, 6).map(t => t.tp).concat(["Practise more: ChemFlip mock exam on this chapter"]), anim: true });
+  return { id: sxId(), title: slides[0].title, course: c.id, chs: o.chs, created: Date.now(), updated: Date.now(), slides, versions: [] };
+}
+// ---- HTML rendering (editor preview and presentation): a 1280 x 720 stage = 13.33 x 7.5 in at 96 px/in
+const sxPx = pt => Math.round(pt * 96 / 72);
+function sxFigSvg(s) { if (s.mol && s.mol.atoms && s.mol.atoms.length) return structSvg(s.mol, 520, 360); if (s.fig && FIGS[s.fig]) return FIGS[s.fig]; return null; }
+function sxStage(s, opts) {
+  opts = opts || {}; const step = opts.step == null ? 1e9 : opts.step, title = s.kind === "title";
+  const st = h("div", { class: "sx-stage" + (title ? " sx-t" : ""), role: "img", "aria-label": "Slide: " + (s.title || "untitled") });
+  st.appendChild(h("div", { class: "sx-bar" }));
+  st.appendChild(h("div", { class: "sx-title", html: chemFormat(s.title || "") }));
+  const fig = sxFigSvg(s), hasPic = !!(fig || s.img);
+  const body = h("div", { class: "sx-body" + (hasPic ? " half" : ""), id: opts.bodyId || null });
+  if (s.text) body.appendChild(h("p", { class: "sx-q", html: chemFormat(s.text) }));
+  const ul = h("ul", {}); (s.bullets || []).forEach((b, i) => { const eq = /^=\s?/.test(b); const li = h("li", { class: (eq ? "eq" : "") + (s.kind === "solution" && i === 0 ? " ans" : "") + (s.kind === "problem" ? " ch" : ""), html: chemFormat(b.replace(/^=\s?/, "")) });
+    if (s.anim && i >= step) li.style.visibility = "hidden"; ul.appendChild(li); });
+  body.appendChild(ul); st.appendChild(body);
+  if (hasPic) st.appendChild(h("div", { class: "sx-pic", html: s.img ? '<img alt="" src="' + s.img + '">' : fig }));
+  return st;
+}
+function sxSteps(s) { return s.anim ? (s.bullets || []).length : 0; }
+function sxOverflow(s) {   // measured in a hidden stage
+  const host = h("div", { class: "sx-measure", "aria-hidden": "true" }); const st = sxStage(s, { bodyId: "sx-mbody" }); host.appendChild(st); document.body.appendChild(host);
+  const b = st.querySelector(".sx-body"), t = st.querySelector(".sx-title"); const over = b.scrollHeight > b.clientHeight + 8 || t.scrollHeight > t.clientHeight + 8; host.remove(); return over;
+}
+// ---- PowerPoint (.pptx)
+const sxE = n => Math.round(n * 914400);   // inches -> EMU
+function sxRuns(text, sz, o) {
+  o = o || {}; const html = chemFormat(text).replace(/&nbsp;/g, " "), out = [];
+  const re = /<(sub|sup)>(.*?)<\/\1>|([^<]+)/g; let m;
+  const unesc = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  while ((m = re.exec(html))) { const t = unesc(m[2] != null ? m[2] : m[3]); if (!t) continue;
+    out.push('<a:r><a:rPr lang="en-US" sz="' + sz * 100 + '"' + (o.b ? ' b="1"' : '') + (m[1] === "sub" ? ' baseline="-25000"' : m[1] === "sup" ? ' baseline="30000"' : '') + ' dirty="0"><a:solidFill><a:srgbClr val="' + (o.color || SX_PAL.ink) + '"/></a:solidFill><a:latin typeface="Calibri"/><a:cs typeface="Calibri"/></a:rPr><a:t>' + exX(t) + '</a:t></a:r>'); }
+  return out.join("") || '<a:endParaRPr lang="en-US" sz="' + sz * 100 + '"/>';
+}
+function sxPara(text, sz, o) {
+  o = o || {}; const bu = o.bullet ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>';
+  return '<a:p><a:pPr marL="' + (o.bullet ? 342900 : 0) + '" indent="' + (o.bullet ? -342900 : 0) + '" algn="' + (o.center ? "ctr" : "l") + '"><a:spcBef><a:spcPts val="' + (o.before == null ? 1200 : o.before) + '"/></a:spcBef>' + bu + '</a:pPr>' + sxRuns(text, sz, o) + '</a:p>';
+}
+function sxShape(id, name, x, y, w, hh, paras, o) {
+  o = o || {};
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + name + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="' + (o.anchor || "t") + '"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + paras + '</p:txBody></p:sp>';
+}
+function sxRect(id, x, y, w, hh, color) { return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="Accent"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>'; }
+function sxPic(id, rid, x, y, w, hh) { return '<p:pic><p:nvPicPr><p:cNvPr id="' + id + '" name="Picture ' + id + '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'; }
+function sxTiming(spid, n) {
+  if (!n) return ""; let id = 3, pars = "";
+  for (let i = 0; i < n; i++) pars += '<p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="' + (id++) + '" presetID="1" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="' + (id++) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + spid + '"><p:txEl><p:pRg st="' + i + '" end="' + i + '"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
+  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>' + pars + '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="' + spid + '" grpId="0" build="p"/></p:bldLst></p:timing>';
+}
+async function sxPng(svgOrUrl, maxW) {
+  const img = /^data:/.test(svgOrUrl) ? await loadImg(svgOrUrl) : await exSvgImg(svgOrUrl), k = Math.min(1, (maxW || 1400) / img.width), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.width * k * (/^data:/.test(svgOrUrl) ? 1 : 2))); c.height = Math.max(1, Math.round(img.height * k * (/^data:/.test(svgOrUrl) ? 1 : 2)));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return { data: await scBlobToBytes(await new Promise(r => c.toBlob(r, "image/png"))), w: c.width, h: c.height };
+}
+async function sxPptx(d) {
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", files = [], ns = d.slides.length; let media = 0;
+  for (let i = 0; i < ns; i++) {
+    const s = d.slides[i], title = s.kind === "title", rels = ['<Relationship Id="rId1" Type="' + R + '/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'];
+    let tree = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+    let pic = null; const fig = sxFigSvg(s);
+    if (fig || s.img) { try { pic = await sxPng(s.img || fig, 1400); media++; files.push({ name: "ppt/media/image" + media + ".png", data: pic.data }); rels.push('<Relationship Id="rId2" Type="' + R + '/image" Target="../media/image' + media + '.png"/>'); } catch (e) { pic = null; } }
+    if (title) {
+      tree += sxRect(2, 0, 2.6, 13.333, 0.12, SX_PAL.teal) + sxShape(3, "Title", 0.9, 0.9, 11.5, 1.6, sxPara(s.title || "", SX_PT.big, { b: true, color: SX_PAL.navy, before: 0 }), { anchor: "b" })
+        + sxShape(4, "Subtitle", 0.9, 3.0, 11.5, 3.0, (s.bullets || []).map((b, k) => sxPara(b, k ? SX_PT.small : SX_PT.body, { color: k ? SX_PAL.grey : SX_PAL.teal, before: 600 })).join(""));
+    } else {
+      const bw = pic ? 6.7 : 12.0, paras = (s.text ? sxPara(s.text, s.kind === "problem" ? 28 : SX_PT.body, { before: 0 }) : "")
+        + (s.bullets || []).map((b, k) => { const eq = /^=\s?/.test(b); return sxPara(b.replace(/^=\s?/, ""), eq ? SX_PT.eq : s.kind === "problem" ? 28 : SX_PT.body, { bullet: !eq && s.kind !== "problem" && !(s.kind === "solution" && k === 0), center: eq, b: s.kind === "solution" && k === 0, color: s.kind === "solution" && k === 0 ? SX_PAL.teal : SX_PAL.ink }); }).join("");
+      tree += sxRect(2, 0, 0.42, 0.16, 1.05, SX_PAL.teal) + sxShape(3, "Title", 0.6, 0.35, 12.2, 1.2, sxPara(s.title || "", SX_PT.title, { b: true, color: SX_PAL.navy, before: 0 }), { anchor: "ctr" })
+        + sxShape(4, "Content", 0.6, 1.7, bw, 5.5, paras || sxPara("", SX_PT.body));
+      if (pic) { const mw = 5.6, mh = 5.2, k = Math.min(mw / (pic.w / 96), mh / (pic.h / 96), 1.6 * 2), w = pic.w / 96 * k, hh = pic.h / 96 * k; tree += sxPic(5, "rId2", 7.3 + (mw - w) / 2, 1.8 + (mh - hh) / 2, w, hh); }
+    }
+    const nAnim = s.anim && !title ? (s.text ? 1 : 0) + (s.bullets || []).length : 0;
+    const timing = nAnim ? sxTiming(4, nAnim) : "";
+    files.push({ name: "ppt/slides/slide" + (i + 1) + ".xml", data: X + '<p:sld ' + NS + '><p:cSld><p:spTree>' + tree + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' + timing + '</p:sld>' });
+    files.push({ name: "ppt/slides/_rels/slide" + (i + 1) + ".xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join("") + (s.notes ? '<Relationship Id="rId9" Type="' + R + '/notesSlide" Target="../notesSlides/notesSlide' + (i + 1) + '.xml"/>' : '') + '</Relationships>' });
+    if (s.notes) {
+      files.push({ name: "ppt/notesSlides/notesSlide" + (i + 1) + ".xml", data: X + '<p:notes ' + NS + '><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>' + sxLines(s.notes).map(l => '<a:p><a:r><a:rPr lang="en-US" sz="1400"/><a:t>' + exX(l) + '</a:t></a:r></a:p>').join("") + '</p:txBody></p:sp></p:spTree></p:cSld></p:notes>' });
+      files.push({ name: "ppt/notesSlides/_rels/notesSlide" + (i + 1) + ".xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/notesMaster" Target="../notesMasters/notesMaster1.xml"/><Relationship Id="rId2" Type="' + R + '/slide" Target="../slides/slide' + (i + 1) + '.xml"/></Relationships>' });
+    }
+  }
+  const anyNotes = d.slides.some(s => s.notes);
+  const theme = X + '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ChemFlip"><a:themeElements><a:clrScheme name="ChemFlip"><a:dk1><a:srgbClr val="' + SX_PAL.ink + '"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="' + SX_PAL.navy + '"/></a:dk2><a:lt2><a:srgbClr val="EEF3F6"/></a:lt2><a:accent1><a:srgbClr val="' + SX_PAL.teal + '"/></a:accent1><a:accent2><a:srgbClr val="' + SX_PAL.navy + '"/></a:accent2><a:accent3><a:srgbClr val="E0A800"/></a:accent3><a:accent4><a:srgbClr val="2E8B57"/></a:accent4><a:accent5><a:srgbClr val="B03A2E"/></a:accent5><a:accent6><a:srgbClr val="' + SX_PAL.grey + '"/></a:accent6><a:hlink><a:srgbClr val="' + SX_PAL.teal + '"/></a:hlink><a:folHlink><a:srgbClr val="' + SX_PAL.navy + '"/></a:folHlink></a:clrScheme>'
+    + '<a:fontScheme name="ChemFlip"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
+    + '<a:fmtScheme name="ChemFlip"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+  const emptyTree = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>';
+  const clr = '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>';
+  files.push({ name: "ppt/slideMasters/slideMaster1.xml", data: X + '<p:sldMaster ' + NS + '><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>' + emptyTree + '</p:cSld>' + clr + '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>' });
+  files.push({ name: "ppt/slideMasters/_rels/slideMaster1.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="' + R + '/theme" Target="../theme/theme1.xml"/></Relationships>' });
+  files.push({ name: "ppt/slideLayouts/slideLayout1.xml", data: X + '<p:sldLayout ' + NS + ' type="blank" preserve="1"><p:cSld name="Blank">' + emptyTree + '</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>' });
+  files.push({ name: "ppt/slideLayouts/_rels/slideLayout1.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>' });
+  files.push({ name: "ppt/theme/theme1.xml", data: theme });
+  if (anyNotes) {
+    files.push({ name: "ppt/notesMasters/notesMaster1.xml", data: X + '<p:notesMaster ' + NS + '><p:cSld>' + emptyTree + '</p:cSld>' + clr + '</p:notesMaster>' });
+    files.push({ name: "ppt/notesMasters/_rels/notesMaster1.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/theme" Target="../theme/theme2.xml"/></Relationships>' });
+    files.push({ name: "ppt/theme/theme2.xml", data: theme });
+  }
+  const sIds = d.slides.map((_, i) => '<p:sldId id="' + (256 + i) + '" r:id="rIdS' + (i + 1) + '"/>').join("");
+  files.push({ name: "ppt/presentation.xml", data: X + '<p:presentation ' + NS + ' saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdM"/></p:sldMasterIdLst>' + (anyNotes ? '<p:notesMasterIdLst><p:notesMasterId r:id="rIdN"/></p:notesMasterIdLst>' : '') + '<p:sldIdLst>' + sIds + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:defaultTextStyle></p:presentation>' });
+  files.push({ name: "ppt/_rels/presentation.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdM" Type="' + R + '/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdT" Type="' + R + '/theme" Target="theme/theme1.xml"/>' + (anyNotes ? '<Relationship Id="rIdN" Type="' + R + '/notesMaster" Target="notesMasters/notesMaster1.xml"/>' : '') + d.slides.map((_, i) => '<Relationship Id="rIdS' + (i + 1) + '" Type="' + R + '/slide" Target="slides/slide' + (i + 1) + '.xml"/>').join("") + '</Relationships>' });
+  files.push({ name: "docProps/core.xml", data: X + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + exX(d.title) + '</dc:title><dc:creator>' + exX((S.profile && S.profile.name) || "ChemFlip") + '</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().slice(0, 19) + 'Z</dcterms:created></cp:coreProperties>' });
+  files.push({ name: "docProps/app.xml", data: X + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>ChemFlip</Application><Slides>' + ns + '</Slides></Properties>' });
+  files.push({ name: "_rels/.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="' + R + '/extended-properties" Target="docProps/app.xml"/></Relationships>' });
+  const P = "application/vnd.openxmlformats-officedocument.presentationml.";
+  files.unshift({ name: "[Content_Types].xml", data: X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+    + '<Override PartName="/ppt/presentation.xml" ContentType="' + P + 'presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="' + P + 'slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="' + P + 'slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'
+    + (anyNotes ? '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="' + P + 'notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' : '')
+    + d.slides.map((s, i) => '<Override PartName="/ppt/slides/slide' + (i + 1) + '.xml" ContentType="' + P + 'slide+xml"/>' + (s.notes ? '<Override PartName="/ppt/notesSlides/notesSlide' + (i + 1) + '.xml" ContentType="' + P + 'notesSlide+xml"/>' : '')).join("")
+    + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' });
+  return exZip(files);
+}
+const sxFile = d => (d.title || "Lecture").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) + ".pptx";
+// ---- PowerPoint import: text (titles, paragraphs), pictures and speaker notes; the deck can then be edited here
+async function sxUnzip(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let e = bytes.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error("This isn't a PowerPoint (.pptx) file.");
+  const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true); const out = {}, dec = new TextDecoder();
+  for (let i = 0; i < n; i++) { const meth = v.getUint16(p + 10, true), csz = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true), name = dec.decode(bytes.subarray(p + 46, p + 46 + nl));
+    const ln = v.getUint16(lo + 26, true), lx = v.getUint16(lo + 28, true), raw = bytes.subarray(lo + 30 + ln + lx, lo + 30 + ln + lx + csz);
+    out[name] = { meth, raw }; p += 46 + nl + xl + cl; }
+  const get = async name => { const f = out[name]; if (!f) return null; if (f.meth === 0) return f.raw; if (f.meth !== 8 || typeof DecompressionStream === "undefined") throw new Error("This PowerPoint file uses compression this device can't read.");
+    return new Uint8Array(await new Response(new Blob([f.raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); };
+  return { names: Object.keys(out), get, text: async name => { const b = await get(name); return b ? dec.decode(b) : null; } };
+}
+async function sxImport(file) {
+  if (file.size > 40 * 1048576) throw new Error("That file is larger than 40 MB.");
+  const Z = await sxUnzip(new Uint8Array(await file.arrayBuffer())), P = new DOMParser();
+  const pres = await Z.text("ppt/presentation.xml"), prel = await Z.text("ppt/_rels/presentation.xml.rels"); if (!pres || !prel) throw new Error("This isn't a PowerPoint (.pptx) file.");
+  const rmap = {}; P.parseFromString(prel, "application/xml").querySelectorAll("Relationship").forEach(r => rmap[r.getAttribute("Id")] = r.getAttribute("Target"));
+  const order = [...P.parseFromString(pres, "application/xml").getElementsByTagNameNS("*", "sldId")].map(x => rmap[x.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")]).filter(Boolean);
+  const slides = []; let pics = 0, skipped = 0;
+  for (const t of order.slice(0, 150)) {
+    const path = "ppt/" + t.replace(/^\.?\//, ""), xml = await Z.text(path); if (!xml) continue;
+    const doc = P.parseFromString(xml, "application/xml"), s = { id: sxId(), kind: "bullets", title: "", bullets: [], anim: true };
+    for (const sp of doc.getElementsByTagNameNS("*", "sp")) {
+      const ph = sp.getElementsByTagNameNS("*", "ph")[0], typ = ph ? ph.getAttribute("type") : null;
+      const paras = [...sp.getElementsByTagNameNS("*", "p")].map(p => [...p.getElementsByTagNameNS("*", "t")].map(x => x.textContent).join("").trim()).filter(Boolean);
+      if (!paras.length) continue;
+      if ((typ === "title" || typ === "ctrTitle") && !s.title) { s.title = paras.join(" "); if (typ === "ctrTitle") s.kind = "title"; }
+      else if (!s.title && !ph && sp.getElementsByTagNameNS("*", "cNvPr")[0] && /title/i.test(sp.getElementsByTagNameNS("*", "cNvPr")[0].getAttribute("name") || "")) s.title = paras.join(" ");
+      else s.bullets.push(...paras);
+    }
+    const blip = doc.getElementsByTagNameNS("*", "blip")[0];
+    if (blip) { try { const rel = await Z.text(path.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels")), rid = blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed");
+      const tg = rel && [...P.parseFromString(rel, "application/xml").querySelectorAll("Relationship")].find(r => r.getAttribute("Id") === rid);
+      const ip = tg && ("ppt/" + tg.getAttribute("Target").replace(/^\.\.\//, "")), ext = ip && ip.split(".").pop().toLowerCase();
+      if (ip && ["png", "jpg", "jpeg"].includes(ext)) { const b = await Z.get(ip); if (b && b.length < 8 * 1048576) { const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(new Blob([b], { type: ext === "png" ? "image/png" : "image/jpeg" })); });
+        s.img = await sxShrink(url); pics++; } } else if (ip) skipped++; } catch (e) { skipped++; } }
+    if (s.kind === "title" && s.bullets.length > 3) s.kind = "bullets";
+    if (!s.title && s.bullets.length) s.title = s.bullets.shift();
+    if (s.title || s.bullets.length || s.img) slides.push(s);
+  }
+  if (!slides.length) throw new Error("No slides with text were found in that file.");
+  return { deck: { id: sxId(), title: (slides[0].title || file.name.replace(/\.pptx$/i, "")).slice(0, 120), course: course().id, chs: [], created: Date.now(), updated: Date.now(), slides, versions: [], imported: file.name }, pics, skipped };
+}
+async function sxShrink(url) { const img = await loadImg(url), k = Math.min(1, 1280 / img.width, 900 / img.height), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.82); }
+// ---- screens
+VIEWS.slides = function () {
+  document.getElementById("title").textContent = "Lecture slides";
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Instructor tools"), h("h2", {}, "Lecture slides"), h("div", { class: "muted" }, "Build a deck from your course's chapters, topics and question bank, edit it, present it, and download an editable PowerPoint or share it with a class.")));
+  if (!isTeacher()) { app.appendChild(h("div", { class: "card", id: "sx-denied" }, h("b", {}, "🔒 For verified instructors"), h("p", { class: "muted" }, "Lecture slides are an instructor tool. Slides your instructor shares are in your class's Resources."))); return; }
+  const decks = sxDecks();
+  // new deck
+  const G = SX.gen = SX.gen || { course: course().id, chs: {}, tps: null, ex: 1, practice: 3 };
+  const gc = h("div", { class: "card", id: "sx-new" }, h("b", {}, "New deck"));
+  const csel = h("select", { class: "field", id: "sx-course", onchange: e => { G.course = e.target.value; G.chs = {}; if (S.profile.course !== G.course) { S.profile.course = G.course; save(); } render(); } }, ...CFG.courses.map(c => h("option", { value: c.id, selected: c.id === G.course }, c.emoji + " " + c.name)));
+  gc.append(h("label", { class: "f", for: "sx-course" }, "Course"), csel);
+  const chs = CFG.courses.find(c => c.id === G.course) ? CH().filter(c => cqs(c).length) : [];
+  const box = h("div", { id: "sx-chs", role: "group", "aria-label": "Chapters", style: "max-height:260px;overflow:auto;margin:6px 0" });
+  chs.forEach(c => { const cb = h("input", { type: "checkbox", id: "sx-c-" + c.n, onchange: e => { if (e.target.checked) G.chs[c.n] = true; else delete G.chs[c.n]; render(); } }); cb.checked = !!G.chs[c.n]; box.appendChild(h("label", { class: "check", for: "sx-c-" + c.n }, cb, h("span", { style: "flex:1" }, c.title), h("span", { class: "muted" }, c.topics.length + " topics"))); });
+  gc.append(h("b", { style: "display:block;margin-top:8px" }, "Chapters"), box);
+  const num = (id, lab, k, max) => { const i = h("input", { class: "field", id, type: "number", min: "0", max: String(max), value: String(G[k]), style: "max-width:100px", onchange: e => { G[k] = Math.max(0, Math.min(max, Math.round(+e.target.value) || 0)); } }); return h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:6px" }, i, h("label", { for: id }, lab)); };
+  gc.append(num("sx-ex", "worked examples per topic (problem, then its solution)", "ex", 3), num("sx-pr", "practice problems at the end", "practice", 15));
+  const picked = Object.keys(G.chs).map(Number);
+  gc.append(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "sx-gen", disabled: !picked.length, onclick: () => { const d = sxGenerate({ course: G.course, chs: picked, ex: G.ex, practice: G.practice }); sxSnap(d, "Generated"); decks.unshift(d); if (decks.length > 30) decks.length = 30; SX.deck = d; SX.cur = 0; sxSave(); go("slideedit", d.id); } }, "Build the deck"),
+    h("label", { class: "btn sec2", for: "sx-import", tabindex: "0", role: "button", onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); document.getElementById("sx-import").click(); } } }, "Import a PowerPoint"),
+    h("input", { type: "file", id: "sx-import", accept: ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation", style: "display:none", onchange: async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const m = document.getElementById("sx-msg"); m.textContent = "⏳ Reading " + f.name + "…";
+      try { const r = await sxImport(f); sxSnap(r.deck, "Imported " + f.name); decks.unshift(r.deck); SX.deck = r.deck; SX.cur = 0; sxSave(); toast("✅ " + r.deck.slides.length + " slides imported" + (r.pics ? ", " + r.pics + " pictures" : "") + (r.skipped ? " (" + r.skipped + " pictures in other formats were left out)" : "")); go("slideedit", r.deck.id); } catch (err) { m.textContent = "❌ " + err.message; } } })),
+    h("div", { class: "muted", id: "sx-msg", role: "status" }));
+  app.appendChild(gc);
+  const lc = h("div", { class: "card", id: "sx-list" }, h("b", {}, "Your decks (" + decks.length + ")"));
+  if (!decks.length) lc.appendChild(h("p", { class: "muted" }, "No decks yet. Choose chapters above and build one."));
+  decks.forEach((d, i) => lc.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "sx-open-" + i, onclick: () => { SX.deck = d; SX.cur = 0; go("slideedit", d.id); } },
+    h("div", { style: "flex:1;min-width:0;text-align:left" }, h("div", { class: "t" }, d.title), h("div", { class: "meta" }, d.slides.length + " slides · " + ((CFG.courses.find(c => c.id === d.course) || {}).name || "") + " · changed " + new Date(d.updated).toLocaleDateString() + (d.published ? " · shared with " + d.published.name : "")))))));
+  app.appendChild(lc);
+};
+VIEWS.slideedit = function (id) {
+  if (!isTeacher()) { go("slides"); return; }
+  const d = SX.deck && SX.deck.id === id ? SX.deck : sxDecks().find(x => x.id === id); if (!d) { stack.pop(); render(); return; }
+  SX.deck = d; SX.cur = Math.max(0, Math.min(d.slides.length - 1, SX.cur));
+  document.getElementById("title").textContent = "Edit slides";
+  const ch = () => { sxSave(); render(); };
+  const tt = h("input", { class: "field", id: "sx-deck-title", value: d.title, "aria-label": "Deck title", onchange: e => { d.title = e.target.value.trim().slice(0, 120) || "Lecture"; ch(); } });
+  app.appendChild(h("div", { class: "card", style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, tt,
+    h("button", { class: "btn", id: "sx-present", onclick: () => sxPresent(d, SX.cur) }, "▶ Present"),
+    h("button", { class: "btn sec2", id: "sx-pptx", onclick: async e => { e.target.disabled = true; try { const b = await sxPptx(d); labDownload(new Blob([b], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }), sxFile(d)); toast("⬇️ " + sxFile(d) + ": every slide stays editable in PowerPoint, Keynote or Google Slides"); } catch (err) { toast("❌ " + err.message); } e.target.disabled = false; } }, "⬇️ PowerPoint"),
+    h("button", { class: "btn sec2", id: "sx-publish", onclick: () => sxPublish(d) }, "Share with a class"),
+    h("button", { class: "btn ghost", id: "sx-versions", onclick: () => sxVersions(d) }, "Versions"),
+    h("button", { class: "btn ghost", id: "sx-del-deck", style: "color:var(--bad)", onclick: () => confirmBox("Delete this deck?", "It is removed from this device. Copies already shared with a class stay in Resources.", () => { S.decks = sxDecks().filter(x => x.id !== d.id); SX.deck = null; save(); stack.pop(); render(); }) }, "Delete")));
+  const wrap = h("div", { class: "sx-wrap" }), list = h("ol", { class: "sx-list", id: "sx-thumbs", "aria-label": "Slides" });
+  d.slides.forEach((s, i) => list.appendChild(h("li", {}, h("button", { class: "sx-th" + (i === SX.cur ? " on" : ""), id: "sx-th-" + i, "aria-current": i === SX.cur ? "true" : "false", onclick: () => { SX.cur = i; render(); } },
+    h("span", { class: "n" }, String(i + 1)), h("span", { class: "k" }, { title: "Title", bullets: "Points", problem: "Problem", solution: "Solution", structure: "Structure" }[s.kind] || ""), h("span", { class: "t", html: chemFormat(s.title || "(no title)") })))));
+  const add = h("div", { class: "btnrow", style: "flex-wrap:wrap" },
+    h("button", { class: "btn small sec2", id: "sx-add-b", onclick: () => { d.slides.splice(SX.cur + 1, 0, { id: sxId(), kind: "bullets", title: "New slide", bullets: ["First point"], anim: true }); SX.cur++; ch(); } }, "+ Points"),
+    h("button", { class: "btn small sec2", id: "sx-add-q", onclick: () => sxPickQ(d) }, "+ Problem from the bank"),
+    h("button", { class: "btn small sec2", id: "sx-add-s", onclick: () => { d.slides.splice(SX.cur + 1, 0, { id: sxId(), kind: "structure", title: "Structure", bullets: [], mol: { atoms: [], bonds: [] } }); SX.cur++; ch(); } }, "+ Structure"));
+  wrap.appendChild(h("div", { class: "sx-side" }, list, add));
+  const s = d.slides[SX.cur], ed = h("div", { class: "sx-main" });
+  if (s) {
+    const pv = h("div", { class: "sx-prev", id: "sx-preview" }); pv.appendChild(sxStage(s)); ed.appendChild(pv);
+    if (sxOverflow(s)) ed.appendChild(h("div", { class: "card", id: "sx-over", role: "alert", style: "border-left:5px solid var(--gold,#c98a00)" }, "⚠️ Too much for one slide at classroom size. Shorten the wording, or ", h("button", { class: "tlink", id: "sx-split", onclick: () => { let half = s.bullets.length - 1; while (half > 1 && sxOverflow(Object.assign({}, s, { bullets: s.bullets.slice(0, half) }))) half--; const n = Object.assign(JSON.parse(JSON.stringify(s)), { id: sxId(), title: s.title + " (continued)", bullets: s.bullets.slice(half), text: s.kind === "problem" ? "" : s.text }); s.bullets = s.bullets.slice(0, half); d.slides.splice(SX.cur + 1, 0, n); ch(); } }, "split it into two slides"), "."));
+    const f = h("div", { class: "card", id: "sx-form" });
+    const ti = h("input", { class: "field", id: "sx-s-title", value: s.title || "", onchange: e => { s.title = e.target.value; ch(); } });
+    f.append(h("label", { class: "f", for: "sx-s-title" }, "Title"), ti);
+    if (s.kind === "problem") { const q = h("textarea", { class: "field", id: "sx-s-text", style: "min-height:70px", onchange: e => { s.text = e.target.value; ch(); } }); q.value = s.text || ""; f.append(h("label", { class: "f", for: "sx-s-text" }, "Question"), q); }
+    const bl = h("textarea", { class: "field", id: "sx-s-bullets", style: "min-height:130px", onchange: e => { s.bullets = sxLines(e.target.value); ch(); } }); bl.value = (s.bullets || []).join("\n");
+    f.append(h("label", { class: "f", for: "sx-s-bullets" }, s.kind === "title" ? "Subtitle lines" : s.kind === "problem" ? "Answer choices (one per line)" : "Points (one per line)"), bl,
+      h("p", { class: "muted", style: "font-size:13px" }, "Chemistry is formatted for you: H2SO4, Fe^3+, 6.02 x 10^23, -> and <=>. Start a line with = to show it as a centred equation."));
+    if (s.kind !== "title") { const an = h("input", { type: "checkbox", id: "sx-s-anim", onchange: e => { s.anim = e.target.checked; ch(); } }); an.checked = !!s.anim; f.append(h("label", { class: "check", for: "sx-s-anim" }, an, h("span", {}, "Show points one at a time (click to reveal, also in PowerPoint)"))); }
+    if (s.kind === "structure" || s.mol) { const se = structEditor({ id: "sx-se", value: s.mol, onChange: m => { s.mol = m; sxSave(); const p = document.getElementById("sx-preview"); if (p) { p.innerHTML = ""; p.appendChild(sxStage(s)); } } }); f.append(h("b", { style: "display:block;margin-top:8px" }, "Structure"), se.el); }
+    const pic = h("input", { type: "file", id: "sx-s-img", accept: "image/png,image/jpeg", style: "display:none", onchange: async e => { const fl = e.target.files[0]; e.target.value = ""; if (!fl) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(fl); }); s.img = await sxShrink(url); ch(); } });
+    f.append(h("div", { class: "btnrow" }, pic, h("button", { class: "btn small ghost", id: "sx-s-imgbtn", onclick: () => pic.click() }, s.img ? "Change picture" : "Add a picture"), s.img ? h("button", { class: "btn small ghost", id: "sx-s-imgdel", onclick: () => { delete s.img; ch(); } }, "Remove picture") : null));
+    const nt = h("textarea", { class: "field", id: "sx-s-notes", style: "min-height:60px", onchange: e => { s.notes = e.target.value; ch(); } }); nt.value = s.notes || "";
+    f.append(h("label", { class: "f", for: "sx-s-notes" }, "Speaker notes (only you see them)"), nt);
+    const mv = (k) => { const j = SX.cur + k; if (j < 0 || j >= d.slides.length) return; const t = d.slides[j]; d.slides[j] = s; d.slides[SX.cur] = t; SX.cur = j; ch(); };
+    f.append(h("div", { class: "btnrow", style: "flex-wrap:wrap" },
+      h("button", { class: "btn small ghost", id: "sx-up", disabled: SX.cur === 0, onclick: () => mv(-1) }, "↑ Move up"), h("button", { class: "btn small ghost", id: "sx-down", disabled: SX.cur === d.slides.length - 1, onclick: () => mv(1) }, "↓ Move down"),
+      h("button", { class: "btn small ghost", id: "sx-dup", onclick: () => { d.slides.splice(SX.cur + 1, 0, Object.assign(JSON.parse(JSON.stringify(s)), { id: sxId() })); SX.cur++; ch(); } }, "Duplicate"),
+      h("button", { class: "btn small ghost", id: "sx-del", style: "color:var(--bad)", disabled: d.slides.length < 2, onclick: () => { d.slides.splice(SX.cur, 1); SX.cur = Math.max(0, SX.cur - 1); ch(); } }, "Delete slide")));
+    ed.appendChild(f);
+  }
+  wrap.appendChild(ed); app.appendChild(wrap);
+  const fit = () => { const pv = document.getElementById("sx-preview"); if (!pv) return; const st = pv.querySelector(".sx-stage"); if (st) st.style.transform = "scale(" + (pv.clientWidth / 1280) + ")"; };
+  requestAnimationFrame(fit); if (!SX.ro && typeof ResizeObserver === "function") { SX.ro = new ResizeObserver(fit); } if (SX.ro) { SX.ro.disconnect(); const pv = document.getElementById("sx-preview"); if (pv) SX.ro.observe(pv); }
+};
+function sxPickQ(d) {
+  sheet("sx-q", "Add a problem from the question bank", (box, close) => {
+    const inp = h("input", { class: "field", id: "sx-q-find", placeholder: "Search this course's questions" }), res = h("div", { id: "sx-q-res" });
+    const run = () => { const f = inp.value.trim().toLowerCase(); res.innerHTML = ""; if (f.length < 2) { res.appendChild(h("p", { class: "muted" }, "Type at least 2 letters.")); return; }
+      const hits = []; CH().forEach(c => cqs(c).forEach(q => { if (hits.length < 30 && !q.mk && Array.isArray(q.o) && (q.q + " " + q.tp).toLowerCase().includes(f)) hits.push(q); }));
+      if (!hits.length) res.appendChild(h("p", { class: "muted" }, "No questions match."));
+      hits.forEach((q, i) => res.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "sx-q-" + i, onclick: () => { const n = d.slides.filter(s => s.kind === "problem").length + 1; d.slides.splice(SX.cur + 1, 0, ...sxQSlides(q, n, "Practice problem")); SX.cur++; close(); sxSave(); render(); } },
+        h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t", html: chemFormat(q.q.length > 140 ? q.q.slice(0, 140) + "…" : q.q) }), h("div", { class: "meta" }, q.tp + " · " + LV[q.L])))))); };
+    inp.oninput = () => { clearTimeout(inp._t); inp._t = setTimeout(run, 200); };
+    box.append(inp, h("p", { class: "muted", style: "font-size:13px" }, "Adds the problem and, right after it, its solution slide."), res); setTimeout(() => inp.focus(), 30);
+  });
+}
+function sxVersions(d) {
+  sheet("sx-ver", "Versions of " + d.title, (box, close) => {
+    box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "sx-ver-save", onclick: () => { sxSnap(d, "Saved by you"); sxSave(); close(); toast("✅ Version saved"); } }, "Save this version")));
+    const v = (d.versions || []).slice().reverse(); if (!v.length) box.appendChild(h("p", { class: "muted" }, "No saved versions yet."));
+    v.forEach((x, i) => box.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "sx-ver-" + i, onclick: () => confirmBox("Go back to this version?", "Your current slides are saved as a version first.", () => { sxSnap(d, "Before restoring"); d.slides = JSON.parse(JSON.stringify(x.slides)); d.title = x.title; SX.cur = 0; sxSave(); close(); render(); }) },
+      h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t" }, x.why), h("div", { class: "meta" }, new Date(x.t).toLocaleString() + " · " + x.slides.length + " slides"))))));
+  });
+}
+async function sxPublish(d) {
+  pickClass(async k => {
+    try { toast("⏳ Sharing " + sxFile(d) + " with " + k.name + "…");
+      const b = await sxPptx(d); let bin = ""; for (let i = 0; i < b.length; i += 32768) bin += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+      await xCall({ op: "res", action: "upload", class_code: k.code, folder: "Lecture Slides", name: sxFile(d), title: d.title, data: btoa(bin), shared: true });
+      d.published = { code: k.code, name: k.name, at: Date.now() }; sxSnap(d, "Shared with " + k.name); sxSave(); toast("✅ Shared with " + k.name + ": students find it in Resources → Lecture Slides"); render();
+    } catch (e) { toast("❌ " + e.message); }
+  });
+}
+// ---- Presentation mode: full screen, arrows / space / click, points appear one at a time, Esc to leave
+function sxPresent(d, from) {
+  const P = SX.present = { i: from || 0, step: 0 }, ov = h("div", { class: "sx-show", id: "sx-show", role: "dialog", "aria-modal": "true", "aria-label": "Presentation", tabindex: "-1" });
+  const live = h("div", { class: "sr-only", "aria-live": "polite", id: "sx-show-live" });
+  const draw = () => { ov.innerHTML = ""; const s = d.slides[P.i]; const st = sxStage(s, { step: P.step }); st.classList.add("big"); ov.append(st, h("div", { class: "sx-count" }, (P.i + 1) + " / " + d.slides.length), live);
+    const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = "translate(-50%,-50%) scale(" + k + ")"; live.textContent = "Slide " + (P.i + 1) + ": " + (s.title || ""); };
+  const next = () => { const s = d.slides[P.i]; if (P.step < sxSteps(s)) P.step++; else if (P.i < d.slides.length - 1) { P.i++; P.step = 0; } draw(); };
+  const prev = () => { if (P.step > 0) P.step--; else if (P.i > 0) { P.i--; P.step = sxSteps(d.slides[P.i]); } draw(); };
+  const close = () => { document.removeEventListener("keydown", key); removeEventListener("resize", draw); ov.remove(); SX.present = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); SX.cur = P.i; render(); };
+  const key = e => { if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === "Escape") close(); else if (e.key === "Home") { P.i = 0; P.step = 0; draw(); } else if (e.key === "End") { P.i = d.slides.length - 1; P.step = 0; draw(); } };
+  ov.onclick = e => { e.clientX < innerWidth / 4 ? prev() : next(); };
+  document.addEventListener("keydown", key); addEventListener("resize", draw); document.body.appendChild(ov); draw(); ov.focus();
+  try { if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {}); } catch (e) {}
+  P.next = next; P.prev = prev; P.close = close;
+}
 
 function courseSheet() {
   document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
