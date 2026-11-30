@@ -959,6 +959,7 @@ function renderSide() {
   g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
   g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
   g1.appendChild(navItem("exam", "exam", "Practice Quiz", reset("exam"), { on: v === "exam" }));
+  g1.appendChild(navItem("mock", "exam", "Mock Exams", reset("mock"), { on: v === "mock" }));
   g1.appendChild(navItem("progress", "chart", "My progress", reset("progress"), { on: v === "progress" }));
   g1.appendChild(navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }));
   g1.appendChild(navItem("bm", "mark", "Bookmarks", () => { stack = [{ view: "home" }]; startList("bm"); }, { count: S.b.length || "" }));
@@ -982,7 +983,7 @@ function renderSide() {
 // App Mode: Student | Instructor (approved design). Instructor mode still needs a verified instructor; the server checks every instructor action.
 // Approved design: a purple banner with the page name at the top of the main screens (decorative flasks drawn here, original artwork)
 const HERO = { mara: ["trophy", "Practice in your class, earn points and climb the ranking."], mygroup: ["users", "Discuss, ask questions and work together with your group."], res: ["folder", "Slides, worksheets, lab materials and answer keys for your class."], msgs: ["msg", "Messages with your class, and class announcements."], myasg: ["exam", "View, complete and track your course work."], practice: ["pen", "Practice concepts, take quizzes and test your knowledge."], flash: ["book", "Flip, self-quiz and remember key concepts."],
-  mygrades: ["chart", "Your grades, feedback and results in one place."], progress: ["chart", "Your mastery by chapter and topic."], exam: ["exam", "Build your own quiz. Practice only: it is not graded."],
+  mygrades: ["chart", "Your grades, feedback and results in one place."], progress: ["chart", "Your mastery by chapter and topic."], exam: ["exam", "Build your own quiz. Practice only: it is not graded."], mock: ["exam", "Your own practice exam. Never graded."],
   teach: ["teach", "Manage your courses, students and activities."], qbank: ["book", "Browse, create and organize chemistry questions."], grades: ["chart", "Grade submissions and track performance."],
   activity: ["users", "Rosters, groups and each student's progress."], calendar: ["cal", "Every deadline in one place."], notices: ["bell", "Messages, announcements and reminders."],
   acts: ["pen", "Create and manage activities for your courses."], settings: ["gear", "Appearance, sound, privacy and your account."], classes: ["users", "Your class, announcements and leaderboard."],
@@ -1168,7 +1169,7 @@ VIEWS.home = function () {
   app.appendChild(h("div", { class: "sec h-more" }, "More"));
   const tile = (id, icon, label, fn) => h("button", { class: "tile", id, onclick: fn }, h("i", {}, ico(icon, 24)), label);
   const tiles = h("div", { class: "tiles" },
-    tile("exam-btn", "exam", "Practice quiz", () => go("exam")), tile("review-all", "redo", "Review mistakes", () => startList("wrong")), tile("bm-btn", "mark", "Bookmarks", () => startList("bm")), tile("draw-btn", "pen", "Draw a structure", () => go("draw")),
+    tile("exam-btn", "exam", "Practice quiz", () => go("exam")), tile("mock-btn", "exam", "Mock exams", () => go("mock")), tile("review-all", "redo", "Review mistakes", () => startList("wrong")), tile("bm-btn", "mark", "Bookmarks", () => startList("bm")), tile("draw-btn", "pen", "Draw a structure", () => go("draw")),
     tile("class-btn", T ? "teach" : "users", T ? "My classes" : "My class", () => go(T ? "teach" : "classes")));
   if (isOrg()) { tiles.appendChild(tile("mech-btn", "pen", "Mechanisms", () => go("mechs"))); tiles.appendChild(tile("drills-btn", "calc", "Drills", () => go("drills"))); }
   else tiles.appendChild(tile("mech-btn", "calc", "Drills", () => go("drills")));
@@ -1498,7 +1499,7 @@ function finish() {
   if (Z.classTest) submitTestResult(Z.classTest, okn, Z.list.length, elapsed, Z.grp);
   syncScore(); syncSchool();
   S.nres = (S.nres || 0) + 1; save();
-  if (Z.pt) { S.pt = (S.pt || []).concat([{ t: Date.now(), mode: Z.pt.mode, course: Z.pt.course, n: res.length, ok: okn, ms: elapsed, level: Z.adaptive ? Z.adaptive.level : null }]).slice(-50); save(); }
+  if (Z.pt) { S.pt = (S.pt || []).concat([{ t: Date.now(), mode: Z.pt.mode, mock: Z.pt.mock || null, course: Z.pt.course, n: res.length, ok: okn, ms: elapsed, level: Z.adaptive ? Z.adaptive.level : null }]).slice(-50); save(); }
   stack.pop(); go("results", { res, label: Z.label, exam: Z.exam, ch: Z.ch, bestRun: Z.bestRun, elapsed, classTest: Z.classTest, pt: Z.pt || null, adaptive: Z.adaptive ? { path: Z.adaptive.path, level: Z.adaptive.level, start: Z.adaptive.start } : null, timedOut: !!(Z.deadline && Date.now() >= Z.deadline) });
   if (S.nres === 3 && !S.reviewed && !S.reviewAsked) { S.reviewAsked = true; save(); setTimeout(() => reviewSheet(true), 2500); }
 }
@@ -1558,7 +1559,9 @@ VIEWS.results = function (R) {
       h("div", { class: "muted" }, R.label || "")))));
   if (R.pt) {
     const mm = PT_MODES[R.pt.mode] || PT_MODES.exam, mins = Math.floor((R.elapsed || 0) / 60000), secs = Math.round(((R.elapsed || 0) % 60000) / 1000);
-    const pc = h("div", { class: "card", id: "pt-summary" }, h("b", {}, mm.e + " " + mm.t + " practice test"),
+    const mkT = R.pt.mock && MK_TYPES[R.pt.mock], bad = res.filter(r => !r.ok).length;
+    const pc = h("div", { class: "card", id: "pt-summary" }, h("b", {}, mkT ? "📝 " + mkT.t + " (practice)" : mm.e + " " + mm.t + " practice test"),
+      mkT ? h("div", { id: "mk-res", style: "display:flex;gap:14px;flex-wrap:wrap;margin:6px 0" }, ...[["Questions", res.length], ["Correct", res.length - bad], ["Incorrect", bad], ["Score", pct(res.length - bad, res.length) + "%"]].map(([l, v]) => h("div", {}, h("div", { style: "font-size:20px;font-weight:700" }, String(v)), h("div", { class: "muted", style: "font-size:12.5px" }, l)))) : null,
       h("div", { class: "muted" }, "Time used: " + mins + " min " + secs + " s" + (R.timedOut ? " · ⏰ time ran out, unanswered questions are left out" : "")),
       h("div", { class: "muted", id: "pt-nograde-res", style: "margin-top:4px" }, "🧪 Practice only: not sent to your instructor, graded assignments or Canvas."));
     if (R.adaptive && R.adaptive.path.length) {
@@ -1614,8 +1617,8 @@ VIEWS.results = function (R) {
     h("button", { class: "btn sec2", id: "email", onclick: () => emailText("My " + CFG.short + " results", shareTxt()) }, "✉️ Email"),
     h("button", { class: "btn sec2", id: "share-class", onclick: () => postToClass(shareTxt()) }, "👥 Share with my class"),
     h("button", { class: "btn ghost", id: "copy", onclick: () => copyText(shareTxt()) }, "📋 Copy")));
-  if (R.pt) app.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "pt-again", onclick: () => { const st = R.pt.settings; Object.assign(EX, { mode: R.pt.mode, count: st.count, L: st.L, tmode: st.tmode, mins: st.mins, sel: Object.assign({}, st.sel) }); if (S.profile.course !== R.pt.course) { S.profile.course = R.pt.course; save(); } exSave(); stack.pop(); ptStart(); } }, "🔄 Same settings again"),
-    h("button", { class: "btn ghost", id: "pt-change", onclick: () => { stack.pop(); go("exam"); } }, "⚙️ Change settings")));
+  if (R.pt) app.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "pt-again", onclick: () => { if (R.pt.mock) { if (S.profile.course !== R.pt.course) { S.profile.course = R.pt.course; save(); } stack.pop(); mkStart(); return; } const st = R.pt.settings; Object.assign(EX, { mode: R.pt.mode, count: st.count, L: st.L, tmode: st.tmode, mins: st.mins, sel: Object.assign({}, st.sel) }); if (S.profile.course !== R.pt.course) { S.profile.course = R.pt.course; save(); } exSave(); stack.pop(); ptStart(); } }, R.pt.mock ? "🔄 New mock exam, same settings" : "🔄 Same settings again"),
+    h("button", { class: "btn ghost", id: "pt-change", onclick: () => { stack.pop(); go(R.pt.mock ? "mock" : "exam"); } }, "⚙️ Change settings")));
   if (R.classTest) app.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn gold wide", id: "see-rank", onclick: () => { stack.pop(); if (cur().view === "ctest") stack.pop(); go("ctest", R.classTest); } }, "🏆 See the class ranking")));
   bottom([h("button", { class: "btn ghost", id: "home", onclick: () => { stack = [{ view: "home" }]; render(); } }, "🏠 Home"),
     h("button", { class: "btn", id: "review-wrong", disabled: !wrongRes.length && !R.all, onclick: () => { const l = R.all ? S.w.map(id => QBYID[id]).filter(q => q && q.ch === R.ch && canUse(q)) : wrongRes.map(r => r.q); stack.pop(); startQuiz(l, "Review mistakes", { ch: R.ch, review: true }); } }, "🔁 Review mistakes")]);
@@ -1752,6 +1755,102 @@ VIEWS.exam = function () {
   counter.textContent = P.length + (mode === "mistakes" ? " missed questions" : " questions") + " match your choices";
   const startBtn = h("button", { class: "btn", id: "exam-start", disabled: !P.length, onclick: ptStart }, "🚀 Start " + PT_MODES[mode].t.toLowerCase() + " (" + real + ")");
   bottom([h("button", { class: "btn ghost", onclick: () => { EX.sel = {}; exSave(); render(); } }, "Clear"), startBtn]);
+};
+
+/* ---------- Mock Exams (6.0 Section D2/D3): a student's own practice exam; never graded, never sent to an instructor, gradebook or Canvas ---------- */
+const MK_TYPES = {
+  standard: { t: "Standard mock exam", d: "Chapters you choose. Answers are checked when you finish." },
+  timed: { t: "Timed mock exam", d: "Like Standard, with a total time limit." },
+  chapter: { t: "Chapter mock exam", d: "One chapter, every topic in it." },
+  cumulative: { t: "Cumulative mock exam", d: "Every chapter from the start of the course through the one you pick." },
+  final: { t: "Final exam preparation", d: "The whole course, 50 questions and 2 hours by default." },
+  adaptive: { t: "Adaptive mock exam", d: "Gets harder after two right in a row and easier after a miss, favouring your weakest topics." },
+};
+function mkState() { const d = { type: "standard", chs: {}, one: null, through: null, L: 0, count: 30, mins: 60, timer: false, qt: { mc: true, mech: true }, fb: "end" }; const m = S.mk = S.mk || {}; Object.keys(d).forEach(k => { if (m[k] === undefined) m[k] = d[k]; }); if (m.course !== course().id) { m.course = course().id; m.chs = {}; m.one = m.through = null; } return m; }
+function mkChapters(m) {
+  const chs = CH().filter(c => usable(c).length);
+  if (m.type === "chapter") { const c = chs.find(x => x.n === m.one) || chs[0]; return c ? [c] : []; }
+  if (m.type === "cumulative") { const i = Math.max(0, chs.findIndex(x => x.n === m.through)); return chs.slice(0, (m.through == null ? chs.length - 1 : i) + 1); }
+  if (m.type === "final") return chs;
+  return chs.filter(c => m.chs[c.n]);
+}
+function mkPool(m) {
+  const out = [];
+  mkChapters(m).forEach(c => usable(c).forEach(q => {
+    if (q.mk ? !m.qt.mech || m.type === "adaptive" : !m.qt.mc) return;
+    if (m.type !== "adaptive" && m.L && q.L !== m.L) return;
+    out.push(q);
+  }));
+  return out;
+}
+function mkMins(m) { return m.type === "timed" || m.type === "final" || m.timer ? Math.max(1, Math.min(600, Math.round(+m.mins) || 60)) : 0; }
+function mkStart() {
+  const m = mkState(), P = mkPool(m), n = Math.max(1, Math.min(100, Math.round(+m.count) || 30));
+  if (!P.length) { toast("No questions match. Choose a chapter or another question type."); return; }
+  const mins = mkMins(m), mode = m.type === "adaptive" ? "adapt" : m.fb === "learn" ? "learn" : "exam";
+  const pt = { mode, mock: m.type, course: course().id, settings: { count: n, L: m.L, tmode: mins ? "total" : "none", mins, sel: {} } };
+  const label = "Mock exam · " + MK_TYPES[m.type].t, deadline = mins ? Date.now() + mins * 60000 : null;
+  if (mode === "adapt") {
+    const lv = course().levels, start = lv.includes(2) ? 2 : lv[Math.floor(lv.length / 2)];
+    const Z = { adaptive: { pool: P, level: start, up: 0, path: [], start }, list: [] };
+    const first = adaptNext(Z); if (!first) { toast("No questions here yet."); return; }
+    startQuiz([first], label, { pt, adaptive: Z.adaptive, target: Math.min(n, P.length), deadline });
+    return;
+  }
+  const list = shuffle(P).slice(0, n);   // a new combination every time
+  if (mode === "exam") list.sort((a, b) => a.L - b.L);
+  startQuiz(list, label, { pt, exam: mode === "exam", deadline });
+}
+VIEWS.mock = function () {
+  const m = mkState(), prem = isPremium();
+  document.getElementById("title").textContent = "Mock exams";
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "📝 Mock exams · practice only"), h("h2", {}, "Make a mock exam"),
+    h("div", { class: "muted" }, "Your own practice exam from the course's chapters and topics. It is never graded, never sent to your instructor and never changes your class grades or Canvas.")));
+  const tc = h("div", { class: "card", id: "mk-types" }, h("b", {}, "1️⃣ Type of mock exam"));
+  const grid = h("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px" });
+  Object.entries(MK_TYPES).forEach(([k, t]) => grid.appendChild(h("button", { class: "opt" + (m.type === k ? " sel" : ""), id: "mk-type-" + k, "aria-pressed": String(m.type === k), style: "display:block",
+    onclick: () => { m.type = k; if (k === "final") { m.count = 50; m.mins = 120; } if (k === "timed" && !m.mins) m.mins = 60; save(); render(); } }, h("b", {}, t.t), h("div", { class: "muted", style: "font-size:13px;margin-top:2px" }, t.d))));
+  tc.appendChild(grid); app.appendChild(tc);
+  const courses = CFG.courses.filter(c => typeof ltiCourseOk !== "function" || ltiCourseOk(c.id));
+  if (courses.length > 1) app.appendChild(h("div", { class: "card" }, h("label", { class: "f", for: "mk-course" }, h("b", {}, "2️⃣ Course")),
+    h("select", { class: "field", id: "mk-course", onchange: e => { S.profile.course = e.target.value; save(); render(); } }, ...courses.map(c => h("option", { value: c.id, selected: c.id === course().id }, c.emoji + " " + c.name)))));
+  const chs = CH().filter(c => usable(c).length), cc = h("div", { class: "card", id: "mk-chs" }, h("b", {}, "3️⃣ Chapters"));
+  if (m.type === "chapter" || m.type === "cumulative") {
+    const k = m.type === "chapter" ? "one" : "through";
+    cc.appendChild(h("label", { class: "f", for: "mk-ch" }, m.type === "chapter" ? "Chapter" : "Through chapter"));
+    cc.appendChild(h("select", { class: "field", id: "mk-ch", onchange: e => { m[k] = +e.target.value; save(); render(); } }, ...chs.map((c, i) => h("option", { value: c.n, selected: m[k] != null ? c.n === m[k] : m.type === "chapter" ? i === 0 : i === chs.length - 1 }, c.title))));
+  } else if (m.type === "final") cc.appendChild(h("div", { class: "muted" }, "Every chapter in " + course().name + " (" + chs.length + ")."));
+  else {
+    cc.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "mk-all", onclick: () => { chs.forEach(c => m.chs[c.n] = true); save(); render(); } }, "All"),
+      h("button", { class: "btn ghost small", id: "mk-none", onclick: () => { m.chs = {}; save(); render(); } }, "None")));
+    chs.forEach(c => { const cb = h("input", { type: "checkbox", id: "mk-c-" + c.n, onchange: e => { if (e.target.checked) m.chs[c.n] = true; else delete m.chs[c.n]; save(); render(); } }); cb.checked = !!m.chs[c.n];
+      cc.appendChild(h("label", { class: "check", for: "mk-c-" + c.n }, cb, h("span", { style: "flex:1" }, c.title), h("span", { class: "muted" }, String(usable(c).length)))); });
+    cc.appendChild(h("p", { class: "muted", style: "font-size:13px" }, "To pick single topics, use ", h("button", { class: "tlink", id: "mk-topics", onclick: () => go("exam") }, "Practice quiz"), "."));
+  }
+  app.appendChild(cc);
+  const sc = h("div", { class: "card", id: "mk-set" });
+  if (m.type !== "adaptive") { sc.appendChild(h("b", {}, "4️⃣ Difficulty"));
+    const sl = h("div", { class: "seg", id: "mk-level" }); [[0, "Mixed"]].concat(course().levels.map(L => [L, LV[L]])).forEach(([L, t]) => sl.appendChild(h("button", { class: m.L === L ? "on" : "", id: "mk-L" + L, "aria-pressed": String(m.L === L), onclick: () => { m.L = L; save(); render(); } }, t))); sc.appendChild(sl); }
+  sc.appendChild(h("label", { class: "f", for: "mk-n" }, h("b", {}, "5️⃣ Number of questions (1–100)")));
+  sc.appendChild(h("input", { class: "field", id: "mk-n", type: "number", min: "1", max: "100", value: String(m.count), style: "max-width:120px", onchange: e => { m.count = Math.max(1, Math.min(100, Math.round(+e.target.value) || 30)); save(); render(); } }));
+  sc.appendChild(h("b", { style: "display:block;margin-top:10px" }, "6️⃣ Time limit"));
+  const needT = m.type === "timed" || m.type === "final";
+  if (!needT) { const tb = h("input", { type: "checkbox", id: "mk-timer", onchange: e => { m.timer = e.target.checked; save(); render(); } }); tb.checked = !!m.timer; sc.appendChild(h("label", { class: "check", for: "mk-timer" }, tb, h("span", {}, "Use a time limit"))); }
+  if (needT || m.timer) sc.appendChild(h("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, h("input", { class: "field", id: "mk-mins", type: "number", min: "1", max: "600", value: String(m.mins), style: "max-width:110px", "aria-label": "Minutes", onchange: e => { m.mins = Math.max(1, Math.min(600, Math.round(+e.target.value) || 60)); save(); render(); } }), h("span", {}, "minutes")));
+  sc.appendChild(h("b", { style: "display:block;margin-top:10px" }, "7️⃣ Question types"));
+  const hasMech = chs.some(c => usable(c).some(q => q.mk));
+  [["mc", "Multiple choice (you can type answers too: turn on typed answers in Settings)"]].concat(hasMech && m.type !== "adaptive" ? [["mech", "Arrow-pushing mechanisms"]] : []).forEach(([k, t]) => { const b = h("input", { type: "checkbox", id: "mk-qt-" + k, onchange: e => { m.qt[k] = e.target.checked; save(); render(); } }); b.checked = !!m.qt[k]; sc.appendChild(h("label", { class: "check", for: "mk-qt-" + k }, b, h("span", {}, t))); });
+  if (m.type !== "adaptive") { sc.appendChild(h("b", { style: "display:block;margin-top:10px" }, "8️⃣ Feedback"));
+    const fs = h("div", { class: "seg", id: "mk-fb" }); [["end", "At the end (like a real exam)"], ["learn", "After each question"]].forEach(([v, t]) => fs.appendChild(h("button", { class: m.fb === v ? "on" : "", id: "mk-fb-" + v, "aria-pressed": String(m.fb === v), onclick: () => { m.fb = v; save(); render(); } }, t))); sc.appendChild(fs); }
+  app.appendChild(sc);
+  const hist = (S.pt || []).filter(x => x.mock && x.course === course().id).slice(-8).reverse();
+  if (hist.length) { const t = h("table", { class: "t", id: "mk-hist" }, h("caption", { class: "sr-only" }, "Your recent mock exams"), h("tr", {}, ...["Mock exam", "Score", "Time", "Date"].map(x => h("th", { scope: "col" }, x))));
+    hist.forEach(x => t.appendChild(h("tr", {}, h("td", {}, (MK_TYPES[x.mock] || MK_TYPES.standard).t), h("td", { class: "n" }, x.ok + "/" + x.n + " (" + pct(x.ok, x.n) + "%)"), h("td", { class: "n" }, Math.round((x.ms || 0) / 60000) + " min"), h("td", { class: "n" }, new Date(x.t).toLocaleDateString()))));
+    app.appendChild(h("div", { class: "card" }, h("b", {}, "🗂️ Your mock exam history"), t)); }
+  if (!prem) app.appendChild(h("p", { class: "muted" }, "🔒 Free version: mock exams use the free questions only. 💎 Premium uses every question."));
+  const P = mkPool(m), n = Math.max(1, Math.min(100, Math.round(+m.count) || 30));
+  app.appendChild(h("p", { class: "muted", id: "mk-count", role: "status" }, P.length + " questions match your choices"));
+  bottom([h("button", { class: "btn", id: "mk-start", disabled: !P.length, onclick: mkStart }, "🚀 Start mock exam (" + Math.min(n, P.length) + ")")]);
 };
 
 /* ---------- mechanisms ---------- */
@@ -10047,6 +10146,7 @@ function studentDash(T) {
    dashCard("assign", "pen", "My homework", S.cls ? "Homework, quizzes, exams, deadlines and scores" + (nA ? " · " + nA + " practice chapter" + (nA > 1 ? "s" : "") : "") : "Join your class with its code", () => go(S.cls ? "myasg" : "classes"), S.asgCount || null),
    tests,
    dashCard("practice", "exam", "Practice quizzes", "Build a quiz from any chapters and topics", () => go("exam")),
+   dashCard("mock", "exam", "Mock exams", "Practice exams: chapter, cumulative, timed or final prep", () => go("mock")),
    dashCard("progress", "chart", "My progress", "Activity, chapters, topics, quiz history", () => go("progress")),
    dashCard("calendar", "cal", "Calendar", S.cls ? "Due dates, lock dates and reminders" : "Join your class to see its deadlines", () => go("calendar")),
    (() => { const ri = recItems(); return dashCard("recs", "compass", "Study recommendations", ri.length ? "Start with: " + ri[0].t : "Answer a few questions to get suggestions", () => go("recs"), ri.length || null); })(),
@@ -10942,7 +11042,7 @@ VIEWS.help = function (id) {
 
 /* ----- search ----- */
 function searchPages() {
-  const T = isTeacher(), P = [["home", "Home", "dashboard start"], ["exam", "Practice quiz", "exam build test"], ["progress", "My progress", "statistics accuracy"], ["calendar", "Calendar", "due dates deadlines reminders"], ["recs", "Study recommendations", "weak topics what next"],
+  const T = isTeacher(), P = [["home", "Home", "dashboard start"], ["exam", "Practice quiz", "exam build test"], ["mock", "Mock exams", "mock exam final cumulative timed practice"], ["progress", "My progress", "statistics accuracy"], ["calendar", "Calendar", "due dates deadlines reminders"], ["recs", "Study recommendations", "weak topics what next"],
     ["myasg", "Homework", "graded homework quiz exam test assignment receipts"], ["classes", "My class", "join class code"], ["draw", "Structure editor", "draw molecule smiles"], ["ref", "Reference tables", "periodic table constants"], ["games", "Games", "arcade duel quest"],
     ["profile", "My profile", "badges"], ["settings", "Settings", "sync theme sound accessibility reminders delete"], ["premium", "Premium", "buy code unlock"], ["help", "Help", "support how to"], ["about", "About & tips", "study tips"]];
   if (T) P.push(["teach", "My classes", "instructor students"], ["qbank", "Question bank", "answers solutions"], ["canvasSetup", "Canvas", "lti integration"]);
