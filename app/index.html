@@ -194,7 +194,7 @@ textarea.field{font:inherit}
 .sx-prev{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--hair);border-radius:8px;background:#fff;margin-bottom:10px}
 .sx-show{position:fixed;inset:0;z-index:9999;background:#000;cursor:pointer}.sx-show .sx-stage.big{position:absolute;left:50%;top:50%;transform-origin:center center}
 .sx-count{position:absolute;right:12px;bottom:8px;color:#bbb;font:14px system-ui}
-.shells{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:8px 0}.cshell{position:relative;border:1px solid var(--line,#d6dde3);border-radius:12px;overflow:hidden;background:var(--card,#fff)}.shell-open{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}.shell-top{display:block;height:96px;background-size:cover;background-position:center}.shell-body{display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px}.shell-label{font-size:15px;line-height:1.3}.shell-term{font-size:13px}.shell-edit{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0E2841;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}.shell-pend{position:absolute;top:8px;left:8px;background:var(--gold);color:#1A1A1A}.shell-open:hover .shell-label{text-decoration:underline}.shell-open:focus-visible,.shell-edit:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}.shell-banner{margin-bottom:10px}.shell-banner .shell-top{height:120px}.shell-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.shell-sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}.shell-sw.on{border-color:var(--ink,#1a1a1a);box-shadow:0 0 0 2px #fff inset}.shell-cu input{width:40px;height:34px;padding:0;border:0;background:none;cursor:pointer}.dcard.has-tip{position:relative}.dcard.has-tip::after{content:attr(data-tip);position:absolute;left:12px;right:12px;top:calc(100% + 6px);z-index:30;background:var(--ink,#13212f);color:#fff;font-size:13px;line-height:1.4;font-weight:400;text-align:left;padding:8px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s .35s,visibility 0s .5s}.dcard.has-tip:hover::after,.dcard.has-tip:focus-visible::after{opacity:1;visibility:visible;transition:opacity .15s .35s,visibility 0s .35s}.tools.arranging .dcard.has-tip::after{display:none}@media (hover:none){.dcard.has-tip::after{display:none}}.tools .dcard.dragging{opacity:.45}.tools.arranging .dcard{outline:2px dashed var(--teal);outline-offset:2px;cursor:grab;touch-action:none;position:relative}.tools .ta-btns{display:flex;gap:4px;margin-left:auto;align-self:center}.tools:not(.arranging) .ta-btns{display:none}
+.shells{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:8px 0}.pgraphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.pgraph{position:relative;margin:0}.pg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.pg-sum{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted,#5B6B75);margin:6px 0 8px}.pg-sum b{color:var(--ink);font-size:15px}.pg-chart{position:relative;padding-left:36px}.pg-empty{position:absolute;left:44px;right:8px;top:38px;text-align:center;font-size:13px}.pgraph .pg-bars{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:3px;height:120px;grid-template-columns:none;border-bottom:1px solid var(--hair,#C9D6DE);position:relative}.pg-axis{position:absolute;left:0;top:-6px;height:132px;display:flex;flex-direction:column;justify-content:space-between;font-size:10.5px;color:var(--muted,#5B6B75)}.pg-bars .pg-bar{flex:1 1 0;min-width:0;min-height:0;width:auto;margin:0;box-shadow:none;border-radius:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;border:0;padding:0;background:repeating-linear-gradient(to top,transparent 0 59px,var(--hair,#e3e9ee) 59px 60px);cursor:pointer;position:relative}.pg-fill{display:block;border-radius:3px 3px 0 0;background:var(--m1);min-height:0}.pg-fill.m1{background:#8FB8CF}.pg-fill.m2{background:#3A8DB5}.pg-fill.m3{background:var(--teal,#156082)}.pg-fill.m0{background:transparent}.pg-n{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9.5px;color:var(--muted,#5B6B75)}.pg-bars{margin-bottom:18px}.pg-bar:hover .pg-fill,.pg-bar:focus-visible .pg-fill{outline:2px solid var(--teal);outline-offset:1px}.cshell{position:relative;border:1px solid var(--line,#d6dde3);border-radius:12px;overflow:hidden;background:var(--card,#fff)}.shell-open{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}.shell-top{display:block;height:96px;background-size:cover;background-position:center}.shell-body{display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px}.shell-label{font-size:15px;line-height:1.3}.shell-term{font-size:13px}.shell-edit{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0E2841;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}.shell-pend{position:absolute;top:8px;left:8px;background:var(--gold);color:#1A1A1A}.shell-open:hover .shell-label{text-decoration:underline}.shell-open:focus-visible,.shell-edit:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}.shell-banner{margin-bottom:10px}.shell-banner .shell-top{height:120px}.shell-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.shell-sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}.shell-sw.on{border-color:var(--ink,#1a1a1a);box-shadow:0 0 0 2px #fff inset}.shell-cu input{width:40px;height:34px;padding:0;border:0;background:none;cursor:pointer}.dcard.has-tip{position:relative}.dcard.has-tip::after{content:attr(data-tip);position:absolute;left:12px;right:12px;top:calc(100% + 6px);z-index:30;background:var(--ink,#13212f);color:#fff;font-size:13px;line-height:1.4;font-weight:400;text-align:left;padding:8px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s .35s,visibility 0s .5s}.dcard.has-tip:hover::after,.dcard.has-tip:focus-visible::after{opacity:1;visibility:visible;transition:opacity .15s .35s,visibility 0s .35s}.tools.arranging .dcard.has-tip::after{display:none}@media (hover:none){.dcard.has-tip::after{display:none}}.tools .dcard.dragging{opacity:.45}.tools.arranging .dcard{outline:2px dashed var(--teal);outline-offset:2px;cursor:grab;touch-action:none;position:relative}.tools .ta-btns{display:flex;gap:4px;margin-left:auto;align-self:center}.tools:not(.arranging) .ta-btns{display:none}
 .cf-spin{transform-origin:center;transform-box:fill-box;animation:cfspin 8s linear infinite}@keyframes cfspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cf-spin{animation:none}}body.rm .cf-spin,html.rm .cf-spin{animation:none}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.tlink{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--hair)}.acc-row{display:flex;gap:10px;align-items:flex-start}.acc-row>input{margin-top:14px}
 .pg-bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:92px;margin-top:8px}.pg-b{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.pg-b i{width:70%;border-radius:3px 3px 0 0;display:block}.pg-b span{font-size:11px;color:var(--grey)}
@@ -964,7 +964,7 @@ function renderSide() {
   // 5.0 (spec Part 18): My Courses | Flashcards | Practice Questions | Assignments | Quizzes & Exams | Lab Reports | My Grades | Calendar | Notifications, then the rest
   const mk = v === "myasg" ? (((stack[stack.length - 1] || {}).arg) || {}).kind || "" : null;
   g1.appendChild(navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }));
-  if (CFG.courses.length > 1) g1.appendChild(navItem("mycourses", "book", "My Courses", courseSheet, {}));
+  g1.appendChild(navItem("mycourses", "book", "My Courses", reset("mycourses"), { on: ["mycourses", "study"].includes(v) }));
   g1.appendChild(navItem("flash", "book", "Flashcards", reset("flash"), { on: v === "flash" }));
   g1.appendChild(navItem("practice", "pen", "Practice Questions", reset("practice"), { on: v === "practice" || v === "chapter" }));
   g1.appendChild(navItem("myasg", "exam", "Homework", reset("myasg", { kind: "assignment" }), { on: mk === "assignment" || mk === "" }));
@@ -1170,22 +1170,18 @@ VIEWS.home = function () {
   app.appendChild(duo);
   { const sd = studentDash(T); if (sd) app.appendChild(sd); }
   { const ah = actHomeCard(); if (ah) app.appendChild(ah); }
-  // the chapter table
-  const head = h("div", { class: "sech" }, h("div", { class: "sec" }, "Your chapter table"),
-    h("div", { class: "legend", "aria-hidden": "true" }, h("span", {}, "Mastery"), h("i", { style: "border:1px solid var(--hair);background:var(--m0)" }), h("i", { style: "background:var(--m1)" }), h("i", { style: "background:var(--m2)" }), h("i", { style: "background:var(--m3)" }), h("span", {}, "100%")));
-  head.id = "ch-table-h"; app.appendChild(head);
-  const grid = h("div", { class: "ptab", id: "ch-table", role: "list" });
-  chs.forEach((c, i) => {
-    const s = stats[i], m = pct(s.ok, s.total), locked = !prem && !freeChapters().includes(c.n), asg = CI && CI.assigned && CI.assigned.includes(c.n);
-    const lvl = m >= 80 ? 3 : m >= 40 ? 2 : s.done ? 1 : 0;
-    const cell = h("button", { class: "cell m" + lvl + (lc && lc.n === c.n ? " cur" : ""), id: "ch-" + c.n, role: "listitem", onclick: () => go("chapter", c.n),
-      "aria-label": "Chapter " + (i + 1) + ", " + c.title + ", " + (s.done ? m + "% mastered, " + s.done + " of " + s.total + " answered" : "not started") + (locked ? ", Premium" : "") + (asg ? ", assigned" : "") },
-      h("span", { class: "top" }, h("span", {}, String(i + 1)), h("span", {}, s.done ? m + "%" : "")), h("span", { class: "nm" }, c.title));
-    if (asg) cell.appendChild(h("span", { class: "tag" }, "Assigned"));
-    else if (locked) { const l = ico("lock", 14); l.className = "lk"; cell.appendChild(l); }
-    grid.appendChild(cell);
-  });
-  app.appendChild(grid);
+  // 6.0 (Dr. Mo, 2026-11-30): progress graphs for each course (joined classes) and each self-study subject, instead of the chapter table
+  app.appendChild(h("div", { class: "sech", id: "prog-graphs-h" }, h("div", { class: "sec" }, "My progress by course"),
+    h("div", { class: "legend", "aria-hidden": "true" }, h("span", {}, "Mastery"), h("i", { style: "background:#8FB8CF" }), h("i", { style: "background:#3A8DB5" }), h("i", { style: "background:var(--teal,#156082)" }))));
+  const pgBox = h("div", { id: "prog-graphs", class: "pgraphs" }); app.appendChild(pgBox);
+  const drawGraphs = (classes) => { pgBox.innerHTML = "";
+    const subs = stuSubjects(), used = new Set();
+    const panels = (classes || []).map(k => { const sub = k.course && CFG.courses.some(c => c.id === k.course) ? k.course : stuClassSubject(k.code) || course().id; used.add(sub); return { key: "c-" + k.code, title: k.name, sub, open: () => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); stuUseSubject(sub); CLSTAB = 0; go("cls", k.code); } }; })
+      .concat(subs.filter(id => !used.has(id)).map(id => ({ key: "s-" + id, title: null, sub: id, open: () => { stuUseSubject(id); go("study", id); } })));
+    panels.forEach(P => pgBox.appendChild(progressGraph(P)));
+  };
+  drawGraphs(S.cls && S.cls.role !== "teacher" ? [{ code: S.cls.code, name: S.cls.name }] : []);
+  if (DB && DB.live) myClasses().then(ks => { if (document.body.contains(pgBox)) drawGraphs(ks); }).catch(() => {});
   // more (phones and tablets; the sidebar covers these on wide screens)
   app.appendChild(h("div", { class: "sec h-more" }, "More"));
   const tile = (id, icon, label, fn) => h("button", { class: "tile", id, onclick: fn }, h("i", {}, ico(icon, 24)), label);
@@ -9298,6 +9294,7 @@ VIEWS.cls = function (code) {
   if (c.role === "teacher") loadClassInfo();
   if (c.role !== "teacher") loadClassInfo().then(ci => { if (ci && (ci.announcement || (ci.assigned && ci.assigned.length)) && !document.getElementById("ann")) seg.parentNode && seg.parentNode.insertBefore(h("div", { class: "card", id: "ann", style: "border-left:5px solid var(--gold)" }, h("b", {}, "📣 From your instructor"), ci.announcement ? h("div", { style: "white-space:pre-wrap;margin-top:6px" }, ci.announcement) : null, ci.assigned && ci.assigned.length ? h("div", { class: "muted", style: "margin-top:6px" }, "📌 Assigned: " + ci.assigned.map(n => CHBYN[n] ? CHBYN[n].title : "").filter(Boolean).join(", ") + (ci.due ? " · due " + ci.due : "")) : null), seg); });
   if (c.role === "teacher") app.appendChild(courseTools(c, TABS));
+  else app.appendChild(stuClassTools(c, TABS));
   app.appendChild(seg);
   const box = h("div", {}); app.appendChild(box);
   const v = cur();
@@ -9854,13 +9851,13 @@ function shellPaint(el, code) {
   if (lb && s.label) lb.textContent = s.label;
   if (tm) { tm.textContent = shellTerm(s); tm.hidden = !shellTerm(s); }
 }
-function shellCard(k, open) {
+function shellCard(k, open, noEdit) {
   const s = shellOf(k.code), name = s.label || (k.course_id && typeof secLabel === "function" ? secLabel(k) + (k.section ? " — " + k.name : "") : k.name);
   const el = h("div", { class: "cshell", "data-code": k.code },
     h("button", { class: "shell-open", id: "sec-" + k.code, onclick: open },
       h("span", { class: "shell-top" }), h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, name), h("span", { class: "shell-term muted" }, ""),
         h("span", { class: "meta" }, "Code " + k.code + (k.students != null ? " · " + k.students + " student" + (k.students === 1 ? "" : "s") : "")))),
-    h("button", { class: "shell-edit", id: "shell-edit-" + k.code, "aria-label": "Change colour, picture and name of " + name, title: "Colour, picture, name and term", onclick: (e) => { e.stopPropagation(); shellSheet(k); } }, ico("pen", 16)),
+    noEdit ? null : h("button", { class: "shell-edit", id: "shell-edit-" + k.code, "aria-label": "Change colour, picture and name of " + name, title: "Colour, picture, name and term", onclick: (e) => { e.stopPropagation(); shellSheet(k); } }, ico("pen", 16)),
     k.pending ? h("span", { class: "chip shell-pend", id: "pend-" + k.code }, k.pending + " waiting") : null);
   shellPaint(el, k.code); return el;
 }
@@ -10504,6 +10501,20 @@ const TOOL_TIPS = {
   mock: "A timed practice exam built from the chapters you choose.",
 };
 const STU_TIPS = {
+  courses: "Your classes and the chemistry subjects you study. Open one to find its homework, flashcards, practice questions and more.",
+  tests: "Class and team quizzes and exams your instructors have opened, with their dates.",
+  asg: "Homework, quizzes, exams and lab reports from this class, with due dates and your scores.",
+  grades: "Your scores and grades in this class.",
+  labs: "Lab reports for this class: upload, scan with the camera and see feedback.",
+  resources: "Slides, worksheets and files your instructor shared with this class.",
+  msgs: "Messages with your instructor and classmates.",
+  group: "Your group in this class: discussions and group work.",
+  wrong: "Questions you missed, ready to try again until you get them right.",
+  bm: "Questions you bookmarked to come back to.",
+  drills: "Quick timed drills on the basics: naming, units, conversions and more.",
+  ref: "Periodic table, constants, solubility rules and other reference tables.",
+  mechs: "Organic reaction mechanisms where you place every arrow.",
+  chapters: "Every chapter in this subject with your mastery. Open one to practise it.",
   flash: "Flip through key terms and ideas. Mark the hard ones and pick up where you stopped.",
   pq: "Answer questions one at a time with instant feedback and a worked explanation.",
   assign: "Everything your instructor assigned: homework, quizzes, exams, due dates and your scores.",
@@ -10859,6 +10870,105 @@ VIEWS.qbank = function () {
   if (qs.length > Q.n) lc.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "qb-more", onclick: () => { Q.n += 60; render(); } }, "Show more")));
   app.appendChild(lc);
 };
+/* ----- 6.0 students: My courses (joined classes + self-study subjects); every study tool lives inside a course ----- */
+// one course's progress: a bar for each chapter (mastery = correct answers out of all its questions), with the totals
+function progressGraph(P) {
+  const c = CFG.courses.find(x => x.id === P.sub) || course(), prem = isPremium();
+  let done = 0, ok = 0, total = 0, mastered = 0;
+  const rows = c.ch.map(n => CHBYN[n]).filter(Boolean).map((ch, i) => { let d = 0, o = 0; const qs = ch.qs.filter(q => c.levels.includes(q.L));
+    qs.forEach(q => { const r = S.a[q.id]; if (r) { d++; if (r.r) o++; } }); done += d; ok += o; total += qs.length; if (d >= qs.length * .8 && pct(o, d) >= 80) mastered++;
+    return { ch, i, d, o, t: qs.length, m: pct(o, qs.length) }; });
+  const name = P.title ? P.title : c.name, sub = P.title ? c.name : "Self-study";
+  const bars = h("div", { class: "pg-bars", role: "list", "aria-label": "Mastery by chapter, " + name });
+  rows.forEach(r => { const lvl = r.m >= 80 ? 3 : r.m >= 40 ? 2 : r.d ? 1 : 0;
+    bars.appendChild(h("button", { class: "pg-bar", role: "listitem", id: "pg-" + P.key + "-" + r.ch.n, title: "Ch " + (r.i + 1) + " " + r.ch.title + ": " + (r.d ? r.m + "% mastered, " + r.d + " of " + r.t + " answered" : "not started"),
+      "aria-label": "Chapter " + (r.i + 1) + ", " + r.ch.title + ", " + (r.d ? r.m + "% mastered, " + r.d + " of " + r.t + " answered" : "not started"), onclick: () => { stuUseSubject(c.id); go("chapter", r.ch.n); } },
+      h("span", { class: "pg-fill m" + lvl, style: "height:" + Math.max(r.d ? 4 : 0, r.m) + "%" }), h("span", { class: "pg-n" }, String(r.i + 1)))); });
+  return h("div", { class: "card pgraph", id: "pg-" + P.key },
+    h("div", { class: "pg-head" }, h("div", {}, h("b", {}, name), h("div", { class: "muted", style: "font-size:13px" }, sub)),
+      h("button", { class: "btn ghost small", id: "pg-open-" + P.key, "aria-label": "Open " + name, onclick: P.open }, "Open")),
+    h("div", { class: "pg-sum" }, h("span", {}, h("b", {}, mastered + " of " + rows.length), " chapters mastered"), h("span", {}, h("b", {}, String(done)), " of " + total + " answered"), h("span", {}, h("b", {}, (done ? pct(ok, done) : 0) + "%"), " accuracy")),
+    h("div", { class: "pg-chart" }, h("div", { class: "pg-axis", "aria-hidden": "true" }, h("span", {}, "100%"), h("span", {}, "50%"), h("span", {}, "0")), bars,
+      done ? null : h("div", { class: "pg-empty muted" }, "Not started yet. Open it and answer a few questions to see your progress here.")));
+}
+function stuSubjects() { const ids = (S.studySubjects || []).filter(id => CFG.courses.some(c => c.id === id)); if (!ids.length && S.profile && S.profile.course) ids.push(course().id); return ids; }
+function stuUseSubject(id) { if (id && CFG.courses.some(c => c.id === id) && (!S.profile || S.profile.course !== id)) { S.profile.course = id; save(); } }
+function stuClassSubject(code) { const k = ((S.myCls && S.myCls.list) || []).find(x => x.code === code); return k && k.course && CFG.courses.some(c => c.id === k.course) ? k.course : null; }
+function stuStudyCards(id) {   // the study tools of one chemistry subject
+  const on = () => stuUseSubject(id);
+  const cards = [dashCard("flash", "book", "Flashcards", "Flip cards, shuffle, mark difficult ones, resume where you stopped", () => { on(); go("flash"); }),
+    dashCard("pq", "pen", "Practice Questions", "Answer, get instant feedback and explanations, retry mistakes", () => { on(); go("practice"); }),
+    dashCard("practice", "exam", "Practice quizzes", "Build a quiz from any chapters and topics", () => { on(); go("exam"); }),
+    dashCard("mock", "exam", "Mock exams", "Practice exams: chapter, cumulative, timed or final prep", () => { on(); go("mock"); }),
+    dashCard("wrong", "redo", "Review mistakes", "Try the questions you missed again", () => { on(); startList("wrong"); }, S.w.length || null),
+    dashCard("bm", "mark", "Bookmarks", "Questions you saved for later", () => { on(); startList("bm"); }, S.b.length || null),
+    dashCard("drills", "calc", "Drills", "Quick timed practice on the basics", () => { on(); go("drills"); }),
+    dashCard("ref", "book", "Reference tables", "Periodic table, constants and more", () => { on(); go("ref"); })];
+  const c = CFG.courses.find(x => x.id === id); if (c && /^o|mech/.test(c.id)) cards.push(dashCard("mechs", "pen", "Mechanisms", "Place every arrow in organic mechanisms", () => { on(); go("mechs"); }));
+  return cards;
+}
+function stuToolGrid(id, label, cards) {
+  const g = h("div", { class: "dash tools", id, role: "group", "aria-label": label }); cards.forEach(x => g.appendChild(x));
+  g.querySelectorAll(".dcard").forEach(c => { const tip = STU_TIPS[c.id.slice(2)]; if (tip) { c.dataset.tip = tip; c.classList.add("has-tip"); } });
+  toolsArrange(g); if (TA.edit) toolsEditOn(g); return g;
+}
+function stuToolsHead(title, gid) {
+  return h("div", { class: "dh", style: "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0" }, h("h3", { style: "margin:0" }, title),
+    h("button", { class: "linkbtn", id: gid + "-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange"));
+}
+VIEWS.mycourses = function () {
+  document.getElementById("title").textContent = "My courses";
+  if (isTeacher()) { go("teach"); return; }
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Student"), h("h2", {}, "My courses"),
+    h("div", { class: "muted" }, "Open a course to find its homework, quizzes, flashcards, practice questions and the rest of its tools.")));
+  const box = h("div", { class: "card", id: "mc-classes" }, h("b", {}, "My classes"), h("div", { class: "muted", style: "margin:4px 0 8px" }, "Classes you joined with your instructor's code."));
+  const list = h("div", { class: "shells", id: "mc-class-list" }, h("div", { class: "muted" }, "⏳ Loading…")); box.appendChild(list);
+  box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-join", onclick: () => go("classes") }, "➕ Join a class")));
+  app.appendChild(box);
+  const open = k => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); const sub = k.course || stuClassSubject(k.code); if (sub) stuUseSubject(sub); CLSTAB = 0; go("cls", k.code); };
+  (DB && DB.live ? myClasses() : Promise.resolve(S.cls && S.cls.role !== "teacher" ? [{ code: S.cls.code, name: S.cls.name }] : [])).catch(() => []).then(ks => {
+    list.innerHTML = "";
+    if (!ks.length) { list.appendChild(h("p", { class: "muted", id: "mc-none" }, "You haven't joined a class yet. Ask your instructor for the 6-character class code.")); return; }
+    ks.forEach(k => list.appendChild(shellCard(k, () => open(k), true)));
+    shellsLoad(ks.map(k => k.code)).then(() => list.querySelectorAll(".cshell[data-code]").forEach(el => shellPaint(el, el.dataset.code)));
+  });
+  const ss = h("div", { class: "card", id: "mc-self" }, h("b", {}, "Self-study"), h("div", { class: "muted", style: "margin:4px 0 8px" }, "Chemistry subjects you study on your own. Your progress in each is kept."));
+  const sg = h("div", { class: "shells", id: "mc-self-list" });
+  stuSubjects().forEach(id => { const c = CFG.courses.find(x => x.id === id); if (!c) return; const chs = c.ch.map(n => CHBYN[n]).filter(Boolean);
+    const el = h("div", { class: "cshell", "data-sub": id }, h("button", { class: "shell-open", id: "sub-" + id, onclick: () => { stuUseSubject(id); go("study", id); } },
+      h("span", { class: "shell-top", style: "background-color:" + shellDefault("sub-" + id) + ";display:flex;align-items:center;justify-content:center;font-size:44px" }, c.emoji || "⚗️"),
+      h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, c.name), h("span", { class: "shell-term muted" }, "Self-study"), h("span", { class: "meta" }, chs.length + " chapters" + (course().id === id ? " · studying now" : "")))));
+    if (stuSubjects().length > 1) el.appendChild(h("button", { class: "shell-edit", id: "sub-rm-" + id, title: "Remove from My courses", "aria-label": "Remove " + c.name + " from My courses", onclick: e => { e.stopPropagation(); S.studySubjects = stuSubjects().filter(x => x !== id); if (course().id === id) stuUseSubject(S.studySubjects[0]); save(); render(); } }, "✕"));
+    sg.appendChild(el); });
+  ss.appendChild(sg);
+  const more = CFG.courses.filter(c => !stuSubjects().includes(c.id) && (typeof ltiCourseOk !== "function" || ltiCourseOk(c.id)));
+  if (more.length) ss.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-add", onclick: () => sheet("mc-add-sheet", "Add a subject", (b2, close) => more.forEach(c => b2.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "mc-add-" + c.id, onclick: () => { S.studySubjects = stuSubjects().concat([c.id]); save(); close(); render(); toast("📘 Added " + c.name); } },
+    h("div", { style: "font-size:26px;flex:0 0 34px;text-align:center" }, c.emoji), h("div", { style: "flex:1" }, h("div", { class: "t" }, c.name), h("div", { class: "meta" }, c.desc || ""))))))) }, "➕ Add a subject")));
+  app.appendChild(ss);
+};
+VIEWS.study = function (id) {
+  const c = CFG.courses.find(x => x.id === id) || course(); stuUseSubject(c.id);
+  document.getElementById("title").textContent = c.name;
+  const chs = CH(); let mastered = 0; chs.forEach(ch => { const s = chStats(ch); if (s.done >= s.total * .8 && pct(s.ok, s.done) >= 80) mastered++; });
+  app.appendChild(h("div", { class: "hero", id: "study-hero" }, h("div", { class: "kicker" }, (c.emoji || "📘") + " Self-study"), h("h2", {}, c.name), h("div", { class: "muted" }, mastered + " of " + chs.length + " chapters mastered")));
+  app.appendChild(stuToolsHead("Study tools", "study-tools"));
+  app.appendChild(stuToolGrid("study-tools", "Study tools for " + c.name, stuStudyCards(c.id)));
+};
+// the tools of one joined class (student): its work, then the study tools of the class's subject
+function stuClassTools(c, TABS) {
+  const sub = stuClassSubject(c.code) || course().id, on = () => stuUseSubject(sub);
+  const tab = k => () => { const i = TABS.findIndex(x => x[0] === k); CLSTAB = Math.max(0, i); render(); setTimeout(() => { const b = document.getElementById("ctab-" + k); if (b) b.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); };
+  const cards = [dashCard("asg", "pen", "My homework", "Homework, quizzes, exams and lab reports with due dates and scores", () => { on(); go("myasg"); }, S.asgBadge || null),
+    dashCard("tests", "exam", "Class quizzes", "Class and team quizzes", tab("tests")),
+    dashCard("grades", "chart", "My grades", "Your scores in this class", () => go("mygrades")),
+    dashCard("labs", "pen", "Lab reports", "Upload and scan lab reports", () => { on(); go("myasg", { kind: "lab" }); }),
+    dashCard("resources", "folder", "Course materials", "Files your instructor shared", () => go("res")),
+    dashCard("msgs", "msg", "Messages", "Talk with your instructor and classmates", () => go("msgs")),
+    dashCard("group", "users", "My group", "Your group in this class", () => go("mygroup"))].concat(stuStudyCards(sub));
+  const g = stuToolGrid("cls-tools", "Course tools for " + c.name, cards);
+  return h("div", { id: "cls-tools-wrap" }, stuToolsHead("Course tools", "ctools"), g);
+}
+
 function studentDash(T) {
   if (T) return null;
   const g = h("div", { class: "dash", id: "stu-dash", role: "group", "aria-label": "My dashboard" });
@@ -10867,18 +10977,16 @@ function studentDash(T) {
   const tests = dashCard("tests", "exam", "Upcoming quizzes and exams", S.cls ? "Class and team quizzes from " + S.cls.name : "Join your class to see its quizzes", () => { if (S.cls) { CLSTAB = 1; go("classes"); } else go("classes"); });
   if (DB && S.cls && S.cls.role !== "teacher") DB.get("tests", "class_code=eq." + S.cls.code).then(ts => { const open = (ts || []).filter(t => !(S.tdone && S.tdone[t.id])).length; if (open) { const b = tests.querySelector("b"); b.appendChild(h("span", { class: "dbadge" }, String(open))); } }).catch(() => {});
   const weak = myStats().weak;
-  [dashCard("flash", "book", "Flashcards", "Flip cards, shuffle, mark difficult ones, resume where you stopped", () => go("flash")),
-   dashCard("pq", "pen", "Practice Questions", "Answer, get instant feedback and explanations, retry mistakes", () => go("practice")),
-   dashCard("assign", "pen", "My homework", S.cls ? "Homework, quizzes, exams, deadlines and scores" + (nA ? " · " + nA + " practice chapter" + (nA > 1 ? "s" : "") : "") : "Join your class with its code", () => go(S.cls ? "myasg" : "classes"), S.asgCount || null),
+  // 6.0 (Dr. Mo, 2026-11-30): the dashboard keeps these; homework, practice questions, flashcards and the other study tools are inside each course
+  [dashCard("courses", "school", "My courses", "Your classes and the subjects you study; open one for its homework, flashcards and practice", () => go("mycourses")),
    tests,
-   dashCard("practice", "exam", "Practice quizzes", "Build a quiz from any chapters and topics", () => go("exam")),
-   dashCard("mock", "exam", "Mock exams", "Practice exams: chapter, cumulative, timed or final prep", () => go("mock")),
    dashCard("progress", "chart", "My progress", "Activity, chapters, topics, quiz history", () => go("progress")),
    dashCard("calendar", "cal", "Calendar", S.cls ? "Due dates, lock dates and reminders" : "Join your class to see its deadlines", () => go("calendar")),
    (() => { const ri = recItems(); return dashCard("recs", "compass", "Study recommendations", ri.length ? "Start with: " + ri[0].t : "Answer a few questions to get suggestions", () => go("recs"), ri.length || null); })(),
    dashCard("games", "game", "Chemistry games", "Arcade, duels and class games", () => go("games")),
    dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
   g.querySelectorAll(".dcard").forEach(c => { const tip = STU_TIPS[c.id.slice(2)]; if (tip) { c.dataset.tip = tip; c.classList.add("has-tip"); } });
+  g.classList.add("tools"); toolsArrange(g);
   return h("div", {}, h("h3", { class: "dh" }, "My dashboard"), g);
 }
 /* ---------- 5.0 Phase J: progress, recommendations, calendar and reminders ----------
@@ -11465,7 +11573,7 @@ function maraCard() {   // student dashboard (mockup 28): top 5 and my place, wh
 }
 /* ----- 5.0 redesign part 2: Customize Dashboard. Each person chooses which parts of their dashboard to show (kept with their account on this device). ----- */
 const DASH_PARTS = { t: [["ih-stats", "Summary numbers"], ["my-classes", "My classes"], ["ih-activity", "Recent activity"], ["inst-dash", "Teaching tools"], ["ih-perf", "Class performance"], ["ih-due", "Upcoming deadlines"], ["ih-attn", "Needs attention"]],
-  s: [["su-stats", "Class summary numbers"], ["continue", "Continue where you left off"], ["stu-dash", "My dashboard shortcuts"], ["ch-table", "Chapter table"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"]] };
+  s: [["su-stats", "Class summary numbers"], ["continue", "Continue where you left off"], ["stu-dash", "My dashboard shortcuts"], ["prog-graphs", "Progress graphs"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"]] };
 function dashApply() {
   const who = isTeacher() ? "t" : "s", hide = ((S.dashHide || {})[who]) || [];
   DASH_PARTS[who].forEach(([id]) => { const e = document.getElementById(id); if (!e) return; const off = hide.includes(id); e.classList.toggle("dhide", off);
