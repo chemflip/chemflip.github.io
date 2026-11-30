@@ -89,7 +89,7 @@ table.t td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nu
 .weak{background:var(--badbg);border-radius:12px;padding:12px 14px;margin-top:10px}.good{background:var(--okbg);border-radius:12px;padding:12px 14px;margin-top:10px}
 .field{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink)}
 .code{text-transform:uppercase;letter-spacing:.06em}
-label.f{display:block;font-weight:700;color:var(--navy);margin:12px 0 5px;font-size:14px}
+label.f,div.f{display:block;font-weight:700;color:var(--navy);margin:12px 0 5px;font-size:14px}
 .check{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--hair)}.check input{width:20px;height:20px;flex:0 0 20px}
 .acc{border:1px solid var(--hair);border-radius:12px;margin-bottom:8px;overflow:hidden}
 .acc summary{padding:10px 12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}
@@ -194,6 +194,8 @@ textarea.field{font:inherit}
 .sx-prev{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--hair);border-radius:8px;background:#fff;margin-bottom:10px}
 .sx-show{position:fixed;inset:0;z-index:9999;background:#000;cursor:pointer}.sx-show .sx-stage.big{position:absolute;left:50%;top:50%;transform-origin:center center}
 .sx-count{position:absolute;right:12px;bottom:8px;color:#bbb;font:14px system-ui}
+.shells{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:8px 0}.shell{position:relative;border:1px solid var(--line,#d6dde3);border-radius:12px;overflow:hidden;background:var(--card,#fff)}.shell-open{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}.shell-top{display:block;height:96px;background-size:cover;background-position:center}.shell-body{display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px}.shell-label{font-size:15px;line-height:1.3}.shell-term{font-size:13px}.shell-edit{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0E2841;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}.shell-pend{position:absolute;top:8px;left:8px;background:var(--gold);color:#1A1A1A}.shell-open:hover .shell-label{text-decoration:underline}.shell-open:focus-visible,.shell-edit:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}.shell-banner{margin-bottom:10px}.shell-banner .shell-top{height:120px}.shell-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.shell-sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}.shell-sw.on{border-color:var(--ink,#1a1a1a);box-shadow:0 0 0 2px #fff inset}.shell-cu input{width:40px;height:34px;padding:0;border:0;background:none;cursor:pointer}.dcard.has-tip{position:relative}.dcard.has-tip::after{content:attr(data-tip);position:absolute;left:12px;right:12px;top:calc(100% + 6px);z-index:30;background:var(--ink,#13212f);color:#fff;font-size:13px;line-height:1.4;font-weight:400;text-align:left;padding:8px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s .35s,visibility 0s .5s}.dcard.has-tip:hover::after,.dcard.has-tip:focus-visible::after{opacity:1;visibility:visible;transition:opacity .15s .35s,visibility 0s .35s}.tools.arranging .dcard.has-tip::after{display:none}@media (hover:none){.dcard.has-tip::after{display:none}}.tools .dcard.dragging{opacity:.45}.tools.arranging .dcard{outline:2px dashed var(--teal);outline-offset:2px;cursor:grab;touch-action:none;position:relative}.tools .ta-btns{display:flex;gap:4px;margin-left:auto;align-self:center}.tools:not(.arranging) .ta-btns{display:none}
+.cf-spin{transform-origin:center;transform-box:fill-box;animation:cfspin 8s linear infinite}@keyframes cfspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cf-spin{animation:none}}body.rm .cf-spin,html.rm .cf-spin{animation:none}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.tlink{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--hair)}.acc-row{display:flex;gap:10px;align-items:flex-start}.acc-row>input{margin-top:14px}
 .pg-bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:92px;margin-top:8px}.pg-b{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.pg-b i{width:70%;border-radius:3px 3px 0 0;display:block}.pg-b span{font-size:11px;color:var(--grey)}
 .cal-nav{display:flex;gap:6px;align-items:center;margin-bottom:8px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.cal-h{font-size:12px;font-weight:600;text-align:center;color:var(--grey);padding:2px 0}
@@ -899,7 +901,7 @@ const ICO = {
 function ico(name, size) { const s = size || 18; const span = document.createElement("span"); span.style.display = "inline-flex"; span.setAttribute("aria-hidden", "true");
   span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICO[name] || "") + '</svg>'; return span; }
 setTimeout(() => { const t = document.getElementById("top-logo"); if (t && !t.firstChild) t.innerHTML = LOGO_SVG; }, 0);
-const LOGO_SVG = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 11a10 10 0 0 1 16-5" fill="none" stroke="#F2C14E" stroke-width="2.6" stroke-linecap="round"/><path d="M25 21a10 10 0 0 1-16 5" fill="none" stroke="#F2C14E" stroke-width="2.6" stroke-linecap="round"/><path d="M13 8h6M14 8v6l-5 9h14l-5-9V8" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M11.3 19h9.4l2.3 4H9z" fill="#36A9D3"/></svg>';
+const LOGO_SVG = '<svg width="30" height="30" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0F2742"/><g class="cf-spin"><path d="M92 196A175 175 0 0 1 394 148M420 316A175 175 0 0 1 118 364" fill="none" stroke="#F2C14E" stroke-width="30"/><path d="M419 128L369 168L428 190ZM93 384L143 344L84 322Z" fill="#F2C14E"/></g><path d="M190 286H322L350 338H162Z" fill="#36A9D3"/><path d="M226 152V220L162 338H350L286 220V152" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round"/><path d="M210 146H302" stroke="#fff" stroke-width="18" stroke-linecap="round"/><g fill="#fff"><circle cx="234" cy="302" r="8"/><circle cx="270" cy="316" r="6"/><circle cx="280" cy="294" r="4.5"/></g></svg>';
 // Games keep their playful emoji; everywhere else, decorative leading emoji are removed from interface text.
 const PLAY_VIEWS = new Set(["games", "lbsetup", "lbhost", "lbjoin", "lbplay", "lbreport", "ghostsetup", "ghost", "gjoin", "gteam", "gplay", "gduel", "arcade", "quest", "qarrange", "qsubjects", "qlevels", "qplay", "qrace", "qracing", "qshop", "qach", "qboard", "qsettings", "features", "onboard"]);
 const EMO_RE = /^(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍|⃣|\p{Emoji_Modifier})*(?:‍(?:\p{Extended_Pictographic})(?:️|\p{Emoji_Modifier})*)*\s*)+/u;
@@ -3139,7 +3141,7 @@ function acctSheet() {
     [em, send, code, verify, msg].forEach(x => box.appendChild(x));
   });
 }
-const SYNC_KEYS = ["a", "w", "b", "days", "mech", "best", "hist", "cs", "quest", "arc", "mtut", "qtut", "featSeen", "theme", "snd", "myc", "qz", "pt", "ex", "draw", "typeMode", "asgTpl", "daily", "remSent", "remP", "receipts", "fs", "rm"];
+const SYNC_KEYS = ["toolOrder", "toolHide", "dashHide", "mk", "a", "w", "b", "days", "mech", "best", "hist", "cs", "quest", "arc", "mtut", "qtut", "featSeen", "theme", "snd", "myc", "qz", "pt", "ex", "draw", "typeMode", "asgTpl", "daily", "remSent", "remP", "receipts", "fs", "rm"];
 function syncPayload() { const o = { _t: Date.now() }; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = S[k]; }); if (S.profile) { const p = Object.assign({}, S.profile); delete p.photo; delete p.photoS; o.profile = p; } return o; }
 function mergeState(L, R) {
   if (!R) return L; if (!L) return R;
@@ -3315,11 +3317,11 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CFN_OPS = new Set(["ticket", "instadm", "owner"]);   // 6.0: support, school administration and the owner overview live in cf-n   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CFN_OPS = new Set(["ticket", "instadm", "owner", "shell"]);   // "shell" (course looks) goes to cf-s   // 6.0: support, school administration and the owner overview live in cf-n   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : body.op === "shell" ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
@@ -3469,7 +3471,7 @@ function restoreBox(store) {
     }, 400);
   } catch (e) {}
 })();
-setTimeout(() => { if (DB && DB.live && DB.call && ((S.prem && S.prem.src === "web") || (!S.prem && Date.now() - (S.payChk || 0) > 864e5))) { S.payChk = Date.now(); payStatus().then(ch => { if (ch) render(); }).catch(() => {}); } }, 3000);   // a subscription bought on another device shows up within a day; a subscriber's plan is re-read each start
+setTimeout(() => { if (DB && DB.live && DB.call && ((S.prem && S.prem.src === "web") || (!S.prem && Date.now() - (S.payChk || 0) > 864e5))) { S.payChk = Date.now(); payStatus().then(ch => { const ae = document.activeElement; if (ch && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.value)) render(); }).catch(() => {}); } }, 3000);   // a subscription bought on another device shows up within a day; a subscriber's plan is re-read each start
 /* ---------- invites: the inviter gets 50% off the first course once a friend joins with their code (the friend gets no discount) ---------- */
 function myInviteBatch() { return "I" + sha256(sid()).slice(0, 6).toUpperCase(); }
 let _invP = null;
@@ -8593,6 +8595,7 @@ function enterAccount(res, kept) {
 function warmUp() { const go_ = () => { try { if (DB && DB.prefetch) DB.prefetch(null, 24); } catch (e) {} }; (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(go_, { timeout: 2500 }); }
 function finishSignIn() {
   if (AUTHV.pending) { AUTH = AUTHV.pending; AUTHV.pending = null; }
+  try { sessionStorage.setItem(KEY + "-sess", JSON.stringify({ token: AUTH.token, account: AUTH.account })); } catch (e) {}   // 6.0: survive a page refresh (this tab only)
   AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp(); offRemember(); setTimeout(offRemember, 15000); setTimeout(offHwSync, 2500);
   acctRestoreInstructor();
   pkOk().then(ok => { if (ok && !localStorage.getItem(KEY + "-pk-" + AUTH.account.id) && !localStorage.getItem(KEY + "-pkno-" + AUTH.account.id)) setTimeout(offerPasskey, 1200); });
@@ -8619,7 +8622,7 @@ function heartbeat() { clearInterval(HB); HB = setInterval(authCheck, 60e3); }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") authCheck(); });
 async function signOut(msg, already) {
   if (AUTH && !already) { try { await authFetch({ action: "logout" }); } catch (e) {} }
-  try { sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
+  try { sessionStorage.removeItem(KEY + "-sess"); sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
   location.reload();   // nothing of the session stays in memory
 }
 function offerPasskey() {
@@ -9133,6 +9136,7 @@ let CLSTAB = 0;
 VIEWS.cls = function (code) {
   const c = myClass(); if (!c) { back(); return; }
   document.getElementById("title").textContent = c.name;
+  app.appendChild(shellBanner(c));
   app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "👥 " + (c.role === "teacher" ? "Your class (instructor)" : "Your class")), h("h2", {}, c.name),
     h("div", { class: "muted" }, "Class code: ", h("b", {}, c.code), " · share it with classmates"),
     h("div", { class: "btnrow" }, h("button", { class: c.role === "teacher" ? "btn small" : "btn sec2 small", id: "invite", onclick: () => inviteSheet(c, S.clsPrem) }, c.role === "teacher" ? "📤 Send class code to students" : "📤 Invite"),
@@ -9142,6 +9146,7 @@ VIEWS.cls = function (code) {
   const seg = h("div", { class: "seg", style: "flex-wrap:wrap" }); TABS.forEach(([k, t], i) => seg.appendChild(h("button", { class: CLSTAB === i ? "on" : "", id: "ctab-" + k, onclick: () => { CLSTAB = i; render(); } }, t)));
   if (c.role === "teacher") loadClassInfo();
   if (c.role !== "teacher") loadClassInfo().then(ci => { if (ci && (ci.announcement || (ci.assigned && ci.assigned.length)) && !document.getElementById("ann")) seg.parentNode && seg.parentNode.insertBefore(h("div", { class: "card", id: "ann", style: "border-left:5px solid var(--gold)" }, h("b", {}, "📣 From your instructor"), ci.announcement ? h("div", { style: "white-space:pre-wrap;margin-top:6px" }, ci.announcement) : null, ci.assigned && ci.assigned.length ? h("div", { class: "muted", style: "margin-top:6px" }, "📌 Assigned: " + ci.assigned.map(n => CHBYN[n] ? CHBYN[n].title : "").filter(Boolean).join(", ") + (ci.due ? " · due " + ci.due : "")) : null), seg); });
+  if (c.role === "teacher") app.appendChild(courseTools(c, TABS));
   app.appendChild(seg);
   const box = h("div", {}); app.appendChild(box);
   const v = cur();
@@ -9678,11 +9683,96 @@ function loadCourses() { return courseCall({ action: "mine" }).then(j => { CRS =
   const have = new Set((S.tclasses || []).map(x => x.code)); let add = false;
   (j.sections || []).forEach(k => { if (!have.has(k.code)) { S.tclasses = (S.tclasses || []).concat([{ code: k.code, name: k.name }]); add = true; } });
   if (add) save(); return j; }); }
+/* ----- 6.0 course shells: colour, picture, label, semester and year for each class (like a Canvas course card) ----- */
+const SHL = {};   // class code -> { color, image, label, semester, year } (from cf-n; also kept on this device)
+const SHELL_COLORS = ["#156082", "#0E2841", "#2E7D5B", "#7A4FA3", "#B5473A", "#C27C0E", "#1F7A8C", "#5B6B75"];
+const SHELL_SEM = ["Spring", "Summer", "Fall", "Winter"];
+function shellDefault(code) { let n = 0; for (const ch of String(code)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return SHELL_COLORS[n % SHELL_COLORS.length]; }
+function shellOf(code) { if (!SHL[code]) { try { const c = JSON.parse(localStorage.getItem(KEY + "-shells") || "{}"); Object.assign(SHL, c); } catch (e) {} } return SHL[code] || {}; }
+function shellKeep() { try { const o = {}; Object.keys(SHL).forEach(k => { o[k] = Object.assign({}, SHL[k]); if (o[k].image && o[k].image.length > 160000) delete o[k].image; }); localStorage.setItem(KEY + "-shells", JSON.stringify(o)); } catch (e) {} }
+async function shellsLoad(codes) {
+  codes = (codes || []).filter(Boolean); if (!codes.length || !DB || !DB.live || !DB.call) return;
+  try { const r = await xCall({ op: "shell", action: "get", codes }); codes.forEach(k => { if (r.shells && r.shells[k]) SHL[k] = r.shells[k]; }); shellKeep(); } catch (e) {}
+}
+function shellTerm(s) { return [s.semester, s.year].filter(Boolean).join(" "); }
+function shellPaint(el, code) {
+  const s = shellOf(code), top = el.querySelector(".shell-top"); if (!top) return;
+  top.style.backgroundColor = s.color || shellDefault(code);
+  top.style.backgroundImage = s.image ? "linear-gradient(rgba(0,0,0,.08),rgba(0,0,0,.35)),url(" + JSON.stringify(s.image) + ")" : "";
+  const lb = el.querySelector(".shell-label"), tm = el.querySelector(".shell-term");
+  if (lb && s.label) lb.textContent = s.label;
+  if (tm) { tm.textContent = shellTerm(s); tm.hidden = !shellTerm(s); }
+}
+function shellCard(k, open) {
+  const s = shellOf(k.code), name = s.label || (k.course_id && typeof secLabel === "function" ? secLabel(k) + (k.section ? " — " + k.name : "") : k.name);
+  const el = h("div", { class: "shell", "data-code": k.code },
+    h("button", { class: "shell-open", id: "sec-" + k.code, onclick: open },
+      h("span", { class: "shell-top" }), h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, name), h("span", { class: "shell-term muted" }, ""),
+        h("span", { class: "meta" }, "Code " + k.code + (k.students != null ? " · " + k.students + " student" + (k.students === 1 ? "" : "s") : "")))),
+    h("button", { class: "shell-edit", id: "shell-edit-" + k.code, "aria-label": "Change colour, picture and name of " + name, title: "Colour, picture, name and term", onclick: (e) => { e.stopPropagation(); shellSheet(k); } }, ico("pen", 16)),
+    k.pending ? h("span", { class: "chip shell-pend", id: "pend-" + k.code }, k.pending + " waiting") : null);
+  shellPaint(el, k.code); return el;
+}
+function shellBanner(c) {
+  const el = h("div", { class: "shell shell-banner", "data-code": c.code }, h("span", { class: "shell-top" }), h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, shellOf(c.code).label || c.name), h("span", { class: "shell-term muted" }, "")),
+    c.role === "teacher" ? h("button", { class: "shell-edit", id: "shell-edit-" + c.code, "aria-label": "Change colour, picture and name of this course", title: "Colour, picture, name and term", onclick: () => shellSheet(c) }, ico("pen", 16)) : null);
+  shellPaint(el, c.code);
+  shellsLoad([c.code]).then(() => shellPaint(el, c.code));
+  return el;
+}
+// Shrink a chosen picture to a banner (max 960 px wide) small enough to store with the class.
+function shellPicture(file) {
+  return new Promise((res, rej) => { if (!file || !/^image\//.test(file.type)) { rej(new Error("Choose a picture (JPEG, PNG or WebP).")); return; }
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); let w = Math.min(960, img.naturalWidth), q = .82, out = "";
+      for (let i = 0; i < 8; i++) { const hgt = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement("canvas"); cv.width = w; cv.height = hgt;
+        cv.getContext("2d").drawImage(img, 0, 0, w, hgt); out = cv.toDataURL("image/jpeg", q); if (out.length <= 150000) break; if (q > .55) q -= .1; else w = Math.round(w * .8); }
+      out.length <= 290000 ? res(out) : rej(new Error("That picture is too large. Choose a smaller one.")); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That file couldn't be opened as a picture.")); }; img.src = url; });
+}
+function shellSheet(k) {
+  const s0 = shellOf(k.code), st = { color: s0.color || "", image: s0.image || "" };
+  sheet("shell-sheet", "Course look", (box, close) => {
+    const prev = h("div", { class: "shell shell-banner", id: "shell-prev", "data-code": k.code }, h("span", { class: "shell-top" }), h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, s0.label || k.name), h("span", { class: "shell-term muted" }, "")));
+    const lb = h("input", { class: "field", id: "shell-label", maxlength: "80", placeholder: k.name, "aria-label": "Course name on the card" }); lb.value = s0.label || "";
+    const sem = h("select", { class: "field", id: "shell-sem", "aria-label": "Semester" }, h("option", { value: "" }, "Semester"), SHELL_SEM.map(x => h("option", { value: x }, x))); sem.value = s0.semester || "";
+    const yr = h("input", { class: "field", id: "shell-year", type: "number", min: "2000", max: "2100", inputmode: "numeric", placeholder: "Year", "aria-label": "Year" }); yr.value = s0.year || "";
+    const paint = () => { SHL["__prev"] = { color: st.color, image: st.image, label: lb.value.trim() || k.name, semester: sem.value, year: yr.value }; prev.dataset.code = "__prev"; shellPaint(prev, "__prev"); prev.querySelector(".shell-label").textContent = lb.value.trim() || k.name; if (!st.color) prev.querySelector(".shell-top").style.backgroundColor = shellDefault(k.code); };
+    [lb, sem, yr].forEach(x => x.addEventListener("input", paint));
+    const sw = h("div", { class: "shell-swatches", role: "radiogroup", "aria-label": "Colour" });
+    const drawSw = () => { sw.innerHTML = ""; SHELL_COLORS.forEach((c, i) => sw.appendChild(h("button", { class: "shell-sw" + (st.color === c ? " on" : ""), id: "shell-c" + i, role: "radio", "aria-checked": String(st.color === c), "aria-label": "Colour " + (i + 1), style: "background:" + c, onclick: () => { st.color = c; drawSw(); paint(); } })));
+      const cu = h("input", { type: "color", id: "shell-custom", "aria-label": "Your own colour", value: st.color || shellDefault(k.code) }); cu.addEventListener("input", () => { st.color = cu.value.toUpperCase(); paint(); }); sw.appendChild(h("label", { class: "shell-cu", title: "Your own colour" }, cu)); };
+    drawSw();
+    const msg = h("div", { class: "muted", "aria-live": "polite", id: "shell-msg" });
+    const file = h("input", { type: "file", id: "shell-file", accept: "image/jpeg,image/png,image/webp", style: "display:none" });
+    file.addEventListener("change", async () => { const f = file.files && file.files[0]; if (!f) return; msg.textContent = "⏳ Preparing the picture…"; try { st.image = await shellPicture(f); msg.textContent = "Picture ready. Press Save."; paint(); rm.hidden = false; } catch (e) { msg.textContent = "❌ " + e.message; } file.value = ""; });
+    const rm = h("button", { class: "btn ghost small", id: "shell-noimg", onclick: () => { st.image = ""; rm.hidden = true; paint(); } }, "Remove picture"); rm.hidden = !st.image;
+    box.append(prev,
+      h("label", { class: "f", for: "shell-label" }, "Name on the card"), lb,
+      h("div", { style: "display:flex;gap:8px;margin-top:8px" }, h("div", { style: "flex:1" }, h("label", { class: "f", for: "shell-sem" }, "Semester"), sem), h("div", { style: "flex:1" }, h("label", { class: "f", for: "shell-year" }, "Year"), yr)),
+      h("div", { class: "f", style: "margin-top:10px" }, "Colour"), sw,
+      h("div", { class: "f", style: "margin-top:10px" }, "Picture"), h("div", { class: "btnrow", style: "margin-top:4px" }, h("button", { class: "btn sec2 small", id: "shell-pick", onclick: () => file.click() }, st.image ? "Change picture" : "Add a picture"), rm, file),
+      msg,
+      h("div", { class: "btnrow" }, h("button", { class: "btn ghost", id: "shell-reset", onclick: () => { st.color = ""; st.image = ""; lb.value = ""; sem.value = ""; yr.value = ""; rm.hidden = true; drawSw(); paint(); } }, "Reset"),
+        h("button", { class: "btn", id: "shell-save", onclick: async () => {
+          const y = yr.value.trim(); if (y && !(+y >= 2000 && +y <= 2100)) { msg.textContent = "Enter a year such as " + new Date().getFullYear() + "."; yr.focus(); return; }
+          const body = { op: "shell", action: "set", code: k.code, color: st.color || null, label: lb.value.trim() || null, semester: sem.value || null, year: y ? +y : null };
+          if (st.image && st.image === s0.image) body.keep_image = true; else body.image = st.image || null;
+          msg.textContent = "⏳ Saving…";
+          try { let r = { shell: Object.assign({}, body, { image: st.image || null }) };
+            if (DB && DB.live && DB.call) r = await xCall(body);
+            SHL[k.code] = r.shell.image === undefined || body.keep_image ? Object.assign({}, r.shell, { image: st.image || null }) : r.shell; delete SHL["__prev"]; shellKeep();
+            sfx("ok"); toast("Course look saved"); close(); render();
+          } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Save")));
+    paint();
+  });
+}
 function coursesCard() {
   const card = h("div", { class: "card", id: "courses-card" }, h("b", {}, "🏫 Courses and sections"), h("div", { class: "muted", style: "margin:4px 0 8px" }, "Group your class sections into courses (e.g. CHEM 120 · Sections 01 and 02). Each section keeps its own code, students and grades."));
   const body = h("div", {}, h("div", { class: "muted" }, "⏳ Loading…")); card.appendChild(body);
   const openSec = (k) => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); CLSTAB = 0; go("cls", k.code); };
-  const secRow = (k) => h("div", { class: "ch" }, h("button", { class: "main", id: "sec-" + k.code, onclick: () => openSec(k) }, h("div", { style: "font-size:22px" }, "👥"),
+  const secRow = (k) => shellCard(k, () => openSec(k));
+  const secRowOld = (k) => h("div", { class: "ch" }, h("button", { class: "main", id: "sec-" + k.code, onclick: () => openSec(k) }, h("div", { style: "font-size:22px" }, "👥"),
     h("div", { style: "flex:1" }, h("div", { class: "t" }, k.course_id ? secLabel(k) + (k.section ? " — " + k.name : "") : k.name), h("div", { class: "meta" }, "Code " + k.code + " · " + k.students + " student" + (k.students === 1 ? "" : "s") + " · " + (k.join_mode === "approval" ? "approval to join" : k.join_mode === "closed" ? "closed" : "open") + (k.mode !== "independent" ? " · " + MODE_LABEL[k.mode] : ""))),
     k.pending ? h("span", { class: "chip", id: "pend-" + k.code, style: "background:var(--gold);color:#1A1A1A" }, k.pending + " waiting") : null));
   loadCourses().then(j => { body.innerHTML = "";
@@ -9690,9 +9780,10 @@ function coursesCard() {
     live.forEach(c => { const secs = j.sections.filter(k => k.course_id === c.id);
       body.appendChild(h("div", { class: "crs", id: "crs-" + c.id, style: "margin:10px 0 4px" }, h("div", { style: "display:flex;align-items:center;gap:8px" }, h("b", { style: "flex:1" }, "📘 " + c.name + (c.term ? " · " + c.term : "")),
         h("button", { class: "btn ghost small", id: "crs-edit-" + c.id, onclick: () => courseEditSheet(c) }, "Edit")),
-        secs.length ? secs.sort((a, b) => String(a.section || a.name).localeCompare(String(b.section || b.name))).map(secRow) : h("div", { class: "muted" }, "No sections yet. Open a class below and choose this course in its settings."))); });
+        secs.length ? h("div", { class: "shells" }, secs.sort((a, b) => String(a.section || a.name).localeCompare(String(b.section || b.name))).map(secRow)) : h("div", { class: "muted" }, "No sections yet. Open a class below and choose this course in its settings."))); });
     const loose = j.sections.filter(k => !k.course_id || !live.some(c => c.id === k.course_id));
-    if (loose.length) body.appendChild(h("div", { style: "margin-top:10px" }, h("b", {}, live.length ? "Classes not in a course" : "Your classes"), loose.map(secRow)));
+    if (loose.length) body.appendChild(h("div", { style: "margin-top:10px" }, h("b", {}, live.length ? "Classes not in a course" : "Your classes"), h("div", { class: "shells" }, loose.map(secRow))));
+    shellsLoad(j.sections.map(k => k.code)).then(() => document.querySelectorAll(".shell[data-code]").forEach(el => shellPaint(el, el.dataset.code)));
     if (!j.sections.length && !live.length) body.appendChild(h("p", { class: "muted" }, "No classes yet. Create your first class below."));
     if (arch.length) body.appendChild(h("details", { style: "margin-top:8px" }, h("summary", { class: "muted" }, "Archived courses (" + arch.length + ")"), arch.map(c => h("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, h("span", { style: "flex:1" }, c.name + (c.term ? " · " + c.term : "")),
       h("button", { class: "btn ghost small", id: "crs-restore-" + c.id, onclick: async () => { await courseCall({ action: "course_archive", id: c.id, restore: true }); render(); } }, "Restore")))));
@@ -10241,8 +10332,40 @@ VIEWS.about = function () {
 };
 
 /* ---------- 5.0 dashboards: separate instructor and student home screens ---------- */
+// 6.0: hold the mouse on (or tab to) a tool and a short explanation pops up
+const TOOL_TIPS = {
+  courses: "Your classes. Open one to find its homework, quizzes, grades, students, materials and every other course tool.",
+  canvas: "Link ChemFlip to Canvas so rosters, assignments and grades stay in step.",
+  settings: "Sync between devices, sounds, light or dark theme, text size and privacy.",
+  grades: "See what needs grading, open the gradebook and look at how the class is doing.",
+  assign: "Make homework, a quiz, an exam or a lab report, and set when it opens, is due and locks.",
+  deadlines: "Give one student, a group or the whole class more time on an assignment.",
+  test: "Build a timed quiz for the class or for teams from the chapters you pick.",
+  chapters: "Choose the practice chapters students should work on, with a note about when.",
+  announce: "Post a short message that appears on your students' home screens.",
+  progress: "Your roster with each student's accuracy, weak topics and quiz scores. Export to CSV.",
+  resources: "Share slides, worksheets and other files with this course.",
+  slides: "Build lecture slides, present them in class and download them as PowerPoint.",
+  qbank: "Browse every question in ChemFlip with its answer and worked solution.",
+  games: "Run a live quiz game on the projector while students answer on their phones.",
+  calendar: "One calendar of every opening, due and lock date.",
+  mock: "A timed practice exam built from the chapters you choose.",
+};
+const STU_TIPS = {
+  flash: "Flip through key terms and ideas. Mark the hard ones and pick up where you stopped.",
+  pq: "Answer questions one at a time with instant feedback and a worked explanation.",
+  assign: "Everything your instructor assigned: homework, quizzes, exams, due dates and your scores.",
+  practice: "Make your own quiz from any chapters and topics you want to review.",
+  mock: "A timed practice exam, like the real thing, from the chapters you choose.",
+  progress: "How much you have practiced, your accuracy by chapter and topic, and past quizzes.",
+  calendar: "Every due date, lock date and reminder for your class in one place.",
+  recs: "What to study next, based on the questions you have missed.",
+  games: "Chemistry arcade games, duels with friends and live class games.",
+  settings: "Sync between devices, sounds, light or dark theme, text size and privacy.",
+};
 function dashCard(id, icon, title, sub, onclick, badge) {
-  return h("button", { class: "dcard", id: "d-" + id, onclick }, h("span", { class: "di" }, ico(icon, 22)), h("span", { class: "dt" }, h("b", {}, title, badge ? h("span", { class: "dbadge" }, String(badge)) : null), h("span", { class: "muted" }, sub)));
+  const tip = TOOL_TIPS[id];
+  return h("button", { class: "dcard" + (tip ? " has-tip" : ""), id: "d-" + id, onclick, "data-tip": tip || null }, h("span", { class: "di" }, ico(icon, 22)), h("span", { class: "dt" }, h("b", {}, title, badge ? h("span", { class: "dbadge" }, String(badge)) : null), h("span", { class: "muted" }, sub)));
 }
 function pickClass(then) {
   const list = S.tclasses || [];
@@ -10483,24 +10606,16 @@ VIEWS.ihome = function () {
   const act = h("div", { class: "card ihpanel", id: "ih-activity" }, h("div", { class: "ihph" }, h("h3", {}, "Recent activity"), h("button", { class: "linkbtn", id: "ih-act-all", onclick: () => go("grades") }, "View all")));
   const actBody = h("div", { id: "ih-act-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Submissions from your students will show here."));
   act.appendChild(actBody); sideCol.appendChild(act);
-  const g = h("div", { class: "dash", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
-  [dashCard("grades", "chart", "Grades", "Submissions to review, gradebooks, analytics", () => go("grades"), S.grBadge || null),
-   dashCard("assign", "pen", "Create homework", "Homework, quizzes, exams and lab reports with open, due and lock dates", () => pickClass(toTab("graded"))),
-   dashCard("deadlines", "exam", "Deadlines & extensions", "Extend for a student, a group or the class", () => pickClass(toTab("graded"))),
-   dashCard("calendar", "cal", "Calendar", "Every class's due, lock and opening dates", () => go("calendar")),
-   dashCard("chapters", "book", "Assign chapters", "Practice chapters and a due note", () => pickClass(toTab("assign"))),
-   dashCard("test", "exam", "Create class quiz", "Class or team quiz from chosen chapters", () => pickClass(toTab("tests"))),
-   dashCard("progress", "users", "Student progress", "Accuracy, weak topics, quiz results, CSV", () => pickClass(toTab("students"))),
-   dashCard("announce", "info", "Class announcements", "Message shown on students' home screens", () => pickClass(toTab("assign"))),
-   dashCard("qbank", "book", "Question bank", "Browse every question with answers and solutions", () => go("qbank")),
-   dashCard("courses", "grid", "My courses", course().name + " · change course", courseSheet),
+  const g = h("div", { class: "dash tools", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
+  // 6.0 (Dr. Mo, 2026-11-29): the dashboard keeps only these; every other teaching tool is inside each course (open a course)
+  [dashCard("courses", "teach", "My courses", "Open a course for its homework, quizzes, grades, students and the other tools", () => go("teach")),
    dashCard("canvas", "canvas", "Canvas integration", "Connect ChemFlip to your Canvas course", () => go("canvasSetup")),
-   dashCard("games", "game", "Live class games", "Host a quiz game on the projector", () => go("games")),
-   dashCard("slides", "book", "Lecture slides", "Build, present and share editable PowerPoint decks", () => go("slides")),
    dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
   toolsArrange(g);
   mainCol.appendChild(h("div", { class: "dh", id: "inst-dash-h", style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, h("h3", { style: "margin:0" }, "Teaching tools"),
-    h("button", { class: "linkbtn", id: "tools-arrange", onclick: () => dashCustomize("tools") }, "Rearrange"))); mainCol.appendChild(g);
+    h("span", {}, h("button", { class: "linkbtn", id: "tools-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange"), " · ",
+      h("button", { class: "linkbtn", id: "tools-more", onclick: () => dashCustomize("tools") }, "Show or hide")))); mainCol.appendChild(g);
+  if (TA.edit) mainCol.insertBefore(h("p", { class: "muted", id: "tools-hint", style: "margin:0 0 6px;font-size:13px" }, "Drag the tools into the order you want, or use the arrows. Press Done when finished."), g);
   grid.appendChild(mainCol); grid.appendChild(sideCol); app.appendChild(grid);
   const row = h("div", { class: "ihrow" });
   const perf = h("div", { class: "card ihpanel", id: "ih-perf" }, h("div", { class: "ihph" }, h("h3", {}, "Class performance")), h("div", { id: "ih-perf-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Averages appear once students have graded work.")));
@@ -10611,6 +10726,7 @@ function studentDash(T) {
    (() => { const ri = recItems(); return dashCard("recs", "compass", "Study recommendations", ri.length ? "Start with: " + ri[0].t : "Answer a few questions to get suggestions", () => go("recs"), ri.length || null); })(),
    dashCard("games", "game", "Chemistry games", "Arcade, duels and class games", () => go("games")),
    dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
+  g.querySelectorAll(".dcard").forEach(c => { const tip = STU_TIPS[c.id.slice(2)]; if (tip) { c.dataset.tip = tip; c.classList.add("has-tip"); } });
   return h("div", {}, h("h3", { class: "dh" }, "My dashboard"), g);
 }
 /* ---------- 5.0 Phase J: progress, recommendations, calendar and reminders ----------
@@ -11204,9 +11320,66 @@ function dashApply() {
 // 6.0: instructors choose the order of their teaching tools (and can hide single tools); kept with the account like the rest.
 function toolsArrange(g) {
   const cards = [...g.children], ids = cards.map(c => c.id.replace(/^d-/, "")), order = (S.toolOrder || []).filter(id => ids.includes(id)).concat(ids.filter(id => !(S.toolOrder || []).includes(id)));
-  order.forEach(id => { const c = document.getElementById("d-" + id) || cards.find(x => x.id === "d-" + id); if (c) { g.appendChild(c); c.classList.toggle("dhide", (S.toolHide || []).includes(id)); } });
+  order.forEach(id => { const c = cards.find(x => x.id === "d-" + id); if (c) { g.appendChild(c); c.classList.toggle("dhide", (S.toolHide || []).includes(id)); } });
+  toolsDrag(g);
 }
-const TOOL_NAMES = { grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", calendar: "Calendar", chapters: "Assign chapters", test: "Create class quiz", progress: "Student progress", announce: "Class announcements", qbank: "Question bank", courses: "My courses", canvas: "Canvas integration", games: "Live class games", slides: "Lecture slides", settings: "Settings" };
+// 6.0: drag a teaching tool to a new place right on the dashboard. Mouse: drag it. Touch: press "Rearrange", then drag
+// (or use the arrows, which also work from the keyboard), then "Done". The order is saved at once and follows the account.
+const TA = { edit: false };
+function toolsSaveOrder(g) { const ids = [...g.children].map(c => c.id.replace(/^d-/, "")); S.toolOrder = ids.concat((S.toolOrder || []).filter(id => !ids.includes(id))); save(); }   // keeps the order of the tools in other places (dashboard / course page)
+function toolsDrag(g) {
+  let dragId = null;
+  [...g.children].forEach(c => {
+    c.draggable = true;
+    c.addEventListener("dragstart", e => { dragId = c.id; c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", c.id); } catch (x) {} });
+    c.addEventListener("dragend", () => { c.classList.remove("dragging"); dragId = null; });
+    c.addEventListener("dragover", e => { if (!dragId || dragId === c.id) return; e.preventDefault(); const d = document.getElementById(dragId); if (!d) return; const r = c.getBoundingClientRect(), after = (e.clientY - r.top) / r.height > 0.5 || ((e.clientY - r.top) / r.height > 0.25 && (e.clientX - r.left) / r.width > 0.5); g.insertBefore(d, after ? c.nextSibling : c); });
+    c.addEventListener("drop", e => { e.preventDefault(); toolsSaveOrder(g); toast("Tools rearranged"); });
+  });
+  g.addEventListener("dragover", e => { if (dragId) e.preventDefault(); });
+  if (TA.edit) toolsEditOn(g);
+}
+// The tools of one course (instructor), right in the course: each opens for this course, no "choose a class" step.
+function courseTools(c, TABS) {
+  const tab = k => () => { CLSTAB = Math.max(0, TABS.findIndex(x => x[0] === k)); render(); setTimeout(() => { const b = document.getElementById("ctab-" + k); if (b) b.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); };
+  const here = () => { S.cls = { code: c.code, name: c.name, role: "teacher" }; save(); };
+  const g = h("div", { class: "dash tools", id: "cls-tools", role: "group", "aria-label": "Course tools for " + c.name });
+  [dashCard("grades", "chart", "Grades", "Submissions to review, gradebook, analytics", () => { here(); go("grades"); }, S.grBadge || null),
+   dashCard("assign", "pen", "Create homework", "Homework, quizzes, exams and lab reports with open, due and lock dates", tab("graded")),
+   dashCard("deadlines", "exam", "Deadlines & extensions", "Extend for a student, a group or the class", tab("graded")),
+   dashCard("test", "exam", "Class quiz", "Class or team quiz from chosen chapters", tab("tests")),
+   dashCard("chapters", "book", "Assign chapters", "Practice chapters and a due note", tab("assign")),
+   dashCard("announce", "info", "Announcements", "Message shown on students' home screens", tab("assign")),
+   dashCard("progress", "users", "Students & progress", "Roster, accuracy, weak topics, quiz results, CSV", tab("students")),
+   dashCard("resources", "book", "Course materials", "Slides, worksheets and files for this course", () => { here(); go("res"); }),
+   dashCard("slides", "book", "Lecture slides", "Build, present and share editable PowerPoint decks", () => { here(); go("slides"); }),
+   dashCard("qbank", "book", "Question bank", "Browse every question with answers and solutions", () => go("qbank")),
+   dashCard("games", "game", "Live class games", "Host a quiz game on the projector", () => { here(); go("games"); }),
+   dashCard("calendar", "cal", "Calendar", "Due, lock and opening dates", () => go("calendar"))].forEach(x => g.appendChild(x));
+  toolsArrange(g);
+  return h("div", { id: "cls-tools-wrap" }, h("div", { class: "dh", style: "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0" }, h("h3", { style: "margin:0" }, "Course tools"),
+    h("span", {}, h("button", { class: "linkbtn", id: "ctools-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange"), " · ",
+      h("button", { class: "linkbtn", id: "ctools-more", onclick: () => dashCustomize("tools") }, "Show or hide"))),
+    TA.edit ? h("p", { class: "muted", id: "ctools-hint", style: "margin:0 0 6px;font-size:13px" }, "Drag the tools into the order you want, or use the arrows. Press Done when finished.") : null, g);
+}
+function toolsEditOn(g) {
+  g.classList.add("arranging");
+  const live = document.getElementById("tools-live") || document.body.appendChild(h("div", { class: "sr-only", "aria-live": "polite", id: "tools-live" }));
+  [...g.children].forEach(c => {
+    if (c._edit) return; c._edit = true; const id = c.id.replace(/^d-/, ""), name = (c.querySelector("b") || c).firstChild.textContent;
+    const mv = (k, ev) => { ev.stopPropagation(); ev.preventDefault(); const sib = k < 0 ? c.previousElementSibling : c.nextElementSibling; if (!sib) return; g.insertBefore(c, k < 0 ? sib : sib.nextSibling); toolsSaveOrder(g);
+      live.textContent = name + " moved to position " + ([...g.children].indexOf(c) + 1) + " of " + g.children.length; const b = c.querySelector(k < 0 ? ".ta-up" : ".ta-down"); if (b) b.focus(); };
+    c.appendChild(h("span", { class: "ta-btns" }, h("span", { class: "ta-up btn ghost small", role: "button", tabindex: "0", id: "ta-up-" + id, "aria-label": "Move " + name + " earlier", onclick: e => mv(-1, e), onkeydown: e => { if (e.key === "Enter" || e.key === " ") mv(-1, e); } }, "↑"),
+      h("span", { class: "ta-down btn ghost small", role: "button", tabindex: "0", id: "ta-down-" + id, "aria-label": "Move " + name + " later", onclick: e => mv(1, e), onkeydown: e => { if (e.key === "Enter" || e.key === " ") mv(1, e); } }, "↓")));
+    c._click = c.onclick; c.onclick = e => { e.preventDefault(); };
+    // touch and pen: drag with the finger
+    c.addEventListener("pointerdown", e => { if (!TA.edit || e.pointerType === "mouse" || e.target.closest(".ta-btns")) return; e.preventDefault(); c.setPointerCapture(e.pointerId); c.classList.add("dragging");
+      const move = ev => { const o = document.elementFromPoint(ev.clientX, ev.clientY); const over = o && o.closest(".dcard"); if (over && over.parentNode !== g) return; if (!over || over === c) return; const r = over.getBoundingClientRect(); g.insertBefore(c, (ev.clientY - r.top) / r.height > 0.5 ? over.nextSibling : over); };
+      const up = () => { c.classList.remove("dragging"); c.removeEventListener("pointermove", move); c.removeEventListener("pointerup", up); c.removeEventListener("pointercancel", up); toolsSaveOrder(g); };
+      c.addEventListener("pointermove", move); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); });
+  });
+}
+const TOOL_NAMES = { courses: "My courses", canvas: "Canvas integration", settings: "Settings", grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", test: "Class quiz", chapters: "Assign chapters", announce: "Announcements", progress: "Students & progress", resources: "Course materials", slides: "Lecture slides", qbank: "Question bank", games: "Live class games", calendar: "Calendar" };
 function dashCustomize(focus) {
   const who = isTeacher() ? "t" : "s", cur0 = ((S.dashHide || {})[who]) || [];
   sheet("dash-sheet", "Customize dashboard", (box, close) => {
@@ -11218,7 +11391,7 @@ function dashCustomize(focus) {
     if (who === "t") {   // order and show/hide each teaching tool: drag a row, or use the arrow buttons
       const ids = Object.keys(TOOL_NAMES); T = { order: (S.toolOrder || []).filter(id => ids.includes(id)).concat(ids.filter(id => !(S.toolOrder || []).includes(id))), on: {} };
       T.order.forEach(id => T.on[id] = !(S.toolHide || []).includes(id));
-      const sec = h("div", { id: "dc-tools", style: "margin-top:14px;border-top:1px solid var(--hair);padding-top:10px" }, h("b", {}, "Teaching tools: order"), h("p", { class: "muted", style: "font-size:13px;margin:2px 0 6px" }, "Drag a tool, or use the arrows. Untick a tool to hide it from the dashboard."));
+      const sec = h("div", { id: "dc-tools", style: "margin-top:14px;border-top:1px solid var(--hair);padding-top:10px" }, h("b", {}, "Teaching tools: order"), h("p", { class: "muted", style: "font-size:13px;margin:2px 0 6px" }, "Drag a tool, or use the arrows. Untick a tool to hide it. My courses, Canvas integration and Settings are on the dashboard; the other tools are inside each course."));
       const live = h("div", { class: "sr-only", "aria-live": "polite", id: "dc-tools-live" });
       const list = h("ol", { id: "dc-tool-list", style: "list-style:none;margin:0;padding:0" });
       let drag = null;
@@ -14305,6 +14478,9 @@ setTimeout(() => { if (S.profile) instRefresh(); }, 3500);
 setTimeout(() => { if (S.profile) actRefresh(); }, 3900);   // 5.0: course activation codes (kept for offline use until they end)   // 5.0: school licenses (once a day; kept for offline use until they end)   // 5.0: Student Activity and the notification bell
 if (S.asgDraft) { const cut = Date.now() - 30 * 864e5; Object.keys(S.asgDraft).forEach(k => { if (!S.asgDraft[k] || S.asgDraft[k].t < cut) delete S.asgDraft[k]; }); }   // device copies of graded answers older than 30 days
 if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (S.theme === "auto") applyTheme(); }); } catch (e) {}
+// 6.0 (Dr. Mo, 2026-11-29): refreshing the page keeps you signed in. The session is kept for this tab or app window only
+// (sessionStorage): closing ChemFlip, signing out, or the server ending the session (another device, password change) signs you out.
+if (authOn() && !AUTH) { try { const ss = JSON.parse(sessionStorage.getItem(KEY + "-sess") || "null"); if (ss && ss.token && ss.account && ss.account.sid) { enterAccount({ token: ss.token, account: ss.account }, false); HB_AT = 0; setTimeout(authCheck, 200); } } catch (e) { try { sessionStorage.removeItem(KEY + "-sess"); } catch (x) {} } }
 render();
 if (!authOn() && S.profile) warmUp();   // builds without sign-in: warm up right away (signed-in builds do it after sign-in)
 </script>
