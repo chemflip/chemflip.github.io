@@ -972,7 +972,7 @@ function renderSide() {
   // 5.0 (spec Part 18): My Courses | Flashcards | Practice Questions | Assignments | Quizzes & Exams | Lab Reports | My Grades | Calendar | Notifications, then the rest
   const mk = v === "myasg" ? (((stack[stack.length - 1] || {}).arg) || {}).kind || "" : null;
   g1.appendChild(navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }));
-  g1.appendChild(navItem("mycourses", "book", "My Courses", reset("mycourses"), { on: ["mycourses", "study"].includes(v) }));
+  g1.appendChild(navItem("mycourses", "book", "My Courses", reset("mycourses"), { on: ["mycourses", "study", "classes", "cls"].includes(v) }));
   g1.appendChild(navItem("flash", "book", "Flashcards", reset("flash"), { on: v === "flash" }));
   g1.appendChild(navItem("practice", "pen", "Practice Questions", reset("practice"), { on: v === "practice" || v === "chapter" }));
   g1.appendChild(navItem("myasg", "exam", "Homework", reset("myasg", { kind: "assignment" }), { on: mk === "assignment" || mk === "" }));
@@ -998,7 +998,7 @@ function renderSide() {
   side.appendChild(g1);
   const g2 = h("div", { class: "grp" });
   const T = isTeacher();
-  g2.appendChild(navItem("class", T ? "teach" : "users", T ? "Instructor dashboard" : (S.cls ? S.cls.name : "My class"), reset(T ? "teach" : "classes"), { on: ["teach", "classes", "cls", "newtest", "ctest", "student"].includes(v) }));
+  if (T) g2.appendChild(navItem("class", T ? "teach" : "users", T ? "Instructor dashboard" : (S.cls ? S.cls.name : "My class"), reset(T ? "teach" : "classes"), { on: ["teach", "classes", "cls", "newtest", "ctest", "student"].includes(v) }));
   g2.appendChild(navItem("prem", "gem", isPremium() ? "Premium" : "Get Premium", reset("premium"), { on: v === "premium" }));
   g2.appendChild(navItem("profile", "user", "My profile", reset("profile"), { on: v === "profile" }));
   g2.appendChild(navItem("settings", "gear", "Settings", reset("settings"), { on: v === "settings" }));
@@ -1195,7 +1195,7 @@ VIEWS.home = function () {
   const tile = (id, icon, label, fn) => h("button", { class: "tile", id, onclick: fn }, h("i", {}, ico(icon, 24)), label);
   const tiles = h("div", { class: "tiles" },
     tile("exam-btn", "exam", "Practice quiz", () => go("exam")), tile("mock-btn", "exam", "Mock exams", () => go("mock")), tile("review-all", "redo", "Review mistakes", () => startList("wrong")), tile("bm-btn", "mark", "Bookmarks", () => startList("bm")), tile("draw-btn", "pen", "Draw a structure", () => go("draw")),
-    tile("class-btn", T ? "teach" : "users", T ? "My classes" : "My class", () => go(T ? "teach" : "classes")));
+    tile("class-btn", T ? "teach" : "users", T ? "My classes" : "My courses", () => go(T ? "teach" : "mycourses")));
   if (isOrg()) { tiles.appendChild(tile("mech-btn", "pen", "Mechanisms", () => go("mechs"))); tiles.appendChild(tile("drills-btn", "calc", "Drills", () => go("drills"))); }
   else tiles.appendChild(tile("mech-btn", "calc", "Drills", () => go("drills")));
   [["feat-btn", "film", "What's inside", () => { FT.i = 0; FT.play = true; go("features"); }], ["games-btn", "game", "Games", () => go("games")], ["ref-btn", "book", "Reference", () => go("ref")],
@@ -3326,7 +3326,7 @@ const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CF
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2" || body.op === "jc") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
@@ -9813,9 +9813,14 @@ function enterClass(code, name) {
   syncScore().catch(() => {}); sfx("win"); toast("🎉 Welcome to " + name + "!"); stack = [{ view: "home" }]; go("cls", code);
 }
 async function joinByCode(code, msg) {
+  // 6.0 (Dr. Mo): one class per subject. If the student is already in a class for this class's subject, they leave that one first.
+  if (!isTeacher()) { try { const jc = await xCall({ op: "jc", code });
+    if (jc.conflict && !jc.already) { const sub = CFG.courses.find(c => c.id === jc.course);
+      msg.textContent = "You're already in " + jc.conflict.name + " for " + (sub ? sub.name : "this subject") + ". You can be in one class per subject: leave " + jc.conflict.name + " first (My courses → open it → Leave class), then join " + jc.name + "."; sfx("bad"); return; } }
+    catch (e) { if (e.status === 404) { sfx("bad"); msg.textContent = "❌ No class with that code."; return; } } }
   try {
     const r = await courseCall({ action: "join", code, name: S.profile.name, avatar: myAv(), school: S.profile.school, stu_id: (S.profile.sid || "").trim(), email: (S.profile.email || "") });
-    if (r.status === "member") { enterClass(code, r.name); return; }
+    if (r.status === "member") { S.myCls = null; enterClass(code, r.name); return; }   // 6.0: re-read my classes (with their subjects) next time
     S.joinCode = null; save();
     if (r.status === "pending") { sfx("ok"); msg.textContent = "📨 Request sent. Your instructor will approve it; you'll see the class here once they do."; render(); return; }
     if (r.status === "rejected") { msg.textContent = "Your instructor didn't approve the last request. Check the code with them, or ask again tomorrow."; return; }
