@@ -1007,7 +1007,7 @@ function renderSide() {
   side.appendChild(g2);
   }
   const T = T0;
-  side.appendChild(h("button", { class: "nv", id: "nav-mode", onclick: modeSheet, style: "margin-top:auto;font-size:13px" }, ico(T ? "teach" : "school", 16), h("span", {}, (T ? "Instructor" : "Student") + " mode · switch")));
+  if (canSwitchMode()) side.appendChild(h("button", { class: "nv", id: "nav-mode", onclick: modeSheet, style: "margin-top:auto;font-size:13px" }, ico(T ? "teach" : "school", 16), h("span", {}, (T ? "Instructor" : "Student") + " mode · switch")));
 }
 // App Mode: Student | Instructor (approved design). Instructor mode still needs a verified instructor; the server checks every instructor action.
 // Approved design: a purple banner with the page name at the top of the main screens (decorative flasks drawn here, original artwork)
@@ -1026,6 +1026,9 @@ function pageHero(v) {
   const b = h("section", { class: "pghero", id: "pghero", "aria-label": title }, h("span", { class: "pi" }, ico(hd[0], 26)), h("div", { class: "ph-t" }, h("div", { class: "ph-h", "aria-hidden": "true" }, title), h("p", {}, hd[1])));
   b.insertAdjacentHTML("beforeend", HERO_ART); app.insertBefore(b, app.firstChild); document.body.classList.add("hashero");
 }
+// 6.0 (Dr. Mo): students and instructors use two separate apps. The account type is chosen at sign-up; only the owner
+// (administrator sign-in) keeps the Student/Instructor switch, to check both apps.
+function canSwitchMode() { return typeof adminHint === "function" && adminHint(); }
 function setMode(v) {
   if (!S.profile || v === (isTeacher() ? "instructor" : "student")) return;
   if (v === "instructor" && !eduOk()) { eduSheet(); return; }
@@ -1033,7 +1036,7 @@ function setMode(v) {
 }
 function renderAppMode() {
   const box = document.getElementById("appmode"); if (!box) return; box.innerHTML = "";
-  if (!S.profile || cur().view === "onboard") return;
+  if (!S.profile || cur().view === "onboard" || !canSwitchMode()) return;
   const T = isTeacher(), sw = h("span", { class: "am" });
   [["student", "Student", "school"], ["instructor", "Instructor", "teach"]].forEach(([v, t, ic]) => { const on = v === "instructor" ? T : !T;
     sw.appendChild(h("button", { id: "appmode-" + v, class: on ? "on" : "", "aria-pressed": on ? "true" : "false", title: v === "instructor" && !eduOk() ? "Instructor mode needs a verified instructor email" : t + " mode", onclick: () => setMode(v) }, ico(ic, 15), " " + t)); });
@@ -1079,10 +1082,12 @@ VIEWS.onboard = function (edit) {
   document.getElementById("title").textContent = edit ? "Edit profile" : "Welcome 👋";
   if (!edit) app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, CFG.kicker), h("h2", {}, "Welcome to " + CFG.title + " 🎉"), h("div", { class: "muted" }, "Set up your profile so your results show your name and school when you share them. Everything stays on this device.")));
   const card = h("div", { class: "card" });
-  card.appendChild(h("b", {}, "I am…"));
+  if (!p.role && S.pendingRole) p.role = S.pendingRole;
+  if ((S.pendingRole || (edit && p.role)) && !canSwitchMode()) card.appendChild(h("p", { id: "role-fixed", style: "margin:0 0 12px" }, h("b", {}, "Account type: "), p.role === "instructor" ? "👩‍🏫 Instructor" : "🎓 Student"));
+  else { card.appendChild(h("b", {}, "I am…"));
   const rs = h("div", { class: "seg", style: "margin:6px 0 14px" });
   [["student", "🎓 A student"], ["instructor", "👩‍🏫 An instructor"]].forEach(([v, t]) => rs.appendChild(h("button", { class: (p.role || "student") === v ? "on" : "", id: "role-" + v, onclick: () => { p.role = v; rs.querySelectorAll("button").forEach(b => b.className = b.id === "role-" + v ? "on" : ""); } }, t)));
-  card.appendChild(rs);
+  card.appendChild(rs); }
   card.appendChild(h("b", {}, "Pick an avatar"));
   const avs = h("div", { class: "avs", style: "margin-top:6px" });
   ["🧪", "⚗️", "🧬", "🔬", "👩‍🔬", "👨‍🔬", "🧑‍🎓", "🚀", "🌟", "🦉", "🐼", "🔥"].forEach(a => avs.appendChild(h("button", { class: p.avatar === a ? "on" : "", onclick: e => { p.avatar = a; avs.querySelectorAll("button").forEach(b => b.className = b.textContent === a ? "on" : ""); } }, a)));
@@ -1139,7 +1144,7 @@ VIEWS.home = function () {
       h("div", { style: "min-width:0" }, h("h2", {}, greet() + (first ? ", " + first : "")),
         h("div", { class: "sub" }, CFG.courses.length > 1 ? h("button", { class: "coursebtn", id: "course-switch", onclick: courseSheet }, course().name + " · Change") : h("span", {}, course().name),
           h("span", {}, mastered + " of " + chs.length + " chapters mastered"),
-          h("button", { class: "coursebtn", id: "mode-switch", title: "Switch between student and instructor mode", onclick: modeSheet }, (T ? "Instructor" : "Student") + " mode")))),
+          canSwitchMode() ? h("button", { class: "coursebtn", id: "mode-switch", title: "Switch between student and instructor mode", onclick: modeSheet }, (T ? "Instructor" : "Student") + " mode") : null))),
     h("dl", {}, h("div", { class: "stat" }, h("dt", {}, "Answered"), h("dd", {}, String(done))),
       h("div", { class: "stat" }, h("dt", {}, "Accuracy"), h("dd", {}, pct(ok, done) + "%")),
       h("div", { class: "stat" }, h("dt", {}, "Day streak"), h("dd", { class: "streak" }, String(st))),
@@ -1203,7 +1208,7 @@ VIEWS.home = function () {
    ["about-btn", "info", "About & tips", () => go("about")], ["schools-btn", "school", "Compare schools", () => go("schools")], ["share-btn", "share", "Share progress", () => shareProgress()],
    ["tour-btn", "compass", "App tour", () => startTour()], ["review-btn", "star", "Rate & review", () => reviewSheet()]].forEach(a => tiles.appendChild(tile(...a)));
   app.appendChild(tiles);
-  app.appendChild(h("div", { class: "card", id: "invite-card", style: "display:flex;gap:14px;align-items:center;margin-top:18px" },
+  if (T) app.appendChild(h("div", { class: "card", id: "invite-card", style: "display:flex;gap:14px;align-items:center;margin-top:18px" },   // 6.0: invitations are for instructors, not students
     h("span", { style: "color:var(--teal)" }, ico("gift", 26)), h("div", { style: "flex:1" }, h("b", {}, "Invite a friend, get 50% off"), h("div", { class: "muted", style: "font-size:13px" }, S.refHalf ? "Your 50% reward is unlocked." : "When a friend joins ChemFlip with your invite code, you get 50% off your first course.")),
     h("button", { class: "btn small", id: "invite-btn", onclick: inviteFriendsSheet }, "Invite")));
   app.appendChild(h("div", { class: "h-desk", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, h("button", { class: "btn ghost small", id: "share-btn2", onclick: () => shareProgress() }, "Share progress"), h("button", { class: "btn ghost small", id: "schools-btn2", onclick: () => go("schools") }, "Compare schools"),
@@ -2377,7 +2382,6 @@ const FEAT = [
   { big: "👩‍🏫", t: "Classes for instructors", s: "Verified instructors run their own classes.", pts: ["🔑 Class codes for students", "🏆 Live leaderboards", "🧾 Class quizzes and student progress"] },
   { big: "🎓", t: "Works inside Canvas", s: "Your instructor picks the chapters; you open ChemFlip from your course.", pts: ["🔗 Canvas LMS (LTI 1.3)", "📚 Chapters chosen for your class", "📱 Phone, tablet, computer"] },
   { big: "🔄", t: "Your progress, everywhere", s: "Stats, badges and streaks sync across your devices.", pts: ["📈 Progress for every chapter", "📤 Share it with your instructor or study group"] },
-  { big: "🎁", t: "Invite friends, save 50%", s: "Share your invite code. When a friend joins, you get 50% off your first course.", pts: [] },
   { big: "💎", t: "Simple pricing", s: "Start free. Unlock full courses when you're ready.", pts: ["One course: $5.99/month or $59.99/year", "Each extra course: +$3/month or +$25/year", "🔑 Instructor access codes work too"] },
   { big: "💻📱", t: "Everywhere you study", s: "Windows, Mac, Android, iPhone and the web at chemflip.org.", pts: ["🌙 Dark mode", "🎵 Music and sounds you can turn off"] },
   { bg: "linear-gradient(160deg,#156082,#0E2841)", big: "🚀", t: "You're ready!", s: "Pick a chapter and flip into chemistry.", pts: [] }];
@@ -8903,6 +8907,10 @@ function renderAuth() {
     const uh = h("small", { class: "muted", id: "su-user-hint" }, "3 to 24 letters or numbers, starting with a letter. Others may see it.");
     let ut = null; u.addEventListener("input", () => { clearTimeout(ut); ut = setTimeout(async () => { if (u.value.trim().length < 3) return; try { const j = await authFetch({ action: "username", username: u.value.trim() }); uh.textContent = j.ok ? "✅ Available" : "❌ " + j.why; } catch (e) {} }, 400); });
     const em = h("input", { class: "field", id: "su-email", type: "email", autocomplete: "email", value: d.email || "" });
+    // 6.0: student or instructor (decides which version of ChemFlip this account uses)
+    const roleSeg = h("div", { class: "seg", id: "su-role", role: "radiogroup", "aria-labelledby": "su-role-l", style: "margin:4px 0 10px" });
+    [["student", "🎓 I'm a student"], ["instructor", "👩‍🏫 I'm an instructor"]].forEach(([v, tl]) => roleSeg.appendChild(h("button", { type: "button", id: "su-role-" + v, role: "radio", "aria-checked": String(d.role === v), class: d.role === v ? "on" : "", onclick: () => { keep(); d.role = v; render(); } }, tl)));
+    box.appendChild(h("div", { class: "authf" }, h("span", { id: "su-role-l" }, "Are you a student or an instructor?"), roleSeg));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Your name"), name));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Username"), u, uh));
     box.appendChild(pwField("su-pw", "Password (choose 9 digits)", "new-password"));
@@ -8910,9 +8918,11 @@ function renderAuth() {
     box.appendChild(h("p", { class: "muted", style: "font-size:12.5px;margin:2px 0 8px" }, "Avoid easy ones like 123456789 or repeated digits; ChemFlip won't accept them."));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Email (for your code and to reset your password)"), em, h("small", { class: "muted" }, "Any email you can open. School systems sometimes hold mail from new senders; a personal email works too.")));
     const keep = () => { d.name = name.value.trim(); d.user = u.value.trim(); d.email = em.value.trim(); d.pw = document.getElementById("su-pw").value; d.pw2 = document.getElementById("su-pw2").value; };
+    setTimeout(() => { const a = document.getElementById("su-pw"), b2 = document.getElementById("su-pw2"); if (a && d.pw && !a.value) a.value = d.pw; if (b2 && d.pw2 && !b2.value) b2.value = d.pw2; }, 0);   // keep typed passwords when the screen redraws
     if (!d.sent) {
       box.appendChild(msg);
       box.appendChild(h("button", { class: "btn gold wide", id: "su-send", disabled: AUTHV.busy, onclick: async () => { keep();
+        if (!d.role) { AUTHV.msg = "Choose whether you're a student or an instructor."; render(); return; }
         if (!d.name || !d.user || !d.email) { AUTHV.msg = "Fill in your name, a username and your email."; render(); return; }
         if (!/^\d{9}$/.test(d.pw) || d.pw !== d.pw2) { AUTHV.msg = d.pw !== d.pw2 ? "The two passwords don't match." : "The password must be exactly 9 digits."; render(); return; }
         AUTHV.busy = true; render();
@@ -8926,7 +8936,8 @@ function renderAuth() {
         if (d.pw !== d.pw2) { AUTHV.msg = "The two passwords don't match."; render(); return; }
         AUTHV.busy = true; render();
         try { const j = await authFetch({ action: "signup", name: d.name, username: d.user, password: d.pw, email: d.email, code: code.value.trim(), legacy_sid: LEG.sid || undefined, legacy_key: LEG.dkey || undefined });
-          AUTHV.busy = false; AUTHV.data = {}; toast("🎉 Welcome to ChemFlip, " + d.name.split(" ")[0] + "! Your ID code is " + j.account.id_code + "."); enterAccount(j, j.kept); }
+          const role = d.role; AUTHV.busy = false; AUTHV.data = {}; toast("🎉 Welcome to ChemFlip, " + d.name.split(" ")[0] + "! Your ID code is " + j.account.id_code + "."); enterAccount(j, j.kept);
+          S.pendingRole = role; if (S.profile) { S.profile.role = role; } save(); render(); }
         catch (e) { AUTHV.busy = false; AUTHV.msg = e.message; render(); } } }, AUTHV.busy ? "Creating…" : "Create my account"));
       box.appendChild(h("button", { class: "linkbtn", id: "su-resend", onclick: () => { d.sent = false; keep(); render(); } }, "Change the email or send a new code"));
     }
@@ -10776,7 +10787,7 @@ VIEWS.ihome = function () {
     h("div", { style: "display:flex;gap:14px;align-items:center;min-width:0" }, h("button", { class: "avbtn av", onclick: () => go("onboard", true), "aria-label": "Edit profile" }, avi(p.photo || p.avatar, true)),
       h("div", { style: "min-width:0" }, h("h2", {}, greet() + (first ? ", " + first : "")),
         h("div", { class: "sub" }, h("span", { class: "chip ok", id: "inst-verified" }, "Verified instructor · " + ((S.edu && S.edu.email) || "")),
-          h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Instructor mode"))))));
+          canSwitchMode() ? h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Instructor mode") : null)))));
   { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
   const list = S.tclasses || [];
   // 5.0 redesign part 2 (approved mockups 08/14): stat row, My Courses with averages, teaching tools, performance, deadlines, activity, needs attention.
@@ -14751,7 +14762,11 @@ VIEWS.settings = function () {
   if (OWNER && adminHint()) app.appendChild(h("div", { class: "card", id: "owner-card" }, h("b", {}, "🛠️ Owner tools"), h("p", { class: "muted" }, "For the app owner: edit questions, prices and messages, and publish one update to every version."), h("button", { class: "btn sec2", id: "owner-btn", onclick: () => go("owner") }, "Open owner tools")));
   const cmpSeg = h("div", { class: "seg" }); [[true, "✅ Include my results"], [false, "🚫 Don't include"]].forEach(([v2, t]) => cmpSeg.appendChild(h("button", { class: ((S.profile || {}).compare !== false) === v2 ? "on" : "", id: "cmp-" + v2, onclick: async () => { S.profile.compare = v2; save(); if (!v2 && DB) { try { await DB.del("school_scores", "sid=eq." + sid()); } catch (e) {} } render(); } }, t)));
   app.appendChild(h("div", { class: "card" }, h("b", {}, "🏫 School comparisons"), h("p", { class: "muted" }, "Your accuracy and number of questions count toward your school's average (no name is shown)."), cmpSeg));
-  app.appendChild(h("div", { class: "card" }, h("b", {}, "👤 Mode"), h("p", { class: "muted" }, "You are using " + (isTeacher() ? "👩‍🏫 Instructor mode." : "🎓 Student mode.")), h("button", { class: "btn sec2", id: "settings-mode", onclick: modeSheet }, "Switch mode")));
+  { const ins = S.profile && S.profile.role === "instructor";
+    app.appendChild(h("div", { class: "card", id: "acct-type" }, h("b", {}, "👤 Account type"), h("p", { class: "muted" }, "This is " + (ins ? "an 👩‍🏫 instructor" : "a 🎓 student") + " account" + (ins && !eduOk() ? " (waiting for instructor verification)" : "") + ". Students and instructors use separate versions of ChemFlip."),
+      canSwitchMode() ? h("button", { class: "btn sec2", id: "settings-mode", onclick: modeSheet }, "Switch mode (owner)") :
+      h("button", { class: "btn ghost small", id: "acct-type-change", onclick: () => confirmBox(ins ? "Change to a student account?" : "Change to an instructor account?", ins ? "You'll see the student version of ChemFlip. Your classes stay; you can change back here." : "Instructor accounts need a verified school email. You'll see the instructor version once it's verified.", () => {
+        if (!ins && !eduOk()) { S.profile.role = "instructor"; save(); setTimeout(eduSheet, 250); render(); return; } S.profile.role = ins ? "student" : "instructor"; save(); stack = [{ view: "home" }]; render(); toast("Account type changed"); }, "Change") }, "My account type is wrong"))); }
   const card = h("div", { class: "card" }, h("b", {}, "🎨 Appearance"));
   const seg = h("div", { class: "seg" }); [["auto", "Automatic"], ["light", "☀️ Light"], ["dark", "🌙 Dark"]].forEach(([v, t]) => seg.appendChild(h("button", { class: S.theme === v ? "on" : "", id: "theme-" + v, onclick: () => { S.theme = v; save(); render(); } }, t)));
   card.appendChild(seg);
