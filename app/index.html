@@ -10496,8 +10496,11 @@ VIEWS.ihome = function () {
    dashCard("courses", "grid", "My courses", course().name + " · change course", courseSheet),
    dashCard("canvas", "canvas", "Canvas integration", "Connect ChemFlip to your Canvas course", () => go("canvasSetup")),
    dashCard("games", "game", "Live class games", "Host a quiz game on the projector", () => go("games")),
+   dashCard("slides", "book", "Lecture slides", "Build, present and share editable PowerPoint decks", () => go("slides")),
    dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
-  mainCol.appendChild(h("h3", { class: "dh" }, "Teaching tools")); mainCol.appendChild(g);
+  toolsArrange(g);
+  mainCol.appendChild(h("div", { class: "dh", id: "inst-dash-h", style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, h("h3", { style: "margin:0" }, "Teaching tools"),
+    h("button", { class: "linkbtn", id: "tools-arrange", onclick: () => dashCustomize("tools") }, "Rearrange"))); mainCol.appendChild(g);
   grid.appendChild(mainCol); grid.appendChild(sideCol); app.appendChild(grid);
   const row = h("div", { class: "ihrow" });
   const perf = h("div", { class: "card ihpanel", id: "ih-perf" }, h("div", { class: "ihph" }, h("h3", {}, "Class performance")), h("div", { id: "ih-perf-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Averages appear once students have graded work.")));
@@ -11198,13 +11201,44 @@ function dashApply() {
     const prev = e.previousElementSibling; if (prev && (prev.classList.contains("dh") || prev.id === id + "-h")) prev.classList.toggle("dhide", off);
     const head = document.getElementById(id + "-h"); if (head) head.classList.toggle("dhide", off); });
 }
-function dashCustomize() {
+// 6.0: instructors choose the order of their teaching tools (and can hide single tools); kept with the account like the rest.
+function toolsArrange(g) {
+  const cards = [...g.children], ids = cards.map(c => c.id.replace(/^d-/, "")), order = (S.toolOrder || []).filter(id => ids.includes(id)).concat(ids.filter(id => !(S.toolOrder || []).includes(id)));
+  order.forEach(id => { const c = document.getElementById("d-" + id) || cards.find(x => x.id === "d-" + id); if (c) { g.appendChild(c); c.classList.toggle("dhide", (S.toolHide || []).includes(id)); } });
+}
+const TOOL_NAMES = { grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", calendar: "Calendar", chapters: "Assign chapters", test: "Create class quiz", progress: "Student progress", announce: "Class announcements", qbank: "Question bank", courses: "My courses", canvas: "Canvas integration", games: "Live class games", slides: "Lecture slides", settings: "Settings" };
+function dashCustomize(focus) {
   const who = isTeacher() ? "t" : "s", cur0 = ((S.dashHide || {})[who]) || [];
   sheet("dash-sheet", "Customize dashboard", (box, close) => {
     box.appendChild(h("p", { class: "muted", style: "margin:0 0 8px" }, "Choose what your dashboard shows. Everything stays available from the menu."));
     const cbs = DASH_PARTS[who].map(([id, label]) => { const c = h("input", { type: "checkbox", id: "dc-" + id }); c.checked = !cur0.includes(id); box.appendChild(h("label", { class: "check", for: "dc-" + id }, c, h("span", {}, label))); return [id, c]; });
     box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost", id: "dc-all", onclick: () => cbs.forEach(([, c]) => c.checked = true) }, "Show everything"),
-      h("button", { class: "btn", id: "dc-save", onclick: () => { S.dashHide = Object.assign({}, S.dashHide || {}, { [who]: cbs.filter(([, c]) => !c.checked).map(([id]) => id) }); save(); close(); dashApply(); toast("Dashboard updated"); } }, "Save")));
+      h("button", { class: "btn", id: "dc-save", onclick: () => { S.dashHide = Object.assign({}, S.dashHide || {}, { [who]: cbs.filter(([, c]) => !c.checked).map(([id]) => id) }); if (T) { S.toolOrder = T.order.slice(); S.toolHide = T.order.filter(id => !T.on[id]); } save(); close(); if (T) render(); else dashApply(); toast("Dashboard updated"); } }, "Save")));
+    let T = null;
+    if (who === "t") {   // order and show/hide each teaching tool: drag a row, or use the arrow buttons
+      const ids = Object.keys(TOOL_NAMES); T = { order: (S.toolOrder || []).filter(id => ids.includes(id)).concat(ids.filter(id => !(S.toolOrder || []).includes(id))), on: {} };
+      T.order.forEach(id => T.on[id] = !(S.toolHide || []).includes(id));
+      const sec = h("div", { id: "dc-tools", style: "margin-top:14px;border-top:1px solid var(--hair);padding-top:10px" }, h("b", {}, "Teaching tools: order"), h("p", { class: "muted", style: "font-size:13px;margin:2px 0 6px" }, "Drag a tool, or use the arrows. Untick a tool to hide it from the dashboard."));
+      const live = h("div", { class: "sr-only", "aria-live": "polite", id: "dc-tools-live" });
+      const list = h("ol", { id: "dc-tool-list", style: "list-style:none;margin:0;padding:0" });
+      let drag = null;
+      const draw = (focusId, dir) => { list.innerHTML = "";
+        T.order.forEach((id, i) => { const cb = h("input", { type: "checkbox", id: "dct-" + id, onchange: e => { T.on[id] = e.target.checked; } }); cb.checked = T.on[id];
+          const mv = k => { const j = i + k; if (j < 0 || j >= T.order.length) return; [T.order[i], T.order[j]] = [T.order[j], T.order[i]]; draw(id, k); live.textContent = TOOL_NAMES[id] + " moved to position " + (j + 1) + " of " + T.order.length; };
+          const li = h("li", { id: "dct-row-" + id, draggable: "true", style: "display:flex;align-items:center;gap:8px;padding:6px 8px;margin:4px 0;border:1px solid var(--hair);border-radius:10px;background:var(--card);cursor:grab",
+            ondragstart: e => { drag = id; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", id); } catch (x) {} },
+            ondragover: e => { e.preventDefault(); }, ondrop: e => { e.preventDefault(); if (!drag || drag === id) return; const a = T.order.indexOf(drag); T.order.splice(a, 1); T.order.splice(T.order.indexOf(id) + (a <= i ? 1 : 0), 0, drag); drag = null; draw(); } },
+            h("span", { "aria-hidden": "true", style: "color:var(--grey)" }, "⠿"), h("span", { class: "muted", style: "width:22px;text-align:right" }, String(i + 1)), cb,
+            h("label", { for: "dct-" + id, style: "flex:1" }, TOOL_NAMES[id]),
+            h("button", { class: "btn ghost small", id: "dct-up-" + id, "aria-label": "Move " + TOOL_NAMES[id] + " up", disabled: i === 0, onclick: () => mv(-1) }, "↑"),
+            h("button", { class: "btn ghost small", id: "dct-down-" + id, "aria-label": "Move " + TOOL_NAMES[id] + " down", disabled: i === T.order.length - 1, onclick: () => mv(1) }, "↓"));
+          list.appendChild(li); });
+        if (focusId) { const b = document.getElementById((dir < 0 ? "dct-up-" : "dct-down-") + focusId); const alt = document.getElementById((dir < 0 ? "dct-down-" : "dct-up-") + focusId); (b && !b.disabled ? b : alt).focus(); } };
+      draw();
+      sec.append(list, live, h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "dct-reset", onclick: () => { T.order = Object.keys(TOOL_NAMES); T.order.forEach(id => T.on[id] = true); draw(); } }, "Default order")));
+      box.insertBefore(sec, box.lastChild);
+      if (focus === "tools") setTimeout(() => { sec.scrollIntoView({ block: "start" }); const f = document.getElementById("dct-up-" + T.order[1]); if (f) f.focus(); }, 60);
+    }
   });
 }
 function suFill() {
