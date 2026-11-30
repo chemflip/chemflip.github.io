@@ -569,6 +569,35 @@ header.top{background:var(--side)}
 .dhide{display:none!important}
 
 .annpick{border:1px solid var(--hair);border-radius:12px;padding:6px 10px;margin:8px 0}.annpick legend{font-weight:600;font-size:13px;padding:0 4px}
+
+/* 6.0 student dashboard (Dr. Mo's design) */
+.sh2-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+@media (max-width:1100px){.sh2-grid{grid-template-columns:1fr}}
+.sh2-main>*+*{margin-top:12px}.sh2-side>*+*{margin-top:14px}
+.sh2-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:130px;padding:22px 26px;border-radius:20px;background:linear-gradient(110deg,#F6F1FF 0%,#EFE6FF 55%,#E3D3FF 100%);overflow:hidden;color:#1E1442}
+.sh2-hero h2{font-size:clamp(24px,3vw,34px);margin:0;font-weight:800;letter-spacing:-.5px;color:#1E1442}.sh2-hero p{margin:6px 0 0;font-size:17px;color:#3D3566}
+.sh2-hero-art svg{display:block;max-width:100%;height:auto}@media (max-width:600px){.sh2-hero-art{display:none}}
+[data-theme=dark] .sh2-hero{background:linear-gradient(110deg,#2A1F4D,#3A2A6B);color:#F4F0FF}[data-theme=dark] .sh2-hero h2,[data-theme=dark] .sh2-hero p{color:#F4F0FF}
+.sh2-sech{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px}.sh2-sech h3{margin:0;font-size:19px}.sh2-sech h3:focus{outline:none}
+.sh2-courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sh2-course{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:14px 12px 12px;border-radius:16px;border:2px solid transparent;background:var(--bg);color:#1A1A2E;cursor:pointer;font:inherit;box-shadow:0 1px 3px rgba(30,20,70,.08)}
+.sh2-course .sh2-ci{color:var(--fg);margin-bottom:4px}.sh2-course b{font-size:16px;line-height:1.2}.sh2-cl{font-size:13px;color:#3F3F55}
+.sh2-course.on{border-color:var(--fg);box-shadow:0 4px 14px rgba(30,20,70,.16)}.sh2-course:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.sh2-cbar{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px}.sh2-ctrack,.sh2-ptrack{flex:1;height:7px;border-radius:99px;background:rgba(30,20,70,.1);overflow:hidden;display:block}.sh2-ctrack i{display:block;height:100%;background:var(--bar);border-radius:99px}.sh2-cp{font-weight:700;font-size:13px}
+.sh2t.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.sh2t .dcard{align-items:center;padding:14px 44px 14px 14px;position:relative;min-height:84px}.sh2t .dcard .di{width:54px;height:54px;border-radius:14px;flex:0 0 54px;display:flex;align-items:center;justify-content:center}
+.sh2t .dcard:not(.arranging)::before{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:rgba(124,58,237,.1);color:#6D28D9;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;line-height:1}
+.sh2t .dcard .dt b{font-size:16.5px}
+.sh2-cont{padding:0;overflow:hidden}.sh2-cbanner{line-height:0}.sh2-cbody{padding:12px 16px 16px}.sh2-cbody h3{margin:0 0 8px;font-size:17px}
+.sh2-crow{display:flex;align-items:center;gap:12px}.sh2-cch{display:block;font-size:15.5px}.sh2-cprog{display:flex;align-items:center;gap:8px;margin-top:6px}.sh2-cprog .sh2-ptrack i,.sh2-plist .sh2-ptrack i{display:block;height:100%;border-radius:99px;background:#7C3AED}
+.sh2-play{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:0;background:#7C3AED;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}.sh2-play:focus-visible{outline:3px solid #7C3AED;outline-offset:3px}
+.sh2-ph{display:flex;justify-content:space-between;align-items:center}.sh2-ph h3{margin:0;font-size:17px}
+.sh2-pbody{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}.sh2-ring{color:var(--ink);flex:0 0 auto}
+.sh2-plist{list-style:none;margin:0;padding:0;flex:1;min-width:170px}.sh2-plist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13.5px;margin:8px 0}.sh2-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px}.sh2-pn{flex:1 1 0;min-width:0}.sh2-plist b{flex:0 0 38px;text-align:right}.sh2-plist .sh2-ptrack{order:3;flex:1 0 calc(100% - 17px);margin-left:17px;min-width:0}
+.sh2-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px;margin-top:20px;padding:16px;border-radius:18px;background:linear-gradient(180deg,#F7F3FF,#F1EAFF)}
+.sh2-sf{display:flex;gap:10px;align-items:center;padding:6px 10px}.sh2-sf+.sh2-sf{border-left:1px solid rgba(124,58,237,.15)}.sh2-si{color:#6D28D9;flex:0 0 30px}.sh2-sf b{display:block;font-size:14.5px;color:#1E1442}.sh2-sf span{font-size:12.5px;color:#3D3566}
+@media (max-width:700px){.sh2-sf+.sh2-sf{border-left:0}}
+[data-theme=dark] .sh2-strip{background:#241B40}[data-theme=dark] .sh2-sf b,[data-theme=dark] .sh2-sf span{color:#EEE8FF}[data-theme=dark] .sh2-course{color:#1A1A2E}
 </style>
 </head>
 <body>
@@ -858,7 +887,7 @@ function render() {
   document.getElementById("back").style.display = stack.length > 1 ? "" : "none";
   const prem = isPremium(); const pl = document.getElementById("plan"); pl.textContent = prem ? (trialLeft() > 0 && !S.prem ? "Trial · " + trialLeft() + " days" : "Premium") : "Free"; pl.className = "badge" + (prem ? "" : " free");
   document.getElementById("title").textContent = v.view === "home" ? CFG.short : (VIEW_TITLES[v.view] || CFG.short);
-  document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view;
+  document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view; if (v.view !== "home") document.body.classList.remove("sh2");
   if (OFFLINE && NEED_NET.has(v.view)) offNeedNet(); else VIEWS[v.view](v.arg);
   if (OFFLINE) offBar();
   renderSide(); renderAppMode();
@@ -973,28 +1002,18 @@ function renderSide() {
   const mk = v === "myasg" ? (((stack[stack.length - 1] || {}).arg) || {}).kind || "" : null;
   g1.appendChild(navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }));
   g1.appendChild(navItem("mycourses", "book", "My Courses", reset("mycourses"), { on: ["mycourses", "study", "classes", "cls"].includes(v) }));
+  // 6.0 (Dr. Mo's design): a short student menu; homework, quizzes, grades, labs, materials, messages and groups are inside each course
   g1.appendChild(navItem("flash", "book", "Flashcards", reset("flash"), { on: v === "flash" }));
   g1.appendChild(navItem("practice", "pen", "Practice Questions", reset("practice"), { on: v === "practice" || v === "chapter" }));
-  g1.appendChild(navItem("myasg", "exam", "Homework", reset("myasg", { kind: "assignment" }), { on: mk === "assignment" || mk === "" }));
-  g1.appendChild(navItem("myasg-quiz", "exam", "Quizzes", reset("myasg", { kind: "quiz" }), { on: mk === "quiz" }));
-  g1.appendChild(navItem("myasg-exam", "exam", "Exams", reset("myasg", { kind: "exam" }), { on: mk === "exam" || mk === "qe" }));
-  g1.appendChild(navItem("myasg-lab", "pen", "Lab Reports", reset("myasg", { kind: "lab" }), { on: mk === "lab" }));
-  g1.appendChild(navItem("lb", "game", "LB — Live Board", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
-  g1.appendChild(navItem("mygrades", "chart", "My Grades", reset("mygrades"), { on: v === "mygrades" }));
-  g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
-  g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
-  g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
-  g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
-  g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
-  g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
   g1.appendChild(navItem("exam", "exam", "Practice Quiz", reset("exam"), { on: v === "exam" }));
   g1.appendChild(navItem("mock", "exam", "Mock Exams", reset("mock"), { on: v === "mock" }));
-  g1.appendChild(navItem("progress", "chart", "My progress", reset("progress"), { on: v === "progress" }));
   g1.appendChild(navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }));
   g1.appendChild(navItem("bm", "mark", "Bookmarks", () => { stack = [{ view: "home" }]; startList("bm"); }, { count: S.b.length || "" }));
-  if (isOrg()) g1.appendChild(navItem("mechs", "pen", "Mechanisms", reset("mechs"), { on: v === "mechs" || v === "mech" }));
-  g1.appendChild(navItem("drills", "calc", "Drills", reset("drills"), { on: v === "drills" || v === "drill" }));
-  g1.appendChild(navItem("ref", "book", "Reference tables", reset("ref"), { on: v === "ref" }));
+  g1.appendChild(navItem("progress", "chart", "Progress & Reports", reset("progress"), { on: v === "progress" || v === "mygrades" }));
+  g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
+  g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
+  g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
+  g1.appendChild(navItem("lb", "game", "Games", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
   side.appendChild(g1);
   const g2 = h("div", { class: "grp" });
   const T = isTeacher();
@@ -1131,7 +1150,9 @@ VIEWS.onboard = function (edit) {
 VIEWS.home = function () {
   if (!S.profile) { stack = [{ view: "onboard" }]; render(); return; }
   document.body.classList.remove("ihome");
-  if (isTeacher()) { VIEWS.ihome(); return; }
+  if (isTeacher()) { document.body.classList.remove("sh2"); VIEWS.ihome(); return; }
+  if (!S.refHalf && DB && (!S.refAt || Date.now() - S.refAt > 864e5)) { S.refAt = Date.now(); checkInviteReward().then(() => { if (S.refHalf) render(); }); }
+  studentHome(); return;
   if (!S.refHalf && DB && (!S.refAt || Date.now() - S.refAt > 864e5)) { S.refAt = Date.now(); checkInviteReward().then(() => { if (S.refHalf) render(); }); }
   const chs = CH(); let done = 0, ok = 0, total = 0, mastered = 0;
   const stats = chs.map(c => { const s = chStats(c); done += s.done; ok += s.ok; total += s.total; if (s.done >= s.total * .8 && pct(s.ok, s.done) >= 80) mastered++; return s; });
@@ -11008,6 +11029,107 @@ function stuClassTools(c, TABS) {
   return h("div", { id: "cls-tools-wrap" }, stuToolsHead("Course tools", "ctools"), g);
 }
 
+/* ===== 6.0 student dashboard (Dr. Mo's design, 2026-11-30): welcome banner; My Courses tiles; tapping a course shows all
+   of that course's tools below; on the right Continue Learning, My Progress and Upcoming & Reminders; a feature strip. ===== */
+const SH2_ICON = {
+  flask: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M16 6h8M17 6v10L9 31a3 3 0 0 0 2.6 4.5h16.8A3 3 0 0 0 31 31L23 16V6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M12.5 26h15" stroke="currentColor" stroke-width="2"/></svg>',
+  atom: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="20" cy="20" rx="15" ry="6"/><ellipse cx="20" cy="20" rx="15" ry="6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="15" ry="6" transform="rotate(120 20 20)"/></g><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>',
+  hex: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M20 4l13.9 8v16L20 36 6.1 28V12z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 10l8.7 5v10L20 30l-8.7-5V15z" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/></svg>',
+  mol: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2"><line x1="20" y1="20" x2="8" y2="10"/><line x1="20" y1="20" x2="32" y2="10"/><line x1="20" y1="20" x2="20" y2="34"/><line x1="20" y1="20" x2="8" y2="28"/><line x1="20" y1="20" x2="32" y2="28"/></g><g fill="currentColor"><circle cx="20" cy="20" r="4.5"/><circle cx="8" cy="10" r="3"/><circle cx="32" cy="10" r="3"/><circle cx="20" cy="34" r="3"/><circle cx="8" cy="28" r="3"/><circle cx="32" cy="28" r="3"/></g></svg>',
+  beaker: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M10 6h20M12 6v26a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 22h16M12 16h5M12 28h5" stroke="currentColor" stroke-width="1.8"/></svg>',
+  wave: '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 30h32M6 30V10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 26c3 0 4-14 7-14s3 10 6 10 3-6 6-6 3 8 9 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+};
+const SH2_SUBICON = { intro: "flask", gen: "atom", o1: "hex", o2: "hex", oall: "hex", mech: "mol", spec: "wave", inorg: "mol", anal: "beaker", phys: "wave", omet: "mol" };
+const SH2_TONES = [["#F1EAFE", "#7C3AED", "#7C3AED"], ["#E6F4FD", "#1E88E5", "#3B6FE0"], ["#E8F7EE", "#16A34A", "#22A55B"], ["#FFF2E3", "#E07A12", "#F59E0B"], ["#FDECF3", "#DB2777", "#EC4899"], ["#E7F6F6", "#0F8C8C", "#14B8A6"]];
+function subjMastery(id) {   // correct answers out of every question in the subject (what "mastery" means everywhere in ChemFlip)
+  const c = CFG.courses.find(x => x.id === id); if (!c) return { pct: 0, done: 0, ok: 0, total: 0 };
+  let done = 0, ok = 0, total = 0; c.ch.forEach(n => { const ch = CHBYN[n]; if (!ch) return; ch.qs.forEach(q => { if (!c.levels.includes(q.L)) return; total++; const r = S.a[q.id]; if (r) { done++; if (r.r) ok++; } }); });
+  return { pct: total ? Math.round(100 * ok / total) : 0, done, ok, total };
+}
+function sh2Courses(classes) {   // joined classes, then self-study subjects not already covered by a class
+  const used = new Set(), out = [];
+  (classes || []).forEach(k => { const sub = k.course && CFG.courses.some(c => c.id === k.course) ? k.course : stuClassSubject(k.code) || course().id; used.add(sub); const s = CFG.courses.find(c => c.id === sub);
+    out.push({ key: "c-" + k.code, cls: k, sub, title: shellOf(k.code).label || k.name, line: s ? s.name : "Class" }); });
+  stuSubjects().filter(id => !used.has(id)).forEach(id => { const s = CFG.courses.find(c => c.id === id); if (s) out.push({ key: "s-" + id, cls: null, sub: id, title: s.name, line: "Self-study" }); });
+  return out;
+}
+function sh2Cards(C) {   // every tool of one course, for the cards under the course row
+  if (!C.cls) return stuStudyCards(C.sub);
+  const on = () => stuUseSubject(C.sub), k = C.cls, toCls = (tabKey) => () => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); on(); CLSTAB = tabKey === "tests" ? 1 : 0; go("cls", k.code); };
+  const pick = () => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); on(); };
+  return [dashCard("asg", "pen", "My homework", "Homework, quizzes, exams and lab reports with due dates and scores", () => { pick(); go("myasg"); }, S.asgBadge || null),
+    dashCard("tests", "exam", "Class quizzes", "Class and team quizzes from your instructor", toCls("tests")),
+    dashCard("grades", "chart", "My grades", "Your scores in this class", () => { pick(); go("mygrades"); }),
+    dashCard("labs", "pen", "Lab reports", "Upload and scan lab reports", () => { pick(); go("myasg", { kind: "lab" }); }),
+    dashCard("resources", "folder", "Course materials", "Files your instructor shared", () => { pick(); go("res"); }),
+    dashCard("msgs", "msg", "Messages", "Talk with your instructor and classmates", () => { pick(); go("msgs"); }),
+    dashCard("group", "users", "My group", "Your group in this class", () => { pick(); go("mygroup"); }),
+    dashCard("classpage", "school", "Class page", "Leaderboard, class feed and announcements", toCls("board"))].concat(stuStudyCards(C.sub));
+}
+function studentHome() {
+  document.body.classList.remove("ihome"); document.body.classList.add("sh2");
+  const p = S.profile, first = greetName(p.name);
+  const grid = h("div", { class: "sh2-grid", id: "home-grid" }), main = h("div", { class: "sh2-main hmain" }), side = h("div", { class: "sh2-side hside" });
+  // welcome banner
+  main.appendChild(h("section", { class: "sh2-hero", id: "sh2-hero", "aria-label": "Welcome" },
+    h("div", { class: "sh2-hero-t" }, h("h2", {}, first ? "Welcome back, " + first : "Welcome to ChemFlip"), h("p", {}, "Your all-in-one chemistry learning platform")),
+    h("div", { class: "sh2-hero-art", "aria-hidden": "true", html: '<svg viewBox="0 0 260 130" width="260" height="130"><g opacity=".35" fill="none" stroke="#8B7BD8" stroke-width="2"><path d="M30 40l18-10 18 10v20l-18 10-18-10z"/><path d="M66 40l18-10 18 10v20l-18 10-18-10z"/><circle cx="48" cy="30" r="3"/><circle cx="102" cy="60" r="3"/></g><path d="M120 18h22M124 18v34l-22 50a8 8 0 0 0 7 11h44a8 8 0 0 0 7-11l-22-50V18" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3"/><path d="M110 88l14-28h14l14 28a8 8 0 0 1-7 11h-28a8 8 0 0 1-7-11z" fill="#9B5CF6"/><rect x="178" y="58" width="34" height="56" rx="6" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3"/><rect x="181" y="80" width="28" height="31" rx="4" fill="#38BDF8"/><rect x="216" y="38" width="34" height="76" rx="6" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3"/><rect x="219" y="66" width="28" height="45" rx="4" fill="#FBBF24"/></svg>' })));
+  { const nc = CFG.notice ? h("div", { class: "card", id: "global-notice" }, h("b", {}, "From ChemFlip"), h("div", { style: "white-space:pre-wrap;margin-top:4px" }, CFG.notice)) : null; if (nc) main.appendChild(nc); }
+  { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) main.appendChild(cvc); }
+  // My Courses row + the selected course's tools
+  const head = h("div", { class: "sh2-sech" }, h("h3", {}, "My Courses"), h("span", {}, h("button", { class: "linkbtn", id: "dash-custom", onclick: dashCustomize }, "Customize"), " · ", h("button", { class: "linkbtn", id: "sh2-all", onclick: () => go("mycourses") }, "View all courses ›")));
+  const row = h("div", { class: "sh2-courses", id: "sh2-courses", role: "tablist", "aria-label": "My courses" }), toolsBox = h("div", { id: "sh2-toolsbox" });
+  main.appendChild(head); main.appendChild(row); main.appendChild(toolsBox);
+  // right column
+  const cont = h("section", { class: "card sh2-cont", id: "continue", "aria-labelledby": "sh2-cont-h" }), prog = h("section", { class: "card sh2-prog", id: "sh2-prog", "aria-labelledby": "sh2-prog-h" });
+  side.appendChild(cont); side.appendChild(prog);
+  { const up = upcomingPanel(); if (up) side.appendChild(up); } { const mc = maraCard(); if (mc) side.appendChild(mc); }
+  grid.appendChild(main); grid.appendChild(side); app.appendChild(grid);
+  // feature strip
+  app.appendChild(h("section", { class: "sh2-strip", id: "sh2-strip", "aria-label": "ChemFlip everywhere" },
+    [["laptop", "Web version", "Full access on any browser"], ["cloud", "Sync with Canvas", "If your school turned it on"], ["down", "Export & print", "Questions and results (PDF / Word)"], ["devices", "Use anywhere", "Web, Windows, macOS, iOS and Android"], ["shield", "Secure & private", "Your data is protected"]].map(([ic, t, s]) =>
+      h("div", { class: "sh2-sf" }, h("span", { class: "sh2-si", "aria-hidden": "true", html: {
+        laptop: '<svg viewBox="0 0 32 32" width="30" height="30"><rect x="6" y="7" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 24h26" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+        cloud: '<svg viewBox="0 0 32 32" width="30" height="30"><path d="M9 24h15a5 5 0 0 0 0-10 7 7 0 0 0-13.5-1.5A5.5 5.5 0 0 0 9 24z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 22v-8m-3 3l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+        down: '<svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 5v15m-6-6l6 6 6-6M6 26h20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+        devices: '<svg viewBox="0 0 32 32" width="30" height="30"><rect x="3" y="7" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="21" y="13" width="8" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 25h10" stroke="currentColor" stroke-width="2"/></svg>',
+        shield: '<svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 4l10 4v7c0 6-4.5 10.5-10 13-5.5-2.5-10-7-10-13V8z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 16l4 4 7-8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>' }[ic] }), h("div", {}, h("b", {}, t), h("span", {}, s))))));
+  { const ah = actHomeCard(); if (ah) app.appendChild(ah); }
+  const draw = (classes) => {
+    const list = sh2Courses(classes); if (!list.length) list.push({ key: "s-" + course().id, cls: null, sub: course().id, title: course().name, line: "Self-study" });
+    if (!S.dashSel || !list.some(x => x.key === S.dashSel)) S.dashSel = list[0].key;
+    row.innerHTML = "";
+    list.forEach((C, i) => { const m = subjMastery(C.sub), tone = SH2_TONES[i % SH2_TONES.length], sel = S.dashSel === C.key;
+      row.appendChild(h("button", { class: "sh2-course" + (sel ? " on" : ""), id: "sh2c-" + C.key, role: "tab", "aria-selected": String(sel), "aria-controls": "sh2-tools", style: "--bg:" + tone[0] + ";--fg:" + tone[1] + ";--bar:" + tone[2],
+        onclick: () => { S.dashSel = C.key; save(); stuUseSubject(C.sub); if (C.cls) { S.cls = { code: C.cls.code, name: C.cls.name, role: "student" }; save(); } draw(classes); const t = document.getElementById("sh2-tools-h"); if (t) t.focus({ preventScroll: true }); } },
+        h("span", { class: "sh2-ci", html: SH2_ICON[SH2_SUBICON[C.sub] || "flask"] }), h("b", {}, C.title), h("span", { class: "sh2-cl" }, C.line),
+        h("span", { class: "sh2-cbar" }, h("span", { class: "sh2-ctrack" }, h("i", { style: "width:" + m.pct + "%" })), h("span", { class: "sh2-cp" }, m.pct + "%")))); });
+    const C = list.find(x => x.key === S.dashSel); stuUseSubject(C.sub);
+    toolsBox.innerHTML = "";
+    toolsBox.appendChild(h("div", { class: "sh2-sech" }, h("h3", { id: "sh2-tools-h", tabindex: "-1" }, C.title + (C.cls ? "" : " · self-study")),
+      h("button", { class: "linkbtn", id: "sh2-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange")));
+    const g = stuToolGrid("sh2-tools", "Tools for " + C.title, sh2Cards(C)); g.classList.add("sh2t"); g.setAttribute("role", "tabpanel"); toolsBox.appendChild(g);
+    toolsBox.appendChild(progressGraph({ key: C.key, title: C.cls ? C.title : null, sub: C.sub, open: () => { if (C.cls) { S.cls = { code: C.cls.code, name: C.cls.name, role: "student" }; save(); go("cls", C.cls.code); } else go("study", C.sub); } }));
+    // My Progress (overall ring + a bar per course)
+    prog.innerHTML = ""; const ms = list.map(x => subjMastery(x.sub)), overall = ms.length ? Math.round(ms.reduce((a, m) => a + m.pct, 0) / ms.length) : 0, R0 = 46, L = 2 * Math.PI * R0;
+    prog.appendChild(h("div", { class: "sh2-ph" }, h("h3", { id: "sh2-prog-h" }, "My Progress"), h("button", { class: "linkbtn", id: "sh2-prog-more", onclick: () => go("progress") }, "Details ›")));
+    prog.appendChild(h("div", { class: "sh2-pbody" }, h("div", { class: "sh2-ring", role: "img", "aria-label": overall + "% overall mastery", html: '<svg viewBox="0 0 110 110" width="118" height="118"><circle cx="55" cy="55" r="' + R0 + '" fill="none" stroke="#ECE7FB" stroke-width="12"/><circle cx="55" cy="55" r="' + R0 + '" fill="none" stroke="#7C3AED" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (L * overall / 100).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 55 55)"/><text x="55" y="55" text-anchor="middle" font-size="21" font-weight="800" fill="currentColor">' + overall + '%</text><text x="55" y="72" text-anchor="middle" font-size="10" fill="currentColor">Overall mastery</text></svg>' }),
+      h("ul", { class: "sh2-plist" }, list.map((x, i) => h("li", {}, h("span", { class: "sh2-dot", style: "background:" + SH2_TONES[i % SH2_TONES.length][2] }), h("span", { class: "sh2-pn" }, x.title), h("span", { class: "sh2-ptrack" }, h("i", { style: "width:" + ms[i].pct + "%;background:" + SH2_TONES[i % SH2_TONES.length][2] })), h("b", {}, ms[i].pct + "%"))))));
+    // Continue Learning
+    cont.innerHTML = ""; const chs = CH(), lc = lastChapter(chs) || chs.find(ch => chStats(ch).done < chStats(ch).total) || chs[0];
+    cont.appendChild(h("div", { class: "sh2-cbanner", "aria-hidden": "true", html: '<svg viewBox="0 0 300 90" width="100%" height="90" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="shcg" x1="0" x2="1"><stop offset="0" stop-color="#6D28D9"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><rect width="300" height="90" fill="url(#shcg)"/><rect x="190" y="18" width="80" height="52" rx="6" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="2"/><path d="M226 30h8M228 30v10l-8 16h24l-8-16V30" fill="none" stroke="#fff" stroke-width="2.4"/><rect x="30" y="52" width="60" height="10" rx="2" fill="rgba(255,255,255,.35)"/><rect x="36" y="42" width="52" height="10" rx="2" fill="rgba(255,255,255,.5)"/></svg>' }));
+    if (lc) { const s = chStats(lc), pc = pct(s.done, s.total);
+      cont.appendChild(h("div", { class: "sh2-cbody" }, h("h3", { id: "sh2-cont-h" }, "Continue Learning"),
+        h("div", { class: "sh2-crow" }, h("div", { style: "flex:1;min-width:0" }, h("b", { class: "sh2-cch" }, lc.title), h("div", { class: "muted", style: "font-size:13px" }, course().name + " · Chapter " + (course().ch.indexOf(lc.n) + 1)),
+          h("div", { class: "sh2-cprog" }, h("span", { class: "sh2-ptrack" }, h("i", { style: "width:" + pc + "%" })), h("b", {}, pc + "%"))),
+          h("button", { class: "sh2-play", id: "continue-btn", "aria-label": (s.done ? "Continue " : "Start ") + lc.title, onclick: () => go("chapter", lc.n), html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' })))); }
+  };
+  draw(S.cls && S.cls.role !== "teacher" ? [{ code: S.cls.code, name: S.cls.name }] : ((S.myCls && S.myCls.list) || []));
+  if (DB && DB.live) myClasses().then(ks => { if (document.body.contains(row)) { draw(ks); shellsLoad(ks.map(k => k.code)).then(() => { if (document.body.contains(row) && ks.some(k => shellOf(k.code).label)) draw(ks); }); } }).catch(() => {});
+  if (!S.dlCache || S.dlCache.who !== "s" || Date.now() - S.dlCache.at > 60e3) loadDeadlines(true).then(() => { upRedraw(); annPopup(); }); else annPopup();
+  upStart(); setTimeout(dashApply, 0);
+}
+
 function studentDash(T) {
   if (T) return null;
   const g = h("div", { class: "dash", id: "stu-dash", role: "group", "aria-label": "My dashboard" });
@@ -11612,7 +11734,7 @@ function maraCard() {   // student dashboard (mockup 28): top 5 and my place, wh
 }
 /* ----- 5.0 redesign part 2: Customize Dashboard. Each person chooses which parts of their dashboard to show (kept with their account on this device). ----- */
 const DASH_PARTS = { t: [["ih-stats", "Summary numbers"], ["my-classes", "My classes"], ["ih-activity", "Recent activity"], ["inst-dash", "Teaching tools"], ["ih-perf", "Class performance"], ["ih-due", "Upcoming deadlines"], ["ih-attn", "Needs attention"]],
-  s: [["su-stats", "Class summary numbers"], ["continue", "Continue where you left off"], ["stu-dash", "My dashboard shortcuts"], ["prog-graphs", "Progress graphs"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"]] };
+  s: [["continue", "Continue Learning"], ["sh2-prog", "My Progress"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"], ["sh2-strip", "ChemFlip everywhere (bottom strip)"]] };
 function dashApply() {
   const who = isTeacher() ? "t" : "s", hide = ((S.dashHide || {})[who]) || [];
   DASH_PARTS[who].forEach(([id]) => { const e = document.getElementById(id); if (!e) return; const off = hide.includes(id); e.classList.toggle("dhide", off);
