@@ -591,7 +591,11 @@ S.music = false; if ("sfx" in S) delete S["sfx"]; if (typeof S.snd !== "boolean"
 // this device's own settings are kept. AUTH lives in memory only: closing or reloading ChemFlip signs out.
 let AUTH = null;
 const acctKey = () => KEY + "-u-" + AUTH.account.id;
-function save() { try { localStorage.setItem(AUTH ? acctKey() : KEY, JSON.stringify(S)); } catch (e) {} }
+// 5.0 Phase 32: offline study. With no internet the sign-in screen offers "Study offline": the built-in flashcards, practice,
+// chapters and solo games open without an account session. That practice is kept apart (KEY-offline) and added to the same
+// account at its next online sign-in; class work, grades, messages and live games wait for the internet.
+let OFFLINE = null;
+function save() { try { localStorage.setItem(AUTH ? acctKey() : OFFLINE ? KEY + "-offline" : KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- course ---------- */
 function isOrg() { const c = course(); return c.subj ? c.subj === "org" : !!CFG.mech; }
@@ -651,6 +655,7 @@ function storeCovers(cid) {
 }
 function isPremium(cid) {
   cid = cid || course().id;
+  if (OFFLINE) { const o = offPrem(); return !!o && o.u === OFFLINE.u && o.until > Date.now() && (o.c || []).includes(cid); }   // Phase 32
   if (typeof ltiLicensed === "function" && ltiLicensed(cid)) return true;
   if (typeof instCovers === "function" && instCovers(cid)) return true;
   if (typeof actCovers === "function" && actCovers(cid)) return true;   // 5.0: a course activation code (only its courses, until its access ends)
@@ -811,14 +816,15 @@ let RENDER_N = 0, RENDER_AT = 0, LAST_INPUT = 0;
 ["pointerdown", "keydown"].forEach(t => document.addEventListener(t, () => { LAST_INPUT = performance.now(); }, true));
 function render() {
   RENDER_N++; RENDER_AT = performance.now(); LEAVE = null; applyTheme(); applyA11y(); syncAudioBtns();
-  document.body.classList.toggle("signedout", !AUTH && authOn());
-  if (!AUTH && authOn()) { renderAuth(); return; }   // 5.0: sign in every time ChemFlip opens
+  document.body.classList.toggle("signedout", !AUTH && authOn() && !OFFLINE); document.body.classList.toggle("offline", !!OFFLINE);
+  if (!AUTH && authOn() && !OFFLINE) { renderAuth(); return; }   // 5.0: sign in every time ChemFlip opens
   const v = cur(); app.innerHTML = ""; bottom(null);
   document.getElementById("back").style.display = stack.length > 1 ? "" : "none";
   const prem = isPremium(); const pl = document.getElementById("plan"); pl.textContent = prem ? (trialLeft() > 0 && !S.prem ? "Trial · " + trialLeft() + " days" : "Premium") : "Free"; pl.className = "badge" + (prem ? "" : " free");
   document.getElementById("title").textContent = v.view === "home" ? CFG.short : (VIEW_TITLES[v.view] || CFG.short);
   document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view;
-  VIEWS[v.view](v.arg);
+  if (OFFLINE && NEED_NET.has(v.view)) offNeedNet(); else VIEWS[v.view](v.arg);
+  if (OFFLINE) offBar();
   renderSide(); renderAppMode();
   v.t = stripEmoji(document.getElementById("title").textContent || "").trim() || CFG.short; if (v.view === "home") v.t = "Home";   // Phase K
   ntBadge(); renderCrumbs(); document.title = (v.view === "home" ? "" : v.t + " \u00b7 ") + CFG.short;
@@ -1872,7 +1878,7 @@ function gamePin(mode) { return mode === "duel" ? "D" + Math.random().toString(3
 function gamePoints(ok, ms, secs) { return ok ? Math.round(500 + 500 * Math.max(0, 1 - ms / (secs * 1000))) : 0; }
 const TEAMS = [["🔴", "Acids"], ["🔵", "Bases"], ["🟡", "Electrons"], ["🟢", "Protons"]];
 function teamLabel(t) { const x = TEAMS.find(z => z[1] === t); return x ? x[0] + " " + x[1] : t || ""; }
-function needOnline() { if (DB) return true; toast("🎮 Live games need ChemFlip's online service. Solo arcade games work offline."); return false; }
+function needOnline() { if (DB && !OFFLINE) return true; if (OFFLINE) { toast("🎮 Live games need the internet. Solo arcade games work offline."); return false; } toast("🎮 Live games need ChemFlip's online service. Solo arcade games work offline."); return false; }
 
 VIEWS.games = function () {
   gameStop();
@@ -7864,6 +7870,7 @@ function enterAccount(res, kept) {
   } else S = Object.assign(JSON.parse(S0), prefs);
   S.music = false; S.sid = AUTH.sid; delete S.dkey;
   if (!S.profile && res.account.name) S.pendingName = res.account.name;
+  offMerge(res.account.username);
   save(); try { localStorage.setItem(KEY + "-lastuser", res.account.username); } catch (e) {}
   if (DB && DB.clearCache) DB.clearCache();
   AUTHV.screen = res.account.must_change ? "newpw" : !res.account.email_verified ? "addemail" : "signin"; AUTHV.msg = ""; AUTHV.data = {};
@@ -7874,7 +7881,7 @@ function enterAccount(res, kept) {
 function warmUp() { const go_ = () => { try { if (DB && DB.prefetch) DB.prefetch(null, 24); } catch (e) {} }; (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(go_, { timeout: 2500 }); }
 function finishSignIn() {
   if (AUTHV.pending) { AUTH = AUTHV.pending; AUTHV.pending = null; }
-  AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp();
+  AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp(); offRemember(); setTimeout(offRemember, 15000);
   acctRestoreInstructor();
   pkOk().then(ok => { if (ok && !localStorage.getItem(KEY + "-pk-" + AUTH.account.id) && !localStorage.getItem(KEY + "-pkno-" + AUTH.account.id)) setTimeout(offerPasskey, 1200); });
 }
@@ -7937,7 +7944,7 @@ async function passkeySignIn(username, force) {
 async function passwordSignIn(username, password, force) {
   AUTHV.busy = true; AUTHV.msg = ""; render();
   try { const j = await authFetch({ action: "login", username, password, force: !!force }); AUTHV.busy = false; AUTHV.data = {}; enterAccount(j); }
-  catch (e) { AUTHV.busy = false; if (e.status === 409 && e.data && e.data.elsewhere) AUTHV.data.elsewhere = Object.assign({ via: "pw", username, password }, e.data.elsewhere); else AUTHV.msg = e.message; render(); }
+  catch (e) { AUTHV.busy = false; if (e.status === 409 && e.data && e.data.elsewhere) AUTHV.data.elsewhere = Object.assign({ via: "pw", username, password }, e.data.elsewhere); else { AUTHV.msg = e.message; AUTHV.offline = !!e.offline; } render(); }
 }
 function pwField(id, label, auto) {
   return h("label", { class: "authf" }, h("span", {}, label), h("input", { class: "field", id, type: "password", inputmode: "numeric", pattern: "[0-9]*", maxlength: "9", autocomplete: auto, "aria-describedby": id + "-hint",
@@ -7981,7 +7988,9 @@ function renderAuth() {
   box.appendChild(h("div", { class: "authlogo", "aria-hidden": "true" }, "⚗️"));
   box.appendChild(h("h2", { id: "auth-h" }, titles[AUTHV.screen]));
   const msg = h("p", { id: "auth-msg", role: "alert", class: AUTHV.msg ? "authmsg" : "", style: AUTHV.msg ? "" : "display:none" }, AUTHV.msg || "");
-  if (navigator.onLine === false) box.appendChild(h("p", { class: "authmsg", id: "auth-offline" }, "📡 You're offline. ChemFlip needs the internet to sign in."));
+  if (navigator.onLine === false || AUTHV.offline) box.appendChild(h("div", { id: "auth-offline" }, h("p", { class: "authmsg" }, "📡 You're offline. ChemFlip needs the internet to sign in, but you can still study."),
+    h("button", { class: "btn gold", id: "auth-study-off", onclick: offStart }, "Study offline"),
+    h("p", { class: "muted", style: "font-size:13px" }, "Flashcards, practice questions, chapters, mechanisms and solo games work without the internet. Your practice is saved on this device and added to your account the next time you sign in. Homework, quizzes, exams, grades and messages need the internet.")));
   const sc = AUTHV.screen;
   if (AUTHV.data.elsewhere) {   // signed in somewhere else: offer to sign that device out
     const o = AUTHV.data.elsewhere;
@@ -8139,8 +8148,55 @@ VIEWS.bulkacc = function (c) {
 function devKey() { if (AUTH) return AUTH.token; if (!S.dkey) { const b = new Uint8Array(24); crypto.getRandomValues(b); S.dkey = Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); save(); } return S.dkey; }
 function sid() { if (AUTH) return AUTH.sid; if (!S.sid) { S.sid = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); } return S.sid; }
 // Requests made before sign-in (start-up checks, links opened from email or Canvas) wait until the person signs in.
+
+/* ---------- 5.0 Phase 32: offline study ---------- */
+const NEED_NET = new Set(["acodes", "activity", "acts", "admin", "asgdetail", "asgdone", "asgedit", "asggrade", "bulkacc", "calendar", "canvasAdmin", "canvasDates", "canvasGrades", "canvasInt", "canvasLink", "canvasPick", "canvasRoster", "canvasSetup", "classes", "classfiles", "classtools", "cls", "ctest", "ctestedit", "examexport", "gduel", "gjoin", "gplay", "gradebook", "grades", "gteam", "iapply", "ihome", "labedit", "labinbox", "labscan", "lbhost", "lbjoin", "lbplay", "lbreport", "lbsetup", "mara", "msgs", "myasg", "mygrades", "mygroup", "myq", "myqedit", "newtest", "notices", "owner", "premium", "qrace", "qracing", "res", "schools", "stepdo", "stephub", "stepprob", "stepprobs", "stepres", "stepset", "stepwork", "student", "teach", "updo", "upedit", "uphub", "upres", "upwork"]);
+function offJson(k) { try { return JSON.parse(localStorage.getItem(KEY + k) || "null"); } catch (e) { return null; } }
+const offPrem = () => offJson("-offprem");
+// While signed in online, remember what offline study may use on this device: the course, the first name and which courses
+// Premium covers (for 14 days). No password, code or class data is kept for this.
+function offRemember() {
+  if (!AUTH || !S.profile) return;
+  try { localStorage.setItem(KEY + "-offprof", JSON.stringify({ u: AUTH.account.username, name: String(S.profile.name || "").split(" ")[0].slice(0, 30), course: S.profile.course, avatar: S.profile.avatar || "🧪" }));
+    localStorage.setItem(KEY + "-offprem", JSON.stringify({ u: AUTH.account.username, until: Date.now() + 14 * 864e5, c: CFG.courses.filter(c => isPremium(c.id)).map(c => c.id) })); } catch (e) {}
+}
+function offStart() {
+  const pf = offJson("-offprof"), dev = offJson("") || {}, mine = offJson("-offline");
+  const prefs = { theme: dev.theme, color: dev.color, a11y: dev.a11y, textSize: dev.textSize, motion: dev.motion };
+  S = Object.assign(JSON.parse(S0), prefs, mine && (!pf || mine.u === pf.u) ? mine : {});
+  S.music = false; S.u = pf ? pf.u : null;
+  if (!S.profile) S.profile = { name: pf ? pf.name : "", school: "", avatar: pf ? pf.avatar : "🧪", role: "student", course: pf && CFG.courses.some(c => c.id === pf.course) ? pf.course : (CFG.courses[0] || {}).id };
+  S.profile.role = "student"; delete S.edu;
+  OFFLINE = { u: S.u, since: Date.now() }; save(); stack = [{ view: "home" }]; render();
+  window.addEventListener("online", () => { if (OFFLINE) offBar(); });
+}
+function offBar() {
+  let b = document.getElementById("off-bar"); if (b) b.remove();
+  const on = navigator.onLine !== false;
+  b = h("div", { id: "off-bar", class: "card", role: "status", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-left:4px solid var(--gold,#B7791F)" },
+    h("div", { style: "flex:1 1 260px" }, h("b", {}, on ? "You're back online" : "Studying offline"), h("div", { class: "muted", style: "font-size:13px" }, on ? "Sign in to add the practice you did offline to your account and to see your classes." : "Your practice is saved on this device and added to your account the next time you sign in.")),
+    h("button", { class: "btn " + (on ? "gold" : "sec2") + " small", id: "off-signin", onclick: () => location.reload() }, "Sign in"));
+  app.prepend(b);
+}
+function offNeedNet() {
+  app.appendChild(h("div", { class: "card", id: "off-need" }, h("h2", {}, "This needs the internet"),
+    h("p", {}, "Homework, quizzes, exams, grades, classes, messages and live games work only online, so nothing is sent or graded while you're offline."),
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "off-home", onclick: () => { stack = [{ view: "home" }]; render(); } }, "Back to studying"),
+      navigator.onLine !== false ? h("button", { class: "btn sec2", id: "off-need-signin", onclick: () => location.reload() }, "Sign in") : null)));
+}
+// At the next online sign-in of the same account, add the offline practice to it (newest answer wins; counts never go down).
+function offMerge(username) {
+  const off = offJson("-offline"); if (!off || off.u !== username) return;
+  const n = Object.keys(off.a || {}).length;
+  if (n || (off.mech && Object.keys(off.mech).length) || (off.days || []).length) {
+    const own = {}; SYNC_KEYS.forEach(k => { if (S[k] !== undefined) own[k] = S[k]; });
+    const M = mergeState(own, off); ["a", "w", "b", "days", "mech", "best", "hist", "arc", "daily", "pt", "draw"].forEach(k => { if (M[k] !== undefined) S[k] = M[k]; });
+    setTimeout(() => toast("📡 Added your offline practice (" + n + " question" + (n === 1 ? "" : "s") + ") to your account"), 800);
+  }
+  try { localStorage.removeItem(KEY + "-offline"); } catch (e) {}
+}
 let AUTH_RES = null, AUTH_WAIT = new Promise(r => AUTH_RES = r);
-const signedIn = () => (AUTH || !authOn()) ? Promise.resolve() : AUTH_WAIT;   // builds without sign-in (tests) never wait
+const signedIn = () => (AUTH || !authOn()) ? Promise.resolve() : OFFLINE ? Promise.reject(Object.assign(new Error("You're studying offline. Connect to the internet and sign in to use this."), { offline: true })) : AUTH_WAIT;   // builds without sign-in (tests) never wait
 const DB = (() => {
   if (CFG.sb && CFG.sb.url && CFG.sb.key) {
     // 4.2.1: every class, game, leaderboard and code request goes through the ChemFlip service (edge function "cf"),
@@ -12331,7 +12387,7 @@ async function asgFinish() {
       const w = wait * (0.75 + Math.random() * 0.5); box.textContent = "⚠️ ChemFlip is busy or unreachable (" + e.message + "). Your answers are safe on this device. Trying again in " + Math.round(w / 1000) + " s…"; await new Promise(r => setTimeout(r, w)); }
   }
   Z.submitting = false;
-  box.innerHTML = ""; box.appendChild(h("b", {}, "Your answers are saved on the server, but the submission didn't go through."));
+  box.innerHTML = ""; box.appendChild(h("b", {}, Z.asg.saved === JSON.stringify(Z.ans) ? "Your answers are saved on the server, but the submission didn't go through." : "Your answers are saved on this device, but they haven't reached ChemFlip yet and the submission didn't go through."));
   box.appendChild(h("p", { class: "muted" }, "Check your internet and press Submit again before the time runs out. If time runs out, ChemFlip grades the answers it saved."));
   box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "asg-resubmit", onclick: asgFinish }, "Submit again")));
 }
