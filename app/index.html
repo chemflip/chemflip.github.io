@@ -208,7 +208,7 @@ textarea.field{font:inherit}
 :focus-visible{outline:3px solid var(--teal,#156082);outline-offset:2px}
 .hbtn.bell{position:relative}.hbtn.bell .bdg{position:absolute;top:-6px;right:-6px;background:#b3261e;color:#fff;border-radius:9px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-weight:800}
 body.signedout #bellbtn{display:none !important}
-.hbtn{background:transparent;border:1.5px solid currentColor;border-radius:10px;min-width:34px;height:34px;padding:0 8px;color:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;opacity:.85;cursor:pointer}.hbtn:hover{opacity:1}
+.set-save{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:10px 14px;margin-top:14px;box-shadow:var(--shadow,0 4px 14px rgba(0,0,0,.12))}.hbtn.addc{gap:4px;padding:0 10px;font-size:13.5px;white-space:nowrap}.hbtn.addc span:first-child{font-size:16px;line-height:1}@media (max-width:560px){.hbtn.addc .addc-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hbtn.addc{padding:0 8px}}.hbtn{background:transparent;border:1.5px solid currentColor;border-radius:10px;min-width:34px;height:34px;padding:0 8px;color:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;opacity:.85;cursor:pointer}.hbtn:hover{opacity:1}
 .crumbs{font-size:13px}.crumbs ol{list-style:none;display:flex;flex-wrap:wrap;gap:2px 0;margin:6px auto 0;padding:0;max-width:1040px}.crumbs li{display:flex;align-items:center}.crumbs li+li::before{content:"\203a";padding:0 6px;opacity:.6}
 .crumbs .crumb{background:none;border:0;padding:2px 0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;opacity:.85}.crumbs [aria-current]{font-weight:600}
 .bulkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px;border-radius:10px;background:var(--chip)}tr.hit td{background:var(--okbg)}
@@ -579,6 +579,7 @@ header.top{background:var(--side)}
   <button class="iconbtn" id="back" style="display:none" aria-label="Back">‹</button>
   <div class="appmode" id="appmode" role="group" aria-label="App mode"></div>
   <h1 id="title"></h1>
+  <button class="hbtn addc" id="addcoursebtn" title="Add a course: choose and buy another ChemFlip course" style="display:none"><span aria-hidden="true">＋</span><span class="addc-t">Add a course</span></button>
   <button class="hbtn" id="searchbtn" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)"></button>
   <button class="hbtn bell" id="bellbtn" aria-label="Notifications" title="Notifications" style="display:none"></button>
   <button class="hbtn" id="helpbtn" aria-label="Help for this screen" title="Help">?</button>
@@ -766,6 +767,12 @@ function syncAudioBtns() { const mb = document.getElementById("musicbtn"), sb = 
   mb.setAttribute("aria-label", S.music ? "Music on" : "Music off"); sb.setAttribute("aria-label", S.snd ? "Sounds on" : "Sounds off");
   mb.style.opacity = S.music ? 1 : .6; sb.style.opacity = S.snd ? 1 : .6; }
 document.getElementById("searchbtn").onclick = () => openSearch();
+// 6.0: "Add a course" next to search (students): straight to the course chooser on the Premium page
+document.getElementById("addcoursebtn").onclick = () => { const P = S.prem; if (typeof PM_SEL !== "undefined" && PM_SEL && P && P.src === "store") { PM_SEL.mode = "add"; PM_SEL.sel = myCourses().slice(0, P.n || 1); }
+  go("premium"); let n = 0; const find = () => {   // web: the plan card loads from the server first; store apps: the course picker
+    const el = document.getElementById("wp-courses") || document.getElementById("course-pick") || (document.getElementById("wp-change") && document.getElementById("web-plan"));
+    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); const f = el.querySelector("input,button"); if (f) f.focus({ preventScroll: true }); return; }
+    if (n++ < 40) setTimeout(find, 150); }; setTimeout(find, 60); };
 document.getElementById("bellbtn").onclick = () => guardLeave(() => { if (cur().view === "notices") return; go("notices"); });
 document.getElementById("helpbtn").onclick = () => go("help", HELP_FOR[cur().view] || null);
 document.getElementById("musicbtn").onclick = () => { S.music = !S.music; save(); if (S.music) musicStart(); else musicStop(); syncAudioBtns(); toast(S.music ? "🎵 Music on" : "🔇 Music off"); };
@@ -857,7 +864,8 @@ function render() {
   renderSide(); renderAppMode();
   v.t = stripEmoji(document.getElementById("title").textContent || "").trim() || CFG.short; if (v.view === "home") v.t = "Home";   // Phase K
   ntBadge(); renderCrumbs(); document.title = (v.view === "home" ? "" : v.t + " \u00b7 ") + CFG.short;
-  { const hb = document.getElementById("helpbtn"), sb = document.getElementById("searchbtn"); const on = !!S.profile && v.view !== "onboard"; if (hb) hb.style.display = on ? "" : "none"; if (sb) { sb.style.display = on ? "" : "none"; if (!sb.firstChild) sb.appendChild(ico("search", 18)); } }
+  { const hb = document.getElementById("helpbtn"), sb = document.getElementById("searchbtn"); const on = !!S.profile && v.view !== "onboard"; if (hb) hb.style.display = on ? "" : "none"; if (sb) { sb.style.display = on ? "" : "none"; if (!sb.firstChild) sb.appendChild(ico("search", 18)); }
+    const ab = document.getElementById("addcoursebtn"); if (ab) ab.style.display = on && !isTeacher() && !document.body.classList.contains("signedout") ? "" : "none"; }
   if (!PLAY_VIEWS.has(cur().view)) { const tt = document.getElementById("title"); tt.textContent = stripEmoji(tt.textContent).trim(); deEmoji(app); deEmoji(document.getElementById("bb")); }
   pageHero(v);
 }
@@ -14711,14 +14719,16 @@ VIEWS.settings = function () {
   if (S.edu && S.edu.email && !eduOk() && DB && DB.live) app.appendChild(h("div", { class: "card", id: "ia-settings" }, h("b", {}, "🎓 Instructor application"), h("p", { class: "muted" }, "Free instructor access for " + S.edu.email + ": see the status or add information."), h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "ia-settings-open", onclick: () => go("iapply") }, "Open my application"))));
   if (S.act && S.act.creator && eduOk()) app.appendChild(h("div", { class: "card", id: "acodes-settings" }, h("b", {}, "🔑 Course activation codes"), h("p", { class: "muted" }, "An administrator allowed you to create activation codes that unlock specific courses for students."), h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "acodes-open", onclick: () => go("acodes") }, "Open the Code Creator"))));
   { const nc = noticesCard(); if (nc) app.appendChild(nc); }
-  if (S.acct && S.acct.email) app.appendChild(h("div", { class: "card", id: "schooladmin-card" }, h("b", {}, "🏫 School administration"), h("p", { class: "muted" }, "For people who manage their college's or university's ChemFlip license."), h("button", { class: "btn sec2 small", id: "go-schooladmin", onclick: () => go("schooladmin") }, "Open")));
+  // 6.0: School administration only for people the owner named as a school administrator (or the owner)
+  if (S.acct && S.acct.email && DB && DB.live && (!S.iaMine || S.iaMine.email !== S.acct.email || Date.now() - S.iaMine.at > 6 * 36e5)) iaCall({ action: "mine" }).then(j => { const was = S.iaMine && S.iaMine.on; S.iaMine = { email: S.acct.email, at: Date.now(), on: !!(j.licenses && j.licenses.length) }; save(); if (was !== S.iaMine.on && cur().view === "settings") render(); }).catch(() => {});
+  if (S.acct && S.acct.email && ((S.iaMine && S.iaMine.email === S.acct.email && S.iaMine.on) || adminHint())) app.appendChild(h("div", { class: "card", id: "schooladmin-card" }, h("b", {}, "🏫 School administration"), h("p", { class: "muted" }, "For people who manage their college's or university's ChemFlip license."), h("button", { class: "btn sec2 small", id: "go-schooladmin", onclick: () => go("schooladmin") }, "Open")));
   app.appendChild(h("div", { class: "card", id: "sync-card" }, h("b", {}, "☁️ Sync across devices"), h("p", { class: "muted" }, S.acct && S.acct.email ? "Signed in as " + S.acct.email + (S.syncAt ? " · last synced " + new Date(S.syncAt).toLocaleString() : "") : "Sign in with your e-mail to continue on any device (Windows, Mac, iPhone, Android, web)."), h("button", { class: "btn small", id: "sync-btn", onclick: acctSheet }, S.acct && S.acct.email ? "Manage sync" : "☁️ Turn on sync")));
   { const wc = h("div", { class: "card", id: "work-card" }, h("b", {}, "📄 Photos of my work"), h("p", { class: "muted", id: "work-count" }, "Photos you take of your handwritten work are kept on this device, with their question."));
     app.appendChild(wc); workList().then(l => { const kb = l.reduce((a, r) => a + (r.kb || 0), 0); document.getElementById("work-count") && (document.getElementById("work-count").textContent = l.length ? l.length + " photo" + (l.length > 1 ? "s" : "") + " stored on this device (" + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") + "). Open a question to see its photos." : "No photos yet. Use 📷 Photo of my work on any question to save your handwritten calculation with it.");
       if (l.length) wc.appendChild(h("button", { class: "btn ghost small", id: "work-clear", style: "color:var(--bad)", onclick: () => confirmBox("Delete all photos of my work?", "This removes every saved work photo from this device. It can't be undone.", async () => { await workClear(); render(); toast("Photos deleted"); }, "Delete all") }, "Delete all photos")); }); }
   { const pc = privacyCard(); if (pc) app.appendChild(pc); }
   if (adminHint() && DB && DB.live) app.appendChild(h("div", { class: "card", id: "admin-card" }, h("b", {}, "🛡️ Administrator"), h("p", { class: "muted" }, "Platform totals, storage, health, the history of changes, instructor requests and institution rules."), h("button", { class: "btn sec2 small", id: "admin-btn", onclick: () => go("admin") }, "Open administrator dashboard")));
-  if (OWNER) app.appendChild(h("div", { class: "card" }, h("b", {}, "🛠️ Owner tools"), h("p", { class: "muted" }, "For the app owner: edit questions, prices and messages, and publish one update to every version."), h("button", { class: "btn sec2", id: "owner-btn", onclick: () => go("owner") }, "Open owner tools")));
+  if (OWNER && adminHint()) app.appendChild(h("div", { class: "card", id: "owner-card" }, h("b", {}, "🛠️ Owner tools"), h("p", { class: "muted" }, "For the app owner: edit questions, prices and messages, and publish one update to every version."), h("button", { class: "btn sec2", id: "owner-btn", onclick: () => go("owner") }, "Open owner tools")));
   const cmpSeg = h("div", { class: "seg" }); [[true, "✅ Include my results"], [false, "🚫 Don't include"]].forEach(([v2, t]) => cmpSeg.appendChild(h("button", { class: ((S.profile || {}).compare !== false) === v2 ? "on" : "", id: "cmp-" + v2, onclick: async () => { S.profile.compare = v2; save(); if (!v2 && DB) { try { await DB.del("school_scores", "sid=eq." + sid()); } catch (e) {} } render(); } }, t)));
   app.appendChild(h("div", { class: "card" }, h("b", {}, "🏫 School comparisons"), h("p", { class: "muted" }, "Your accuracy and number of questions count toward your school's average (no name is shown)."), cmpSeg));
   app.appendChild(h("div", { class: "card" }, h("b", {}, "👤 Mode"), h("p", { class: "muted" }, "You are using " + (isTeacher() ? "👩‍🏫 Instructor mode." : "🎓 Student mode.")), h("button", { class: "btn sec2", id: "settings-mode", onclick: modeSheet }, "Switch mode")));
@@ -14742,6 +14752,10 @@ VIEWS.settings = function () {
     h("button", { class: "btn ghost", id: "reset", onclick: () => confirmBox("Erase all progress?", "This clears answers, mistakes, bookmarks, mechanisms and badges on this device. Your profile and Premium stay.", () => { S.a = {}; S.w = []; S.b = []; S.hist = {}; S.mech = {}; S.best = {}; S.days = []; save(); toast("🧹 Progress cleared."); render(); }) }, "Reset progress"));
   app.appendChild(c2);
   app.appendChild(h("div", { class: "card" }, h("b", {}, "ℹ️ About"), h("p", { class: "muted" }, CFG.about), h("p", { class: "muted" }, "⌨️ Keyboard: A–D or 1–4 to answer · Enter for next · Esc to go back."), h("button", { class: "btn sec2", onclick: () => go("about") }, "About this app & study tips"), h("button", { class: "btn sec2", style: "margin-left:8px", onclick: startTour }, "🧭 Replay tour")));
+  // 6.0: a Save button (changes also save the moment you make them; Save confirms it and sends them to your other devices)
+  app.appendChild(h("div", { class: "set-save", id: "set-save" }, h("span", { class: "muted", id: "set-save-note", style: "font-size:13px;flex:1" }, "Changes are kept as you make them."),
+    h("button", { class: "btn", id: "settings-save", onclick: async e => { const b = e.currentTarget; b.disabled = true; save(); let synced = false; try { if (S.acct && S.acct.email && typeof syncNow === "function") { await syncNow(true); synced = true; } } catch (x) {}
+      b.disabled = false; sfx("ok"); toast(synced ? "✅ Settings saved and sent to your other devices" : "✅ Settings saved"); const nt = document.getElementById("set-save-note"); if (nt) nt.textContent = "Saved at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."; } }, "💾 Save settings")));
 };
 function confirmBox(title, text, yes, label) {
   const m = h("div", { class: "modal" }, h("div", { class: "box" }, h("h3", { style: "margin-top:0;color:var(--navy)" }, title), h("p", { class: "muted" }, text),
