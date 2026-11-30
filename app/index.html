@@ -1174,7 +1174,7 @@ VIEWS.home = function () {
   else duo.appendChild(h("div", { class: "due" }, h("div", { class: "lab" }, "Practice your way"),
     h("button", { class: "btn sec2", id: "exam-quick", onclick: () => go("exam") }, "Build a practice quiz"),
     h("button", { class: "btn sec2", id: "review-quick", onclick: () => startList("wrong") }, "Review mistakes (" + S.w.length + ")"),
-    h("button", { class: "btn ghost", id: "class-quick", onclick: () => go("classes") }, "Join your class")));
+    h("button", { class: "btn ghost", id: "class-quick", onclick: () => go("classes", "join") }, "Join your class")));
   app.appendChild(duo);
   { const sd = studentDash(T); if (sd) app.appendChild(sd); }
   { const ah = actHomeCard(); if (ah) app.appendChild(ah); }
@@ -9260,14 +9260,15 @@ function notConnected() {
     h("p", { class: "muted" }, "Classes, leaderboards and class tests need the app's online class service. Your instructor or the app publisher sets this up once; after an update, this screen will let you join your class.")));
 }
 
-VIEWS.classes = function () {
-  const c = myClass();
+VIEWS.classes = function (arg) {
+  // 6.0: in Student mode a class you teach is not "your class" here; "join" always shows the join form
+  const c0 = myClass(), c = c0 && c0.role === "teacher" && !isTeacher() ? null : c0;
   app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "👥 Classes"), h("h2", {}, c ? c.name : "Study with your class"),
     h("div", { class: "muted" }, c ? "Class code: " + c.code + (c.role === "teacher" ? " · you are the instructor 👩‍🏫" : "") : "Join your class to compete on the leaderboard 🏆, take class and group tests, earn 🥇🥈🥉 medals and share results with classmates.")));
   if (!DB) { notConnected(); return; }
   if (!DB.live) app.appendChild(h("div", { class: "card", style: "background:var(--chip)" }, h("b", {}, "🧪 Preview mode"), h("div", { class: "muted" }, "Classes in this preview are stored on this device only, so you can try every feature. In the released apps, classmates on different phones share one class.")));
   if (isTeacher()) { stack.pop(); go("teach"); return; }
-  if (c) { go("cls", c.code); stack.splice(stack.length - 2, 1); return; }
+  if (c && arg !== "join") { go("cls", c.code); stack.splice(stack.length - 2, 1); return; }
   const card = h("div", { class: "card" }, h("b", {}, "🎟️ Join a class"), h("p", { class: "muted" }, "Ask your instructor for the 6-character class code."));
   const inp = h("input", { class: "field code", id: "join-code", placeholder: "e.g. K7Q2MX", maxlength: "6", "aria-label": "Class code" });
   const msg = h("div", { class: "muted", style: "margin-top:6px", id: "join-msg", "aria-live": "polite" });
@@ -9301,7 +9302,9 @@ VIEWS.classes = function () {
 
 let CLSTAB = 0;
 VIEWS.cls = function (code) {
-  const c = myClass(); if (!c) { back(); return; }
+  // 6.0: in Student mode every class shows as a student sees it (no roster, no instructor tools), even one you teach
+  const c0 = myClass(); if (!c0) { back(); return; }
+  const c = c0.role === "teacher" && !isTeacher() ? Object.assign({}, c0, { role: "student" }) : c0;
   document.getElementById("title").textContent = c.name;
   app.appendChild(shellBanner(c));
   app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "👥 " + (c.role === "teacher" ? "Your class (instructor)" : "Your class")), h("h2", {}, c.name),
@@ -10116,7 +10119,7 @@ async function removeStudent(c, r) {
 (function joinFromUrl() {
   try { const u = new URL(location.href), j = (u.searchParams.get("join") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (u.searchParams.has("join")) { u.searchParams.delete("join"); history.replaceState(null, "", u.pathname + (u.search || "") + u.hash); }
-    if (j.length === 6) { S.joinCode = j; save(); setTimeout(() => { if (S.profile && !isTeacher()) { stack = [{ view: "home" }]; go("classes"); } }, 120); }
+    if (j.length === 6) { S.joinCode = j; save(); setTimeout(() => { if (S.profile && !isTeacher()) { stack = [{ view: "home" }]; go("classes", "join"); } }, 120); }
   } catch (e) {}
 })();
 function reviewSheet(auto) {
@@ -10948,7 +10951,7 @@ VIEWS.mycourses = function () {
     h("div", { class: "muted" }, "Open a course to find its homework, quizzes, flashcards, practice questions and the rest of its tools.")));
   const box = h("div", { class: "card", id: "mc-classes" }, h("b", {}, "My classes"), h("div", { class: "muted", style: "margin:4px 0 8px" }, "Classes you joined with your instructor's code."));
   const list = h("div", { class: "shells", id: "mc-class-list" }, h("div", { class: "muted" }, "⏳ Loading…")); box.appendChild(list);
-  box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-join", onclick: () => go("classes") }, "➕ Join a class")));
+  box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2", id: "mc-join", onclick: () => go("classes", "join") }, "➕ Join a class")));
   app.appendChild(box);
   const open = k => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); const sub = k.course || stuClassSubject(k.code); if (sub) stuUseSubject(sub); CLSTAB = 0; go("cls", k.code); };
   (DB && DB.live ? myClasses() : Promise.resolve(S.cls && S.cls.role !== "teacher" ? [{ code: S.cls.code, name: S.cls.name }] : [])).catch(() => []).then(ks => {
@@ -11261,7 +11264,7 @@ function upcomingPanel() {
   const box = h("aside", { class: "card upp", id: "up-panel", "aria-labelledby": "up-h" });
   box.appendChild(h("h2", { id: "up-h", style: "font-size:17px;margin:0 0 6px" }, "Upcoming Homework, Quizzes & Exams"));
   if (!c || c.who !== "s") { box.appendChild(h("p", { class: "muted", id: "up-loading" }, S.cls || (S.myCls && S.myCls.list.length) ? "⏳ Loading your deadlines…" : "Join your class with its code to see its Homework, Quizzes, Tests and Lab reports here."));
-    if (!S.cls) box.appendChild(h("button", { class: "btn small", id: "up-join", onclick: () => go("classes") }, "Join a class")); return box; }
+    if (!S.cls) box.appendChild(h("button", { class: "btn small", id: "up-join", onclick: () => go("classes", "join") }, "Join a class")); return box; }
   const classes = [...new Map(c.items.map(it => [it.code, it.cls])).entries()];
   const ctl = h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" },
     h("select", { class: "field", id: "up-filter", "aria-label": "Show", style: "flex:1 1 140px", onchange: e => { S.upF = e.target.value; save(); upRedraw(); } }, UP_FILTERS.map(([v, t]) => h("option", { value: v, selected: v === f ? "" : null }, t))),
@@ -11284,7 +11287,7 @@ function upcomingPanel() {
         h("div", { class: "row" }, h("span", { class: "chip " + (cls === "od" ? "bad" : cls === "done" ? "ok" : "") }, st),
           h("button", { class: "btn small" + (btn === "Start" || btn === "Continue" || btn === "Open lab report" ? "" : " sec2"), id: "up-go-" + k8, "aria-label": btn + ": " + it.title, onclick: () => upOpen(it, btn) }, btn)))); }); });
   if (!shown) box.appendChild(h("p", { class: "muted", id: "up-none" }, f === "all" && !cf ? "Nothing due right now. New Homework, Quizzes, Exams and Lab reports from your instructors appear here." : "Nothing matches this filter."));
-  box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "up-join-more", onclick: () => { S.cls = null; save(); go("classes"); } }, "+ Join another class")));
+  box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "up-join-more", onclick: () => go("classes", "join") }, "+ Join another class")));
   box.appendChild(h("p", { class: "muted", style: "font-size:12px;margin-top:8px" }, "Times are in your time zone (" + tzL.replace(/_/g, " ") + "). Updated " + new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "; it refreshes by itself every minute."));
   return box;
 }
