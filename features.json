@@ -1,0 +1,357 @@
+{
+ "updated": "2026-11-29",
+ "web_version": "5.0",
+ "desktop_version": "4.2.1",
+ "questions": 17296,
+ "courses": 10,
+ "features": [
+  {
+   "id": "practice",
+   "name": "Practice questions",
+   "page": "students",
+   "since": "4.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "17,296 original questions across 10 college chemistry courses, organized by chapter, topic and difficulty, each with a worked solution.",
+   "shots": [
+    "practice-phone-answer"
+   ],
+   "screenshots": [
+    "/img/app/practice-phone-answer.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "flashcards",
+   "name": "Flashcards",
+   "page": "students",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Flip, shuffle, mark difficult cards and study by chapter and topic.",
+   "shots": [
+    "flash-phone-back"
+   ],
+   "screenshots": [
+    "/img/app/flash-phone-back.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "mechanisms",
+   "name": "Reaction mechanisms",
+   "page": "students",
+   "since": "4.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "300 mechanisms where students place every curved and fishhook arrow and ChemFlip checks each step.",
+   "shots": [
+    "mech-phone"
+   ],
+   "screenshots": [
+    "/img/app/mech-phone.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "offline",
+   "name": "Offline study and homework",
+   "page": "students",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Without internet: flashcards, practice and saved untimed homework. Work is sent at the next online sign-in; the server checks deadlines when it arrives.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "student-dashboard",
+   "name": "Student dashboard",
+   "page": "students",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Upcoming homework, quizzes and exams, average grade, streak and where you left off.",
+   "shots": [
+    "s-home"
+   ],
+   "screenshots": [
+    "/img/app/s-home.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "instructor-dashboard",
+   "name": "Instructor dashboard",
+   "page": "instructors",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Classes, students, open activities, class averages, work to review and recent activity.",
+   "shots": [
+    "i-home"
+   ],
+   "screenshots": [
+    "/img/app/i-home.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "homework",
+   "name": "Homework",
+   "page": "homework",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Online homework from the question bank or your own questions: due and lock dates, attempts, late rules, extensions and automatic grading.",
+   "shots": [
+    "homework"
+   ],
+   "screenshots": [
+    "/img/app/homework.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "step",
+   "name": "Step-by-step homework",
+   "page": "homework",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Students enter each step (balanced equation, conversions, units, significant figures). Every student gets their own numbers; learning and assessment modes.",
+   "shots": [
+    "step"
+   ],
+   "screenshots": [
+    "/img/app/step.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "quizzes",
+   "name": "Quizzes and exams",
+   "page": "quizzes-exams",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Timed online quizzes and exams, shuffled questions and answers, and printable PDF or Word versions with answer keys.",
+   "shots": [
+    "exam-export"
+   ],
+   "screenshots": [
+    "/img/app/exam-export.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "labs",
+   "name": "Lab reports",
+   "page": "lab-reports",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Students photograph or upload their report as a PDF; instructors grade with a rubric and return feedback.",
+   "shots": [
+    "lab-phone"
+   ],
+   "screenshots": [
+    "/img/app/lab-phone.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "gradebook",
+   "name": "Gradebook",
+   "page": "gradebook",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Every graded activity in one table: weighted categories, extra credit, curves, excused work, grade history and CSV, Excel or PDF export.",
+   "shots": [
+    "gradebook"
+   ],
+   "screenshots": [
+    "/img/app/gradebook.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "analytics",
+   "name": "Class analytics",
+   "page": "gradebook",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Grade distribution, activity averages and a per-student performance report with weak topics.",
+   "shots": [
+    "analytics",
+    "analytics-perf"
+   ],
+   "screenshots": [
+    "/img/app/analytics.webp",
+    "/img/app/analytics-perf.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "live-board",
+   "name": "LB \u2014 Live Board",
+   "page": "live-board",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Live Chemistry Challenge, Chemistry Battle (teams) and Timed Chemistry Marathon with a projector screen, live leaderboard and instructor-approved extra credit.",
+   "shots": [
+    "lb-projector"
+   ],
+   "screenshots": [
+    "/img/app/lb-projector.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "calendar",
+   "name": "Calendar and reminders",
+   "page": "students",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web",
+    "windows",
+    "mac",
+    "linux"
+   ],
+   "desc": "Every due date in one calendar, with email reminders students can turn on.",
+   "shots": [
+    "calendar"
+   ],
+   "screenshots": [
+    "/img/app/calendar.webp"
+   ],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "canvas",
+   "name": "Canvas",
+   "page": "instructors",
+   "since": "4.2",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Students can open ChemFlip from Canvas and grades can go back to Canvas, once your school's Canvas administrator adds ChemFlip.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "android",
+   "name": "Android app",
+   "page": "download",
+   "since": "",
+   "status": "soon",
+   "platforms": [
+    "android"
+   ],
+   "desc": "Coming to Google Play. Until then the web app installs from Chrome.",
+   "shots": [],
+   "screenshots": [],
+   "video": null
+  },
+  {
+   "id": "ios",
+   "name": "iPhone and iPad app",
+   "page": "download",
+   "since": "",
+   "status": "soon",
+   "platforms": [
+    "ios"
+   ],
+   "desc": "Coming to the App Store. Until then the web app can be added to the Home Screen.",
+   "shots": [],
+   "screenshots": [],
+   "video": null
+  },
+  {
+   "id": "paypal",
+   "name": "PayPal payments",
+   "page": "pricing",
+   "since": "",
+   "status": "soon",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Card payments (with Apple Pay and Google Pay) are live; PayPal is coming.",
+   "shots": [],
+   "screenshots": [],
+   "video": null
+  }
+ ]
+}
