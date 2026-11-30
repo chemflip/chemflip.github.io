@@ -181,7 +181,7 @@ textarea.field{font:inherit}
 .sx-bar{position:absolute;left:0;top:40px;width:15px;height:101px;background:#156082}
 .sx-title{position:absolute;left:58px;top:34px;width:1170px;height:115px;display:flex;align-items:center;font-size:53px;font-weight:700;color:#0E2841;line-height:1.1;overflow:hidden}
 .sx-body{position:absolute;left:58px;top:163px;width:1152px;height:528px;font-size:40px;line-height:1.22;overflow:hidden}
-.sx-body.half{width:643px}.sx-body p.sx-q{margin:0 0 10px;font-size:37px}.sx-body ul{margin:0;padding-left:44px}.sx-body li{margin:16px 0 0}
+.sx-stage.brand .sx-body{height:500px}.sx-foot{position:absolute;left:43px;right:43px;bottom:0;height:52px;border-top:1px solid #C9D6DE;display:flex;align-items:center;gap:10px;font-size:21px;color:#0E2841}.sx-foot b{font-weight:700}.sx-flogo svg{width:36px;height:36px;display:block}.sx-copy{margin-left:auto;color:#5B6B75;font-size:19px}.sx-mbox{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:16px;font-weight:700;line-height:1.1;padding:6px 10px;box-sizing:border-box;overflow:hidden}.sx-mbox.c{background:#156082;color:#fff;font-size:37px}.sx-mbox.n{background:#EEF3F6;border:2px solid #C9D6DE;color:#0E2841;font-size:33px}.dl-ch summary{cursor:pointer;padding:2px 0}.dl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--hair,#e3e9ee)}.dl-tp{flex:1;min-width:180px;font-weight:600}.dl-act{display:flex;gap:6px;flex-wrap:wrap}.sx-body.half{width:643px}.sx-body p.sx-q{margin:0 0 10px;font-size:37px}.sx-body ul{margin:0;padding-left:44px}.sx-body li{margin:16px 0 0}
 .sx-body li.eq{list-style:none;text-align:center;font-size:45px;margin-left:-44px}.sx-body li.ans{list-style:none;margin-left:-44px;font-weight:700;color:#156082}.sx-body li.ch{list-style:none;margin-left:-44px;font-size:37px}
 .sx-pic{position:absolute;left:701px;top:173px;width:538px;height:500px;display:flex;align-items:center;justify-content:center}.sx-pic svg,.sx-pic img{max-width:100%;max-height:100%;height:auto}
 .sx-stage.sx-t .sx-bar{left:0;top:250px;width:1280px;height:12px}.sx-stage.sx-t .sx-title{top:86px;height:154px;align-items:flex-end;font-size:59px}
@@ -8199,8 +8199,11 @@ function sxDecks() { return S.decks = S.decks || []; }
 function sxSave() { const d = SX.deck; if (d) { d.updated = Date.now(); } try { save(); return true; } catch (e) { toast("⚠️ Not enough space on this device. Remove pictures or old decks."); return false; } }
 function sxId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function sxSnap(d, why) { d.versions = (d.versions || []).concat([{ t: Date.now(), why, title: d.title, slides: JSON.parse(JSON.stringify(d.slides)) }]).slice(-10); }
+// chemistry text for slides: the app's formatting plus K_a / pK_a style subscripts
+function sxChem(s) { return chemFormat(s).replace(/([A-Za-z\]])_(\{([^}]{1,6})\}|[A-Za-z0-9]{1,3})(?![A-Za-z0-9])/g, (m, a, b, c) => a + "<sub>" + (c || b) + "</sub>"); }
 const sxLines = t => String(t || "").split(/\n/).map(x => x.trim()).filter(Boolean);
-const sxSent = t => (String(t || "").replace(/\s+/g, " ").match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || []).map(x => x.trim()).filter(Boolean);
+// sentences: split only where a sentence really ends (". " before a capital, digit or bracket), so decimals such as 85.0% stay whole
+const sxSent = t => String(t || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-Z0-9(“"\[ΔαβγπσκλμνΣ])/).map(x => x.trim()).filter(Boolean);
 // ---- generation from the existing course structure and question bank
 function sxQSlides(q, n, label) {
   const L = ["A", "B", "C", "D", "E", "F"];
@@ -8233,19 +8236,22 @@ const sxPx = pt => Math.round(pt * 96 / 72);
 function sxFigSvg(s) { if (s.mol && s.mol.atoms && s.mol.atoms.length) return structSvg(s.mol, 520, 360); if (s.fig && FIGS[s.fig]) return FIGS[s.fig]; return null; }
 function sxStage(s, opts) {
   opts = opts || {}; const step = opts.step == null ? 1e9 : opts.step, title = s.kind === "title";
-  const st = h("div", { class: "sx-stage" + (title ? " sx-t" : ""), role: "img", "aria-label": "Slide: " + (s.title || "untitled") });
+  const st = h("div", { class: "sx-stage" + (title ? " sx-t" : "") + (s.brand ? " brand" : ""), role: "img", "aria-label": "Slide: " + (s.title || "untitled") });
   st.appendChild(h("div", { class: "sx-bar" }));
-  st.appendChild(h("div", { class: "sx-title", html: chemFormat(s.title || "") }));
+  st.appendChild(h("div", { class: "sx-title", html: sxChem(s.title || "") }));
   const fig = sxFigSvg(s), hasPic = !!(fig || s.img);
   const body = h("div", { class: "sx-body" + (hasPic ? " half" : ""), id: opts.bodyId || null });
-  if (s.text) body.appendChild(h("p", { class: "sx-q", html: chemFormat(s.text) }));
-  const ul = h("ul", {}); (s.bullets || []).forEach((b, i) => { const eq = /^=\s?/.test(b); const li = h("li", { class: (eq ? "eq" : "") + (s.kind === "solution" && i === 0 ? " ans" : "") + (s.kind === "problem" ? " ch" : ""), html: chemFormat(b.replace(/^=\s?/, "")) });
+  if (s.text) body.appendChild(h("p", { class: "sx-q", html: sxChem(s.text) }));
+  const ul = h("ul", {}); (s.bullets || []).forEach((b, i) => { const eq = /^=\s?/.test(b); const li = h("li", { class: (eq ? "eq" : "") + (s.kind === "solution" && i === 0 ? " ans" : "") + (s.kind === "problem" ? " ch" : ""), html: sxChem(b.replace(/^=\s?/, "")) });
     if (s.anim && i >= step) li.style.visibility = "hidden"; ul.appendChild(li); });
-  body.appendChild(ul); st.appendChild(body);
+  if (s.kind === "map") { body.innerHTML = ""; body.classList.remove("half"); body.appendChild(sxMapHtml(s, step)); }
+  else body.appendChild(ul);
+  st.appendChild(body);
+  if (s.brand) st.appendChild(h("div", { class: "sx-foot", html: '<span class="sx-flogo">' + SX_LOGO + '</span><b>ChemFlip · chemflip.org</b><span class="sx-copy">' + exX(SX_COPY) + '</span>' }));
   if (hasPic) st.appendChild(h("div", { class: "sx-pic", html: s.img ? '<img alt="" src="' + s.img + '">' : fig }));
   return st;
 }
-function sxSteps(s) { return s.anim ? (s.bullets || []).length : 0; }
+function sxSteps(s) { return s.anim ? (s.bullets || []).length : 0; }   // a concept map reveals one connected idea per step (bullets)
 function sxOverflow(s) {   // measured in a hidden stage
   const host = h("div", { class: "sx-measure", "aria-hidden": "true" }); const st = sxStage(s, { bodyId: "sx-mbody" }); host.appendChild(st); document.body.appendChild(host);
   const b = st.querySelector(".sx-body"), t = st.querySelector(".sx-title"); const over = b.scrollHeight > b.clientHeight + 8 || t.scrollHeight > t.clientHeight + 8; host.remove(); return over;
@@ -8253,7 +8259,7 @@ function sxOverflow(s) {   // measured in a hidden stage
 // ---- PowerPoint (.pptx)
 const sxE = n => Math.round(n * 914400);   // inches -> EMU
 function sxRuns(text, sz, o) {
-  o = o || {}; const html = chemFormat(text).replace(/&nbsp;/g, " "), out = [];
+  o = o || {}; const html = sxChem(text).replace(/&nbsp;/g, " "), out = [];
   const re = /<(sub|sup)>(.*?)<\/\1>|([^<]+)/g; let m;
   const unesc = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   while ((m = re.exec(html))) { const t = unesc(m[2] != null ? m[2] : m[3]); if (!t) continue;
@@ -8262,7 +8268,7 @@ function sxRuns(text, sz, o) {
 }
 function sxPara(text, sz, o) {
   o = o || {}; const bu = o.bullet ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>';
-  return '<a:p><a:pPr marL="' + (o.bullet ? 342900 : 0) + '" indent="' + (o.bullet ? -342900 : 0) + '" algn="' + (o.center ? "ctr" : "l") + '"><a:spcBef><a:spcPts val="' + (o.before == null ? 1200 : o.before) + '"/></a:spcBef>' + bu + '</a:pPr>' + sxRuns(text, sz, o) + '</a:p>';
+  return '<a:p><a:pPr marL="' + (o.bullet ? 342900 : 0) + '" indent="' + (o.bullet ? -342900 : 0) + '" algn="' + (o.center ? "ctr" : o.right ? "r" : "l") + '"><a:spcBef><a:spcPts val="' + (o.before == null ? 1200 : o.before) + '"/></a:spcBef>' + bu + '</a:pPr>' + sxRuns(text, sz, o) + '</a:p>';
 }
 function sxShape(id, name, x, y, w, hh, paras, o) {
   o = o || {};
@@ -8285,6 +8291,8 @@ async function sxPng(svgOrUrl, maxW) {
 async function sxPptx(d) {
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
   const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", files = [], ns = d.slides.length; let media = 0;
+  const brand = !!(d.brand || d.slides.some(s => s.brand)); let logo = null;
+  if (brand) { try { logo = await sxPng(SX_LOGO.replace('width="30" height="30"', 'width="512" height="512"'), 256); files.push({ name: "ppt/media/logo.png", data: logo.data }); } catch (e) { logo = null; } }
   for (let i = 0; i < ns; i++) {
     const s = d.slides[i], title = s.kind === "title", rels = ['<Relationship Id="rId1" Type="' + R + '/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'];
     let tree = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
@@ -8297,11 +8305,15 @@ async function sxPptx(d) {
       const bw = pic ? 6.7 : 12.0, paras = (s.text ? sxPara(s.text, s.kind === "problem" ? 28 : SX_PT.body, { before: 0 }) : "")
         + (s.bullets || []).map((b, k) => { const eq = /^=\s?/.test(b); return sxPara(b.replace(/^=\s?/, ""), eq ? SX_PT.eq : s.kind === "problem" ? 28 : SX_PT.body, { bullet: !eq && s.kind !== "problem" && !(s.kind === "solution" && k === 0), center: eq, b: s.kind === "solution" && k === 0, color: s.kind === "solution" && k === 0 ? SX_PAL.teal : SX_PAL.ink }); }).join("");
       tree += sxRect(2, 0, 0.42, 0.16, 1.05, SX_PAL.teal) + sxShape(3, "Title", 0.6, 0.35, 12.2, 1.2, sxPara(s.title || "", SX_PT.title, { b: true, color: SX_PAL.navy, before: 0 }), { anchor: "ctr" })
-        + sxShape(4, "Content", 0.6, 1.7, bw, 5.5, paras || sxPara("", SX_PT.body));
+        + sxShape(4, "Content", 0.6, 1.7, bw, (s.brand || d.brand) ? 5.2 : 5.5, paras || sxPara("", SX_PT.body));
       if (pic) { const mw = 5.6, mh = 5.2, k = Math.min(mw / (pic.w / 96), mh / (pic.h / 96), 1.6 * 2), w = pic.w / 96 * k, hh = pic.h / 96 * k; tree += sxPic(5, "rId2", 7.3 + (mw - w) / 2, 1.8 + (mh - hh) / 2, w, hh); }
     }
-    const nAnim = s.anim && !title ? (s.text ? 1 : 0) + (s.bullets || []).length : 0;
-    const timing = nAnim ? sxTiming(4, nAnim) : "";
+    let timing;
+    if (s.kind === "map") { const m = sxMapXml(s, 10); tree = tree.replace(/<p:sp><p:nvSpPr><p:cNvPr id="4" name="Content"\/>[\s\S]*?<\/p:sp>/, ""); tree += m.xml; timing = s.anim ? sxTimingShapes(m.clicks) : ""; }
+    else { const nAnim = s.anim && !title ? (s.text ? 1 : 0) + (s.bullets || []).length : 0; timing = nAnim ? sxTiming(4, nAnim) : ""; }
+    if (brand && (s.brand || d.brand)) { tree += sxRect(30, 0.45, 6.98, 12.43, 0.012, SX_PAL.hair) + sxShape(32, "Footer site", 0.95, 7.0, 4.6, 0.45, sxPara("ChemFlip · chemflip.org", 16, { b: true, color: SX_PAL.navy, before: 0 }), { anchor: "ctr" })
+        + sxShape(33, "Copyright", 5.4, 7.0, 7.5, 0.45, sxPara(SX_COPY, 14, { color: SX_PAL.grey, before: 0, right: true }), { anchor: "ctr" });
+      if (logo) { tree += sxPic(31, "rId3", 0.47, 7.04, 0.38, 0.38); rels.push('<Relationship Id="rId3" Type="' + R + '/image" Target="../media/logo.png"/>'); } }
     files.push({ name: "ppt/slides/slide" + (i + 1) + ".xml", data: X + '<p:sld ' + NS + '><p:cSld><p:spTree>' + tree + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' + timing + '</p:sld>' });
     files.push({ name: "ppt/slides/_rels/slide" + (i + 1) + ".xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join("") + (s.notes ? '<Relationship Id="rId9" Type="' + R + '/notesSlide" Target="../notesSlides/notesSlide' + (i + 1) + '.xml"/>' : '') + '</Relationships>' });
     if (s.notes) {
@@ -8428,7 +8440,7 @@ VIEWS.slideedit = function (id) {
     h("button", { class: "btn ghost", id: "sx-del-deck", style: "color:var(--bad)", onclick: () => confirmBox("Delete this deck?", "It is removed from this device. Copies already shared with a class stay in Resources.", () => { S.decks = sxDecks().filter(x => x.id !== d.id); SX.deck = null; save(); stack.pop(); render(); }) }, "Delete")));
   const wrap = h("div", { class: "sx-wrap" }), list = h("ol", { class: "sx-list", id: "sx-thumbs", "aria-label": "Slides" });
   d.slides.forEach((s, i) => list.appendChild(h("li", {}, h("button", { class: "sx-th" + (i === SX.cur ? " on" : ""), id: "sx-th-" + i, "aria-current": i === SX.cur ? "true" : "false", onclick: () => { SX.cur = i; render(); } },
-    h("span", { class: "n" }, String(i + 1)), h("span", { class: "k" }, { title: "Title", bullets: "Points", problem: "Problem", solution: "Solution", structure: "Structure" }[s.kind] || ""), h("span", { class: "t", html: chemFormat(s.title || "(no title)") })))));
+    h("span", { class: "n" }, String(i + 1)), h("span", { class: "k" }, { title: "Title", bullets: "Points", problem: "Problem", solution: "Solution", structure: "Structure" }[s.kind] || ""), h("span", { class: "t", html: sxChem(s.title || "(no title)") })))));
   const add = h("div", { class: "btnrow", style: "flex-wrap:wrap" },
     h("button", { class: "btn small sec2", id: "sx-add-b", onclick: () => { d.slides.splice(SX.cur + 1, 0, { id: sxId(), kind: "bullets", title: "New slide", bullets: ["First point"], anim: true }); SX.cur++; ch(); } }, "+ Points"),
     h("button", { class: "btn small sec2", id: "sx-add-q", onclick: () => sxPickQ(d) }, "+ Problem from the bank"),
@@ -8469,7 +8481,7 @@ function sxPickQ(d) {
       const hits = []; CH().forEach(c => cqs(c).forEach(q => { if (hits.length < 30 && !q.mk && Array.isArray(q.o) && (q.q + " " + q.tp).toLowerCase().includes(f)) hits.push(q); }));
       if (!hits.length) res.appendChild(h("p", { class: "muted" }, "No questions match."));
       hits.forEach((q, i) => res.appendChild(h("div", { class: "ch" }, h("button", { class: "main", id: "sx-q-" + i, onclick: () => { const n = d.slides.filter(s => s.kind === "problem").length + 1; d.slides.splice(SX.cur + 1, 0, ...sxQSlides(q, n, "Practice problem")); SX.cur++; close(); sxSave(); render(); } },
-        h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t", html: chemFormat(q.q.length > 140 ? q.q.slice(0, 140) + "…" : q.q) }), h("div", { class: "meta" }, q.tp + " · " + LV[q.L])))))); };
+        h("div", { style: "flex:1;text-align:left" }, h("div", { class: "t", html: sxChem(q.q.length > 140 ? q.q.slice(0, 140) + "…" : q.q) }), h("div", { class: "meta" }, q.tp + " · " + LV[q.L])))))); };
     inp.oninput = () => { clearTimeout(inp._t); inp._t = setTimeout(run, 200); };
     box.append(inp, h("p", { class: "muted", style: "font-size:13px" }, "Adds the problem and, right after it, its solution slide."), res); setTimeout(() => inp.focus(), 30);
   });
@@ -8499,13 +8511,151 @@ function sxPresent(d, from) {
     const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = "translate(-50%,-50%) scale(" + k + ")"; live.textContent = "Slide " + (P.i + 1) + ": " + (s.title || ""); };
   const next = () => { const s = d.slides[P.i]; if (P.step < sxSteps(s)) P.step++; else if (P.i < d.slides.length - 1) { P.i++; P.step = 0; } draw(); };
   const prev = () => { if (P.step > 0) P.step--; else if (P.i > 0) { P.i--; P.step = sxSteps(d.slides[P.i]); } draw(); };
-  const close = () => { document.removeEventListener("keydown", key); removeEventListener("resize", draw); ov.remove(); SX.present = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); SX.cur = P.i; render(); };
-  const key = e => { if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === "Escape") close(); else if (e.key === "Home") { P.i = 0; P.step = 0; draw(); } else if (e.key === "End") { P.i = d.slides.length - 1; P.step = 0; draw(); } };
+  const close = () => { document.removeEventListener("keydown", key, true); removeEventListener("resize", draw); ov.remove(); SX.present = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); SX.cur = P.i; render(); };
+  const key = e => { if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.key === "Home") { P.i = 0; P.step = 0; draw(); } else if (e.key === "End") { P.i = d.slides.length - 1; P.step = 0; draw(); } };
   ov.onclick = e => { e.clientX < innerWidth / 4 ? prev() : next(); };
-  document.addEventListener("keydown", key); addEventListener("resize", draw); document.body.appendChild(ov); draw(); ov.focus();
+  document.addEventListener("keydown", key, true); addEventListener("resize", draw); document.body.appendChild(ov); draw(); ov.focus();
   try { if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {}); } catch (e) {}
   P.next = next; P.prev = prev; P.close = close;
 }
+
+/* ========== 6.0 ChemFlip lecture deck library (instructors only) ==========
+   One ready-made, editable PowerPoint for every topic of every course, built from the course's own chapters and question
+   bank: title, learning goals, a concept map of native shapes, key ideas (with the chapter's pictures), reaction equations,
+   worked examples and practice (each problem followed by its solution), summary. Every slide carries the ChemFlip logo,
+   chemflip.org and the copyright line; points, shapes and arrows appear one click at a time. */
+const SX_COPY = "© " + new Date().getFullYear() + " ChemFlip (chemflip.org). All rights reserved.";
+const SX_LOGO = '<svg width="30" height="30" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" rx="112" fill="#0F2742"/><path d="M92 196A175 175 0 0 1 394 148M420 316A175 175 0 0 1 118 364" fill="none" stroke="#F2C14E" stroke-width="30"/><path d="M419 128L369 168L428 190ZM93 384L143 344L84 322Z" fill="#F2C14E"/><path d="M190 286H322L350 338H162Z" fill="#36A9D3"/><path d="M226 152V220L162 338H350L286 220V152" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round"/><path d="M210 146H302" stroke="#fff" stroke-width="18" stroke-linecap="round"/><g fill="#fff"><circle cx="234" cy="302" r="8"/><circle cx="270" cy="316" r="6"/><circle cx="280" cy="294" r="4.5"/></g></svg>';
+// concept map geometry (inches on a 13.33 x 7.5 slide): the topic in the middle, up to six connected ideas around it
+const SX_MAP_C = { x: 4.47, y: 3.62, w: 4.4, h: 1.1 };
+const SX_MAP_POS = [[0.6, 1.75], [9.03, 1.75], [0.6, 5.6], [9.03, 5.6], [0.6, 3.67], [9.03, 3.67]], SX_MAP_W = 3.7, SX_MAP_H = 1.0;
+function sxMapArrow(b) {   // from the edge of the centre box to the edge of box b (both rectangles)
+  const C = SX_MAP_C, cx = C.x + C.w / 2, cy = C.y + C.h / 2, bx = b[0] + SX_MAP_W / 2, by = b[1] + SX_MAP_H / 2;
+  const clip = (x0, y0, x1, y1, w, hh) => { const dx = x1 - x0, dy = y1 - y0, k = Math.min(dx ? (w / 2) / Math.abs(dx) : 1e9, dy ? (hh / 2) / Math.abs(dy) : 1e9); return [x0 + dx * k, y0 + dy * k]; };
+  const a = clip(cx, cy, bx, by, C.w + 0.16, C.h + 0.16), e = clip(bx, by, cx, cy, SX_MAP_W + 0.16, SX_MAP_H + 0.16); return [a[0], a[1], e[0], e[1]];
+}
+function sxMapHtml(s, step) {
+  const px = v => Math.round(v * 96), W = 1152, top = 163, wrap = h("div", { class: "sx-map", style: "position:relative;width:" + W + "px;height:528px" });
+  const off = (x, y) => [px(x) - 58, px(y) - top];
+  const svg = ['<svg width="' + W + '" height="528" style="position:absolute;left:0;top:0;overflow:visible" aria-hidden="true"><defs><marker id="sxah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#156082"/></marker></defs>'];
+  (s.bullets || []).slice(0, 6).forEach((b, i) => { if (s.anim && i >= step) return; const [x0, y0, x1, y1] = sxMapArrow(SX_MAP_POS[i]); const a = off(x0, y0), e = off(x1, y1); svg.push('<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + e[0] + '" y2="' + e[1] + '" stroke="#156082" stroke-width="4" marker-end="url(#sxah)"/>'); });
+  wrap.insertAdjacentHTML("beforeend", svg.join("") + "</svg>");
+  const box = (x, y, w, hh, html, cls) => { const o = off(x, y); return h("div", { class: "sx-mbox " + cls, style: "left:" + o[0] + "px;top:" + o[1] + "px;width:" + px(w) + "px;height:" + px(hh) + "px", html }); };
+  wrap.appendChild(box(SX_MAP_C.x, SX_MAP_C.y, SX_MAP_C.w, SX_MAP_C.h, sxChem(s.center || s.title || ""), "c"));
+  (s.bullets || []).slice(0, 6).forEach((b, i) => { const el = box(SX_MAP_POS[i][0], SX_MAP_POS[i][1], SX_MAP_W, SX_MAP_H, sxChem(b), "n"); if (s.anim && i >= step) el.style.visibility = "hidden"; wrap.appendChild(el); });
+  return wrap;
+}
+function sxBox(id, name, x, y, w, hh, text, sz, o) {   // a real PowerPoint shape (rounded rectangle) with its own text
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + name + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 18000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="' + o.fill + '"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="' + o.line + '"/></a:solidFill></a:ln></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle/>' + sxPara(text, sz, { b: !!o.b, color: o.color, center: true, before: 0 }) + '</p:txBody></p:sp>';
+}
+function sxArrowXml(id, x0, y0, x1, y1) {
+  const fx = x1 < x0, fy = y1 < y0, x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.max(0.01, Math.abs(x1 - x0)), hh = Math.max(0.01, Math.abs(y1 - y0));
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="Arrow ' + id + '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm' + (fx ? ' flipH="1"' : '') + (fy ? ' flipV="1"' : '') + '><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom><a:ln w="38100"><a:solidFill><a:srgbClr val="' + SX_PAL.teal + '"/></a:solidFill><a:tailEnd type="triangle" w="med" len="med"/></a:ln></p:spPr></p:cxnSp>';
+}
+function sxMapXml(s, id0) {
+  let xml = sxBox(id0, "Topic", SX_MAP_C.x, SX_MAP_C.y, SX_MAP_C.w, SX_MAP_C.h, s.center || s.title || "", 28, { fill: SX_PAL.teal, line: SX_PAL.teal, color: "FFFFFF", b: true }); const clicks = [];
+  (s.bullets || []).slice(0, 6).forEach((b, i) => { const a = sxMapArrow(SX_MAP_POS[i]), aid = id0 + 1 + i * 2, bid = aid + 1;
+    xml += sxArrowXml(aid, a[0], a[1], a[2], a[3]) + sxBox(bid, "Idea " + (i + 1), SX_MAP_POS[i][0], SX_MAP_POS[i][1], SX_MAP_W, SX_MAP_H, b, 25, { fill: "EEF3F6", line: SX_PAL.hair, color: SX_PAL.navy, b: true }); clicks.push([aid, bid]); });
+  return { xml, clicks };
+}
+function sxTimingShapes(clicks) {   // one click shows each arrow and its box together ("Appear")
+  if (!clicks.length) return ""; let id = 3, pars = "";
+  const set = spid => '<p:set><p:cBhvr><p:cTn id="' + (id++) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + spid + '"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>';
+  clicks.forEach(group => { pars += '<p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+    + group.map((spid, k) => '<p:par><p:cTn id="' + (id++) + '" presetID="1" presetClass="entr" presetSubtype="0" fill="hold" nodeType="' + (k ? "withEffect" : "clickEffect") + '"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' + set(spid) + '</p:childTnLst></p:cTn></p:par>').join("")
+    + '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'; });
+  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>' + pars + '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>';
+}
+// two sentences that say the same thing about different species ("…from H₂, so it limits" / "…from Cl₂, so it limits")
+const sxSkel = s => s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
+function sxSame(a, b) { const A = sxSkel(a), B = new Set(sxSkel(b)); if (!A.length || !B.size) return a === b; const hit = A.filter(w => B.has(w)).length; return hit / Math.max(A.length, B.size) >= 0.7; }
+// key sentences from the topic's worked solutions (no pronoun starts, no repeats)
+function sxIdeas(qs, n) {
+  const easy = qs.filter(q => q.L === 1 && q.s).concat(qs.filter(q => q.L !== 1 && q.s)), out = [];
+  for (const q of easy) { for (const s of sxSent(q.s)) { if (s.length >= 25 && s.length <= 140 && !/[→⇌]/.test(s) && !/^(they|it|this|that|these|those|so|but|and|then|here|its|their|yes|no|correct|incorrect|answer)\b/i.test(s) && !/\^\(/.test(s) && !out.some(x => sxSame(x, s))) { out.push(s); break; } } if (out.length >= n) break; }
+  if (out.length < 2) for (const q of easy) { const s = sxSent(q.s).find(x => x.length >= 12 && x.length <= 200 && !out.some(y => y.toLowerCase() === x.toLowerCase())); if (s) out.push(s); if (out.length >= Math.min(n, 3)) break; }   // calculation-heavy topics: take the first line of each worked solution
+  return out;
+}
+// Keep every point on its slide: a slide whose text would run past the bottom gives its last points to a "(continued)" slide.
+function sxFit(slides) {
+  const out = [];
+  slides.forEach(s => { if (!(s.kind === "bullets" || s.kind === "solution") || !sxOverflow(s)) { out.push(s); return; }
+    let cur = s; out.push(cur);
+    while (sxOverflow(cur) && (cur.bullets || []).length > 1) { const moved = [];
+      while (sxOverflow(cur) && cur.bullets.length > 1) moved.unshift(cur.bullets.pop());
+      const nx = Object.assign({}, cur, { id: sxId(), title: (s.title.replace(/ \(continued\)$/, "")) + " (continued)", bullets: moved, fig: null, text: null }); out.push(nx); cur = nx; } });
+  return out;
+}
+// reaction and process equations written in the topic's questions and solutions (chemical species on both sides)
+function sxEquations(qs, n) {
+  const out = [], seen = new Set();
+  for (const q of qs) for (const s of sxSent((q.s || "") + " " + (q.q || ""))) {
+    const m = s.match(/[^:;,.]*?[A-Za-z0-9()⁺⁻₀-₉+\-\s]{2,}\s*(→|⇌|⟶)\s*[A-Za-z0-9()⁺⁻₀-₉+\-\s]{2,}/); if (!m) continue;
+    let e = m[0].replace(/^\s*(e\.g\.|so|thus|hence|then|as|in|for|the reaction|reaction|equation)\s+/i, "").trim().replace(/\s+/g, " ");
+    const [l, r] = e.split(/→|⇌|⟶/); if (!l || !r || !/[A-Z][a-z]?/.test(l) || !/[A-Z][a-z]?/.test(r) || e.length > 64 || e.length < 6 || /^\d[\d\s.]*$/.test(l.trim())) continue;
+    if (/\b[a-z]{4,}\b|[A-Z][a-z]{3,}/.test(e.replace(/\b(aq|s|l|g|heat|light|hv)\b/g, "")) || (e.match(/\(/g) || []).length !== (e.match(/\)/g) || []).length || /^[^A-Za-z0-9]|^\d+\)/.test(e)) continue;   // prose, not an equation
+    const k = e.replace(/\s/g, ""); if (seen.has(k)) continue; seen.add(k); out.push(e); if (out.length >= n) return out; }
+  return out;
+}
+const sxLow = s => s.replace(/\b([A-Z])([a-z]+)\b/g, (m, a, b) => a.toLowerCase() + b);   // "Gas laws" -> "gas laws", keeps pK_a, NMR, SN2
+function sxCourseQs(c, ch) { return ch.qs.filter(q => c.levels.includes(q.L) && Array.isArray(q.o) && q.o[q.a] != null && !q.mk); }
+function sxTopicDeck(courseId, chN, tp) {
+  const c = CFG.courses.find(x => x.id === courseId) || course(), ch = CHBYN[chN]; if (!ch) return null;
+  const qs = sxCourseQs(c, ch).filter(q => q.tp === tp); const S0 = { brand: true };
+  const sl = (o) => Object.assign({ id: sxId() }, S0, o), slides = [];
+  slides.push(sl({ kind: "title", title: tp, bullets: [c.name + " · Chapter: " + ch.title, "ChemFlip lecture deck · chemflip.org"] }));
+  slides.push(sl({ kind: "bullets", title: "Learning goals", bullets: ["Explain the key ideas of " + sxLow(tp), "Work through " + sxLow(tp) + " problems step by step", "Spot the most common mistakes"], anim: true, notes: "Chapter: " + ch.title }));
+  const sib = ch.topics.filter(x => x !== tp).slice(0, 6);
+  if (sib.length >= 2) slides.push(sl({ kind: "map", title: "How it connects", center: tp, bullets: sib, anim: true, notes: "Other topics in " + ch.title + ". Each click adds one connection." }));
+  const ideas = sxIdeas(qs, 8), pics = qs.filter(q => q.im && FIGS[q.im]).map(q => q.im);
+  for (let i = 0; i < Math.max(1, Math.ceil(ideas.length / 4)); i++) slides.push(sl({ kind: "bullets", title: i ? "Key ideas (continued)" : "Key ideas", bullets: ideas.slice(i * 4, i * 4 + 4).length ? ideas.slice(i * 4, i * 4 + 4) : ["Key idea: edit this line"], anim: true, fig: pics[i] || null }));
+  const eqs = sxEquations(qs, 4);
+  if (eqs.length) slides.push(sl({ kind: "bullets", title: eqs.some(e => /[A-Z][a-z]?\d*\s*\+|\+\s*[A-Z]/.test(e)) ? "Reaction equations" : "Key equations", bullets: eqs.map(e => "= " + e), anim: true }));
+  const fits = q => { const [pq, sq] = sxQSlides(q, 1, "Worked example"); pq.brand = sq.brand = true; return !sxOverflow(pq) && !sxOverflow(sq); };
+  const used = new Set(), pool = qs.filter(fits).sort((a, b) => (a.L - b.L) || (b.im ? 1 : 0) - (a.im ? 1 : 0) || a.id.localeCompare(b.id));
+  let ex = 0; pool.filter(q => q.L <= 2).slice(0, 2).forEach(q => { used.add(q.id); ex++; sxQSlides(q, ex, "Worked example").forEach(x => slides.push(Object.assign(x, S0))); });
+  const prac = pool.filter(q => !used.has(q.id)).sort((a, b) => b.L - a.L || a.id.localeCompare(b.id)).slice(0, 2);
+  if (prac.length) { slides.push(sl({ kind: "title", title: "Your turn", bullets: ["Practice problems on " + sxLow(tp)] }));
+    prac.forEach((q, i) => sxQSlides(q, i + 1, "Practice problem").forEach(x => slides.push(Object.assign(x, S0)))); }
+  slides.push(sl({ kind: "bullets", title: "Summary", bullets: ideas.slice(0, 3).concat(["More practice: ChemFlip → Practice questions → " + ch.title]), anim: true }));
+  return { id: sxId(), title: tp, course: c.id, chs: [chN], tp, brand: true, slides: sxFit(slides), created: Date.now(), updated: Date.now(), versions: [] };
+  return { id: sxId(), title: tp, course: c.id, chs: [chN], tp, brand: true, created: Date.now(), updated: Date.now(), slides, versions: [] };
+}
+const sxTopicFile = (c, ch, tp) => ("ChemFlip " + c.name + " " + ch.title + " - " + tp).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 90) + ".pptx";
+const SXL = { course: null, q: "", open: {} };
+VIEWS.decklib = function () {
+  document.getElementById("title").textContent = "Lecture deck library";
+  if (!isTeacher()) { app.appendChild(h("div", { class: "card", id: "dl-locked" }, h("b", {}, "Instructors only"), h("p", { class: "muted" }, "The ChemFlip lecture decks are for verified instructors. Verify your school email as an instructor in Settings to open them."))); return; }
+  if (!SXL.course) SXL.course = course().id;
+  const c = CFG.courses.find(x => x.id === SXL.course) || course();
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Course materials · instructors only"), h("h2", {}, "Lecture deck library"),
+    h("div", { class: "muted" }, "A ready-made PowerPoint for every topic: concept map, key ideas with pictures, reaction equations, worked examples and practice (each followed by its solution). Points appear one click at a time. Every slide shows the ChemFlip logo, chemflip.org and the copyright line. Download it, present it here, or open it in Lecture slides to edit.")));
+  const top = h("div", { class: "card", id: "dl-top" },
+    h("label", { class: "f", for: "dl-course" }, "Course"), h("select", { class: "field", id: "dl-course", onchange: e => { SXL.course = e.target.value; SXL.open = {}; render(); } }, CFG.courses.map(x => h("option", { value: x.id, selected: x.id === c.id ? "" : null }, x.name))),
+    h("label", { class: "f", for: "dl-q" }, "Find a topic"), h("input", { class: "field", id: "dl-q", type: "search", placeholder: "e.g. limiting reactant, SN2, Beer's law", value: SXL.q, oninput: e => { SXL.q = e.target.value; clearTimeout(SXL.tm); SXL.tm = setTimeout(() => { const p = e.target.selectionStart; render(); const i = document.getElementById("dl-q"); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (x) {} } }, 250); } }));
+  app.appendChild(top);
+  const q = SXL.q.trim().toLowerCase(); let nT = 0;
+  const list = h("div", { id: "dl-list" });
+  c.ch.map(n => CHBYN[n]).filter(Boolean).forEach(ch => {
+    const tps = ch.topics.filter(tp => sxCourseQs(c, ch).some(x => x.tp === tp) && (!q || tp.toLowerCase().includes(q) || ch.title.toLowerCase().includes(q))); if (!tps.length) return; nT += tps.length;
+    const det = h("details", { class: "card dl-ch", id: "dl-ch-" + ch.n, open: SXL.open[ch.n] || q ? "" : null, ontoggle: e => { SXL.open[ch.n] = e.target.open; } },
+      h("summary", {}, h("b", {}, ch.title), h("span", { class: "muted" }, " · " + tps.length + " topic deck" + (tps.length === 1 ? "" : "s"))));
+    tps.forEach(tp => { const key = ch.n + "-" + tps.indexOf(tp);
+      det.appendChild(h("div", { class: "dl-row" }, h("span", { class: "dl-tp" }, tp),
+        h("span", { class: "dl-act" },
+          h("button", { class: "btn ghost small", id: "dl-show-" + key, "aria-label": "Present " + tp, onclick: () => { const d = sxTopicDeck(c.id, ch.n, tp); if (d) sxPresent(d, 0); } }, "Present"),
+          h("button", { class: "btn ghost small", id: "dl-edit-" + key, "aria-label": "Edit " + tp + " in Lecture slides", onclick: () => { const d = sxTopicDeck(c.id, ch.n, tp); if (!d) return; sxSnap(d, "From the ChemFlip library"); const ds = sxDecks(); ds.unshift(d); if (ds.length > 30) ds.length = 30; SX.deck = d; SX.cur = 0; sxSave(); go("slideedit", d.id); } }, "Edit"),
+          h("button", { class: "btn small", id: "dl-pptx-" + key, "aria-label": "Download " + tp + " as PowerPoint", onclick: async e => { const b0 = e.currentTarget; b0.disabled = true; try { const d = sxTopicDeck(c.id, ch.n, tp); const bytes = await sxPptx(d); labDownload(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }), sxTopicFile(c, ch, tp)); toast("⬇️ " + sxTopicFile(c, ch, tp)); } catch (x) { toast("Couldn't build the PowerPoint: " + x.message); } b0.disabled = false; } }, "PowerPoint")))); });
+    det.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", id: "dl-zip-" + ch.n, onclick: async e => { const b0 = e.currentTarget, t0 = b0.textContent; b0.disabled = true; const files = [];
+      try { for (let i = 0; i < tps.length; i++) { b0.textContent = "Building " + (i + 1) + " of " + tps.length + "…"; const d = sxTopicDeck(c.id, ch.n, tps[i]); files.push({ name: sxTopicFile(c, ch, tps[i]), data: await sxPptx(d) }); }
+        labDownload(new Blob([exZip(files)], { type: "application/zip" }), ("ChemFlip " + c.name + " " + ch.title).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") + "-decks.zip"); toast("⬇️ " + files.length + " PowerPoint decks"); } catch (x) { toast("Couldn't build the decks: " + x.message); }
+      b0.textContent = t0; b0.disabled = false; } }, "Download all " + tps.length + " (zip)")));
+    list.appendChild(det); });
+  top.appendChild(h("p", { class: "muted", id: "dl-count", style: "margin:8px 0 0" }, nT + " topic deck" + (nT === 1 ? "" : "s") + " in " + c.name + (q ? " matching “" + SXL.q.trim() + "”" : "")));
+  if (!nT) list.appendChild(h("div", { class: "card muted", id: "dl-none" }, "No topic matches. Try another word."));
+  app.appendChild(list);
+};
 
 function courseSheet() {
   document.querySelectorAll(".refsheet,.refdim").forEach(e => e.remove());
@@ -10346,6 +10496,7 @@ const TOOL_TIPS = {
   progress: "Your roster with each student's accuracy, weak topics and quiz scores. Export to CSV.",
   resources: "Share slides, worksheets and other files with this course.",
   slides: "Build lecture slides, present them in class and download them as PowerPoint.",
+  decks: "Ready-made PowerPoint decks for every topic, with concept maps, equations, pictures and worked examples. Instructors only.",
   qbank: "Browse every question in ChemFlip with its answer and worked solution.",
   games: "Run a live quiz game on the projector while students answer on their phones.",
   calendar: "One calendar of every opening, due and lock date.",
@@ -11150,6 +11301,9 @@ const RES_ICON = { pdf: "📕", pptx: "📙", docx: "📘", xlsx: "📗", png: "
 VIEWS.res = function () {
   document.getElementById("title").textContent = "Resources";
   const Rz = VIEWS.res.st = VIEWS.res.st || { code: "", folder: "", q: "", sel: null };
+  if (isTeacher()) app.appendChild(h("div", { class: "card", id: "res-decklib", style: "border-left:5px solid var(--teal)" }, h("b", {}, "ChemFlip lecture deck library"),
+    h("p", { class: "muted", style: "margin:4px 0 8px" }, "A ready-made, editable PowerPoint for every topic of every course. Only instructors see this."),
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "res-open-decks", onclick: () => go("decklib") }, "Open the deck library"))));
   if (!DB || !DB.live) { app.appendChild(h("div", { class: "card muted" }, "Resources need ChemFlip's online service. Connect to the internet and try again.")); return; }
   const top = h("div", { class: "card", id: "res-top" }, h("p", { class: "muted" }, "Loading…")); app.appendChild(top);
   (isTeacher() ? loadCourses().then(() => (S.tclasses || []).map(k => ({ code: k.code, name: k.name }))) : myClasses()).catch(() => []).then(ks => {
@@ -11353,6 +11507,7 @@ function courseTools(c, TABS) {
    dashCard("progress", "users", "Students & progress", "Roster, accuracy, weak topics, quiz results, CSV", tab("students")),
    dashCard("resources", "book", "Course materials", "Slides, worksheets and files for this course", () => { here(); go("res"); }),
    dashCard("slides", "book", "Lecture slides", "Build, present and share editable PowerPoint decks", () => { here(); go("slides"); }),
+   dashCard("decks", "film", "Lecture deck library", "A ready-made PowerPoint for every topic in the course", () => { here(); go("decklib"); }),
    dashCard("qbank", "book", "Question bank", "Browse every question with answers and solutions", () => go("qbank")),
    dashCard("games", "game", "Live class games", "Host a quiz game on the projector", () => { here(); go("games"); }),
    dashCard("calendar", "cal", "Calendar", "Due, lock and opening dates", () => go("calendar"))].forEach(x => g.appendChild(x));
@@ -11379,7 +11534,7 @@ function toolsEditOn(g) {
       c.addEventListener("pointermove", move); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); });
   });
 }
-const TOOL_NAMES = { courses: "My courses", canvas: "Canvas integration", settings: "Settings", grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", test: "Class quiz", chapters: "Assign chapters", announce: "Announcements", progress: "Students & progress", resources: "Course materials", slides: "Lecture slides", qbank: "Question bank", games: "Live class games", calendar: "Calendar" };
+const TOOL_NAMES = { courses: "My courses", canvas: "Canvas integration", settings: "Settings", grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", test: "Class quiz", chapters: "Assign chapters", announce: "Announcements", progress: "Students & progress", resources: "Course materials", slides: "Lecture slides", decks: "Lecture deck library", qbank: "Question bank", games: "Live class games", calendar: "Calendar" };
 function dashCustomize(focus) {
   const who = isTeacher() ? "t" : "s", cur0 = ((S.dashHide || {})[who]) || [];
   sheet("dash-sheet", "Customize dashboard", (box, close) => {
