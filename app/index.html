@@ -3064,7 +3064,7 @@ async function syncNow(force) {
 /* hook save(): mark dirty and sync a little later */
 const saveRaw = save;
 save = function () { if (S.quest) S.quest._t = Date.now(); saveRaw(); if ((S.acct && S.acct.at) || ltiOn()) { clearTimeout(save._t); save._t = setTimeout(() => syncNow(false), 15000); } };
-window.addEventListener("online", () => { if (S.syncDirty) syncNow(false); });
+window.addEventListener("online", () => { if (S.syncDirty) syncNow(false); setTimeout(offHwSync, 1500); });
 setTimeout(() => { if ((S.acct && S.acct.at) || ltiOn()) syncNow(true); }, 2500);
 
 /* ---------- premium ---------- */
@@ -3182,7 +3182,7 @@ async function payFetch(body) {
 async function payCall(body) { return await payFetch(Object.assign({ op: "pay" }, body)); }
 // 5.0: smaller services beside the main one (cf-x), with the same device identity: activity archive.
 const XREAD = new Set(["set_list", "dates_get", "results", "work", "prob_list", "archived", "classes", "meta", "alerts_get", "cfg_get", "get", "mine", "log", "inbox", "inbox_read", "seen", "activity", "rem_get", "list", "usage", "redemptions", "creators"]);
-const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
+const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl"]);   // 5.0: messages, resources, groups, marathons and question collections live in the cf-m function
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
@@ -7881,7 +7881,7 @@ function enterAccount(res, kept) {
 function warmUp() { const go_ = () => { try { if (DB && DB.prefetch) DB.prefetch(null, 24); } catch (e) {} }; (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(go_, { timeout: 2500 }); }
 function finishSignIn() {
   if (AUTHV.pending) { AUTH = AUTHV.pending; AUTHV.pending = null; }
-  AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp(); offRemember(); setTimeout(offRemember, 15000);
+  AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp(); offRemember(); setTimeout(offRemember, 15000); setTimeout(offHwSync, 2500);
   acctRestoreInstructor();
   pkOk().then(ok => { if (ok && !localStorage.getItem(KEY + "-pk-" + AUTH.account.id) && !localStorage.getItem(KEY + "-pkno-" + AUTH.account.id)) setTimeout(offerPasskey, 1200); });
 }
@@ -7988,9 +7988,9 @@ function renderAuth() {
   box.appendChild(h("div", { class: "authlogo", "aria-hidden": "true" }, "⚗️"));
   box.appendChild(h("h2", { id: "auth-h" }, titles[AUTHV.screen]));
   const msg = h("p", { id: "auth-msg", role: "alert", class: AUTHV.msg ? "authmsg" : "", style: AUTHV.msg ? "" : "display:none" }, AUTHV.msg || "");
-  if (navigator.onLine === false || AUTHV.offline) box.appendChild(h("div", { id: "auth-offline" }, h("p", { class: "authmsg" }, "📡 You're offline. ChemFlip needs the internet to sign in, but you can still study."),
+  if (navigator.onLine === false || AUTHV.offline) box.appendChild(h("div", { id: "auth-offline" }, h("p", { class: "authmsg" }, "📡 You're offline. ChemFlip needs the internet to sign in, but you can still study and do your homework."),
     h("button", { class: "btn gold", id: "auth-study-off", onclick: offStart }, "Study offline"),
-    h("p", { class: "muted", style: "font-size:13px" }, "Flashcards, practice questions, chapters, mechanisms and solo games work without the internet. Your practice is saved on this device and added to your account the next time you sign in. Homework, quizzes, exams, grades and messages need the internet.")));
+    h("p", { class: "muted", style: "font-size:13px" }, "Flashcards, practice questions, chapters, mechanisms, solo games and the homework ChemFlip saved the last time you were online work without the internet. Your practice and answers stay on this device; the next time you sign in, ChemFlip adds the practice to your account and sends the homework (it submits the work you finished). Exams, timed quizzes, lab reports, grades and messages need the internet.")));
   const sc = AUTHV.screen;
   if (AUTHV.data.elsewhere) {   // signed in somewhere else: offer to sign that device out
     const o = AUTHV.data.elsewhere;
@@ -8150,7 +8150,7 @@ function sid() { if (AUTH) return AUTH.sid; if (!S.sid) { S.sid = "s" + Date.now
 // Requests made before sign-in (start-up checks, links opened from email or Canvas) wait until the person signs in.
 
 /* ---------- 5.0 Phase 32: offline study ---------- */
-const NEED_NET = new Set(["acodes", "activity", "acts", "admin", "asgdetail", "asgdone", "asgedit", "asggrade", "bulkacc", "calendar", "canvasAdmin", "canvasDates", "canvasGrades", "canvasInt", "canvasLink", "canvasPick", "canvasRoster", "canvasSetup", "classes", "classfiles", "classtools", "cls", "ctest", "ctestedit", "examexport", "gduel", "gjoin", "gplay", "gradebook", "grades", "gteam", "iapply", "ihome", "labedit", "labinbox", "labscan", "lbhost", "lbjoin", "lbplay", "lbreport", "lbsetup", "mara", "msgs", "myasg", "mygrades", "mygroup", "myq", "myqedit", "newtest", "notices", "owner", "premium", "qrace", "qracing", "res", "schools", "stepdo", "stephub", "stepprob", "stepprobs", "stepres", "stepset", "stepwork", "student", "teach", "updo", "upedit", "uphub", "upres", "upwork"]);
+const NEED_NET = new Set(["acodes", "activity", "acts", "admin", "asgdetail", "asgdone", "asgedit", "asggrade", "bulkacc", "calendar", "canvasAdmin", "canvasDates", "canvasGrades", "canvasInt", "canvasLink", "canvasPick", "canvasRoster", "canvasSetup", "classes", "classfiles", "classtools", "cls", "ctest", "ctestedit", "examexport", "gduel", "gjoin", "gplay", "gradebook", "grades", "gteam", "iapply", "ihome", "labedit", "labinbox", "labscan", "lbhost", "lbjoin", "lbplay", "lbreport", "lbsetup", "mara", "msgs", "mygrades", "mygroup", "myq", "myqedit", "newtest", "notices", "owner", "premium", "qrace", "qracing", "res", "schools", "stepdo", "stephub", "stepprob", "stepprobs", "stepres", "stepset", "stepwork", "student", "teach", "updo", "upedit", "uphub", "upres", "upwork"]);
 function offJson(k) { try { return JSON.parse(localStorage.getItem(KEY + k) || "null"); } catch (e) { return null; } }
 const offPrem = () => offJson("-offprem");
 // While signed in online, remember what offline study may use on this device: the course, the first name and which courses
@@ -8174,13 +8174,13 @@ function offBar() {
   let b = document.getElementById("off-bar"); if (b) b.remove();
   const on = navigator.onLine !== false;
   b = h("div", { id: "off-bar", class: "card", role: "status", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-left:4px solid var(--gold,#B7791F)" },
-    h("div", { style: "flex:1 1 260px" }, h("b", {}, on ? "You're back online" : "Studying offline"), h("div", { class: "muted", style: "font-size:13px" }, on ? "Sign in to add the practice you did offline to your account and to see your classes." : "Your practice is saved on this device and added to your account the next time you sign in.")),
+    h("div", { style: "flex:1 1 260px" }, h("b", {}, on ? "You're back online" : "Studying offline"), h("div", { class: "muted", style: "font-size:13px" }, on ? "Sign in to send the homework and practice you did offline and to see your classes." : "Your practice and homework answers are saved on this device and sent the next time you sign in.")),
     h("button", { class: "btn " + (on ? "gold" : "sec2") + " small", id: "off-signin", onclick: () => location.reload() }, "Sign in"));
   app.prepend(b);
 }
 function offNeedNet() {
   app.appendChild(h("div", { class: "card", id: "off-need" }, h("h2", {}, "This needs the internet"),
-    h("p", {}, "Homework, quizzes, exams, grades, classes, messages and live games work only online, so nothing is sent or graded while you're offline."),
+    h("p", {}, "Exams, timed quizzes, lab reports, grades, classes, messages and live games work only online, so nothing is sent or graded while you're offline. Homework that ChemFlip saved on this device is under Homework."),
     h("div", { class: "btnrow" }, h("button", { class: "btn", id: "off-home", onclick: () => { stack = [{ view: "home" }]; render(); } }, "Back to studying"),
       navigator.onLine !== false ? h("button", { class: "btn sec2", id: "off-need-signin", onclick: () => location.reload() }, "Sign in") : null)));
 }
@@ -8194,6 +8194,90 @@ function offMerge(username) {
     setTimeout(() => toast("📡 Added your offline practice (" + n + " question" + (n === 1 ? "" : "s") + ") to your account"), 800);
   }
   try { localStorage.removeItem(KEY + "-offline"); } catch (e) {}
+}
+
+/* ---------- 5.0 Phase 32: offline homework ---------- */
+// Online, each time the homework list loads, ChemFlip keeps a copy of the account's untimed homework and quizzes (their dates
+// and questions, never the answers) on this device. Offline, Study offline opens that copy; answers stay on the device and
+// are sent through the normal start/autosave/submit requests at the next online sign-in, where the server checks every
+// date and attempt limit. Exams, timed quizzes, lab reports and random question pools always need the internet.
+const offHwKey = u => KEY + "-offhw-" + u;
+function offHw(u) { let o = null; try { o = JSON.parse(localStorage.getItem(offHwKey(u)) || "null"); } catch (e) {} o = o || {}; o.classes = o.classes || {}; o.drafts = o.drafts || {}; return o; }
+function offHwPut(u, o) { try { localStorage.setItem(offHwKey(u), JSON.stringify(o)); } catch (e) {} }
+const offHwKeep = a => (a.kind === "assignment" || a.kind === "quiz") && !(a.effective && a.effective.time_limit_min);
+async function offHwCache(k, j) {
+  if (!AUTH || OFFLINE || !k || !j || !Array.isArray(j.assignments)) return;
+  const u = AUTH.account.username, H0 = offHw(u), prev = H0.classes[k.code] || {};
+  const list = j.assignments.filter(offHwKeep).map(a => ({ id: a.id, kind: a.kind, title: a.title, effective: a.effective, state: a.state, attempts_used: a.attempts_used || 0, submitted: a.submitted || 0, in_progress: a.in_progress ? { id: a.in_progress.id } : null, instructions: a.instructions || null, questions: a.questions }));
+  const seen = new Set((prev.list || []).map(a => a.id));
+  let packs = prev.packs || {}, pat = prev.pat || 0;
+  if (Date.now() - pat > 10 * 60e3 || list.some(a => !seen.has(a.id))) { try { const r = await xCall({ op: "offl", action: "pack", class_code: k.code }); packs = r.packs || {}; pat = Date.now(); } catch (e) {} }
+  const online = {}; list.forEach(a => { const d = a.in_progress && S.asgDraft && S.asgDraft[a.in_progress.id]; if (d) online[a.id] = d.a; });
+  const H = offHw(u); H.classes[k.code] = { name: k.name || k.code, tz: j.tz || null, at: Date.now(), list, packs, pat, online }; offHwPut(u, H);
+}
+function offHwView() {
+  document.getElementById("title").textContent = "Homework (offline)";
+  const u = OFFLINE && OFFLINE.u, H = u ? offHw(u) : null, codes = H ? Object.keys(H.classes) : [];
+  app.appendChild(h("div", { class: "card", id: "ohw-note" }, h("b", {}, "Homework saved on this device"),
+    h("p", { class: "muted", style: "font-size:13.5px" }, "You can answer the homework and untimed quizzes that ChemFlip saved the last time you were online. Your answers stay on this device until you're online and signed in; then ChemFlip sends them and submits the ones you finished. ChemFlip's server checks the deadline when your work arrives. Exams, timed quizzes and lab reports need the internet.")));
+  if (!codes.length) { app.appendChild(h("div", { class: "card muted", id: "ohw-none" }, "No homework is saved on this device yet. Open your homework list once while you're online, and ChemFlip keeps a copy for offline use.")); return; }
+  codes.forEach(code => { const C = H.classes[code], now = Date.now();
+    app.appendChild(h("div", { class: "sec" }, C.name)); app.appendChild(h("p", { class: "muted", style: "font-size:12.5px;margin:0 0 6px" }, "Saved " + new Date(C.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ". Changes your instructor made after that appear when you're online."));
+    if (!C.list.length) app.appendChild(h("div", { class: "card muted" }, "No homework to do offline in this class."));
+    C.list.forEach(a => { const e = a.effective || {}, p = C.packs && C.packs[a.id], d = H.drafts[a.id], k8 = a.id.slice(0, 8);
+      const lock = Date.parse(e.lock_at || e.due_at), opened = !e.open_at || Date.parse(e.open_at) <= now, used = e.max_attempts && a.attempts_used >= e.max_attempts && !a.in_progress;
+      const why = !p ? "Needs the internet (its questions weren't saved)" : !opened ? "Not open yet" : !(lock > now) ? "Closed" : used ? "No attempts left" : "";
+      const card = h("div", { class: "card asgc", id: "ohw-" + k8 }, h("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap" }, h("b", {}, KIND[a.kind] + ": " + a.title),
+          h("span", { class: "chip " + (d && d.submit ? "warn" : d ? "" : why ? "" : "ok") }, d && d.submit ? "Finished — waiting to be sent" : d ? "Answers saved on this device" : why || "Available offline")),
+        h("div", {}, "Due " + fmtTz(e.due_at, C.tz || localTz())),
+        a.instructions ? h("div", { class: "muted", style: "white-space:pre-wrap;font-size:13.5px;margin-top:4px" }, a.instructions) : null,
+        d && d.err ? h("div", { class: "muted", style: "color:var(--bad,#B42318)" }, "Last try to send it: " + d.err) : null);
+      if (!why) card.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ohw-go-" + k8, onclick: () => offHwStart(code, a) }, d ? (d.submit ? "Open again" : "Continue") : a.in_progress ? "Continue" : "Work offline")));
+      app.appendChild(card); }); });
+}
+function offHwStart(code, a) {
+  const H = offHw(OFFLINE.u), C = H.classes[code], p = C.packs[a.id], own = {}; (p.items || []).forEach(it => own[it.id] = it);
+  const ids = (p.qids || []).concat((p.items || []).map(i => i.id)), list = ids.map(id => QBYID[id] || (own[id] ? asgPseudo(own[id]) : null)).filter(Boolean);
+  if (!list.length) { toast("This homework's questions need the latest ChemFlip update. Do it online."); return; }
+  const d = H.drafts[a.id];
+  QUIZ = Object.assign({ list, i: 0, label: a.title, ans: Object.assign({}, (C.online || {})[a.id] || {}, d ? d.a : {}), exam: true, picked: null, run: 0, bestRun: 0, started: Date.now() },
+    { asg: { id: a.id, offline: true, code, tz: C.tz, kind: a.kind, attempt: null, local: "" }, deadline: Date.parse(a.effective.lock_at || a.effective.due_at) });
+  QUIZ.picked = QUIZ.ans[list[0].id] ?? null; QUIZ.asg.local = JSON.stringify(QUIZ.ans); go("quiz");
+}
+function offHwDraft(Z, ans, submit) {
+  const u = OFFLINE && OFFLINE.u; if (!u) return; const H = offHw(u);
+  H.drafts[Z.asg.id] = { a: ans, t: Date.now(), submit: !!submit, code: Z.asg.code, title: Z.label, kind: Z.asg.kind }; offHwPut(u, H);
+}
+let OHW_BUSY = false;
+// Online and signed in: send what was done offline. Answers merge into the attempt (offline answers win for the questions
+// answered offline); finished work is submitted. Refusals (closed, no attempts left) are kept and shown, never retried blindly.
+async function offHwSync() {
+  if (!AUTH || OFFLINE || OHW_BUSY || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  const u = AUTH.account.username, ids = Object.keys(offHw(u).drafts); if (!ids.length) return;
+  OHW_BUSY = true; const done = [], bad = [];
+  for (const id of ids) { const H = offHw(u), d = H.drafts[id]; if (!d) continue;
+    try { const r = await asgCall({ action: "start", assignment_id: id }), okIds = new Set(r.qids), ans = Object.assign({}, r.answers || {});
+      Object.entries(d.a || {}).forEach(([k, v]) => { if (okIds.has(k) && v !== undefined && v !== null && v !== "") ans[k] = v; });
+      if (d.submit) { try { const s2 = await asgCall({ action: "submit", attempt_id: r.attempt_id, answers: ans }); done.push(d.title + (s2.late ? " (submitted late)" : " (submitted)")); }
+        catch (e) { if (e.status !== 409) throw e; done.push(d.title + " (already submitted)"); } }
+      else { await asgCall({ action: "autosave", attempt_id: r.attempt_id, answers: ans }); (S.asgDraft = S.asgDraft || {})[r.attempt_id] = { a: ans, t: Date.now() }; done.push(d.title + " (answers saved; not submitted)"); }
+      const H2 = offHw(u); delete H2.drafts[id]; offHwPut(u, H2);
+    } catch (e) { if (!e.status || e.status >= 500 || e.status === 429 || e.offline) continue;   // try again later
+      const H2 = offHw(u); if (H2.drafts[id]) { const fresh = H2.drafts[id].err !== e.message; H2.drafts[id].err = e.message; offHwPut(u, H2); if (fresh) bad.push(d.title + ": " + e.message); } }
+  }
+  OHW_BUSY = false; save(); if (DB && DB.clearCache) DB.clearCache();
+  if (done.length) { S.offHwLog = { at: Date.now(), done }; save(); toast("📡 Sent your offline homework: " + done.join("; ")); }
+  if (bad.length) setTimeout(() => toast("⚠️ Couldn't send offline work — " + bad.join("; ")), done.length ? 2600 : 0);
+  if ((done.length || bad.length) && cur().view === "myasg") render();
+}
+function offHwPendingCard() {
+  if (!AUTH) return null; const u = AUTH.account.username, H = offHw(u), ds = Object.entries(H.drafts); const log = S.offHwLog && Date.now() - S.offHwLog.at < 864e5 ? S.offHwLog : null;
+  if (!ds.length && !log) return null;
+  const box = h("div", { class: "card", id: "ohw-pending" }, h("b", {}, "Homework done offline"));
+  if (log) box.appendChild(h("p", { class: "muted", id: "ohw-log", style: "font-size:13.5px" }, "Sent " + new Date(log.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ": " + log.done.join("; ") + "."));
+  ds.forEach(([id, d]) => box.appendChild(h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px" }, h("span", { style: "flex:1 1 220px" }, d.title + (d.err ? " — not sent: " + d.err : " — waiting to be sent")),
+    d.err ? h("button", { class: "btn ghost small", id: "ohw-del-" + id.slice(0, 8), onclick: () => confirmBox("Remove the offline answers for " + d.title + "?", "They were never sent to ChemFlip, so your instructor doesn't have them.", () => { const H2 = offHw(u); delete H2.drafts[id]; offHwPut(u, H2); render(); }, "Remove") }, "Remove") : null)));
+  return box;
 }
 let AUTH_RES = null, AUTH_WAIT = new Promise(r => AUTH_RES = r);
 const signedIn = () => (AUTH || !authOn()) ? Promise.resolve() : OFFLINE ? Promise.reject(Object.assign(new Error("You're studying offline. Connect to the internet and sign in to use this."), { offline: true })) : AUTH_WAIT;   // builds without sign-in (tests) never wait
@@ -9721,7 +9805,7 @@ async function loadDeadlines(force) {
     } else {
       // 5.0: every class the student has joined (the Upcoming panel and My Grades cover all of them)
       const ks = await myClasses();
-      for (const k of ks.slice(0, 12)) { let j; try { j = await asgCall({ action: "mine", class_code: k.code }, { fresh: true }); } catch (e) { continue; } out.tz = out.tz || j.tz;
+      for (const k of ks.slice(0, 12)) { let j; try { j = await asgCall({ action: "mine", class_code: k.code }, { fresh: true }); } catch (e) { continue; } out.tz = out.tz || j.tz; offHwCache(k, j);
         j.assignments.forEach(a => out.items.push({ id: a.id, cls: k.name, code: k.code, course: k.course || null, kind: a.kind, title: a.title, open: a.effective.open_at, due: a.effective.due_at, lock: a.effective.lock_at, tz: j.tz || localTz(),
           ext: a.effective.source !== "base", state: a.state, done: a.submitted > 0 && !a.in_progress, inprog: !!a.in_progress, canvas: !!a.canvas_linked, grade: a.grade_released ? a.grade : null,
           released: !!a.grade_released, used: a.attempts_used || 0, max: a.effective.max_attempts || a.max_attempts || null, rel_at: a.grade_release_at || null, rem: k.rem || null })); }
@@ -11406,12 +11490,14 @@ const ACT_KINDS = { assignment: ["assignment"], quiz: ["quiz"], exam: ["test"], 
 const ACT_TITLES = { "": "All coursework", assignment: "Homework", quiz: "Quizzes", exam: "Exams", qe: "Quizzes & Exams", lab: "Lab Reports" };
 function actChips(cur, go2, idp) { return h("div", { class: "btnrow", id: idp, role: "group", "aria-label": "Show", style: "flex-wrap:wrap;margin:0 0 8px" }, ...[["", "All"], ["assignment", "Homework"], ["quiz", "Quizzes"], ["exam", "Exams"], ["lab", "Lab Reports"]].map(([k, t]) => h("button", { class: "btn small " + (k === cur ? "" : "ghost"), "aria-pressed": k === cur ? "true" : "false", id: idp + "-" + (k || "all"), onclick: () => go2(k) }, t))); }
 VIEWS.myasg = function (arg) {
+  if (OFFLINE) { offHwView(); return; }   // Phase 32: the copy saved on this device
   const kind = (arg && arg.kind) || "", keep = kind ? a => ACT_KINDS[kind].includes(a.kind) : () => true;
   document.getElementById("title").textContent = kind ? ACT_TITLES[kind] : "All coursework";
   const c = myClass(); if (!c) { app.appendChild(h("div", { class: "card" }, h("b", {}, "Join your class first"), h("p", { class: "muted" }, "Your instructor's assignments appear here after you join with the class code."), h("button", { class: "btn", onclick: () => go("classes") }, "Join a class"))); return; }
   const box = h("div", { id: "ma-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
   asgCall({ action: "mine", class_code: c.code }).then(j => {
-    const tz = j.tz || localTz(); box.innerHTML = ""; S.asgCount = j.assignments.filter(a => a.state === "open" || a.state === "late").length; save();
+    offHwCache(c, j); offHwSync();
+    const tz = j.tz || localTz(); box.innerHTML = ""; { const pc = offHwPendingCard(); if (pc) box.appendChild(pc); } S.asgCount = j.assignments.filter(a => a.state === "open" || a.state === "late").length; save();
     box.appendChild(actChips(kind, k => { stack[stack.length - 1] = { view: "myasg", arg: k ? { kind: k } : undefined }; render(); }, "ma-kind"));
     if (kind) { const all = j.assignments; j = Object.assign({}, j, { assignments: all.filter(keep) }); if (!j.assignments.length && all.length) box.appendChild(h("div", { class: "card muted", id: "ma-none-kind" }, "No " + ACT_TITLES[kind].toLowerCase() + " in " + c.name + " yet.")); }
     box.appendChild(h("p", { class: "muted", id: "ma-tz" }, "Times are shown in your class's time zone (" + tz.replace(/_/g, " ") + "). Deadlines are checked by ChemFlip's server, so changing your device clock doesn't change them."));
@@ -12362,6 +12448,7 @@ async function asgAutosave(force) {
   const Z = QUIZ; if (!Z || !Z.asg || Z.asg.busy) return;
   const ans = Object.assign({}, Z.ans); if (Z.picked != null && Z.list[Z.i]) ans[Z.list[Z.i].id] = Z.picked;
   const js = JSON.stringify(ans);
+  if (Z.asg.offline) { if (js !== Z.asg.local) { Z.asg.local = js; offHwDraft(Z, ans, false); } asgSaveChip(); return; }   // Phase 32: on this device only
   if (js !== (Z.asg.local || "")) { Z.asg.local = js; S.asgDraft = S.asgDraft || {}; S.asgDraft[Z.asg.attempt] = { a: ans, t: Date.now() }; save(); }   // scalability: local draft first
   if (!force && (js === Z.asg.saved || Date.now() - (Z.asg.try || 0) < (Z.asg.wait || 5000))) return;
   Z.asg.busy = true; Z.asg.try = Date.now(); const el = document.getElementById("asg-save");
@@ -12369,11 +12456,19 @@ async function asgAutosave(force) {
   catch (e) { Z.asg.err = e.message; Z.asg.wait = Math.min(60000, (Z.asg.wait || 5000) * 2) * (0.75 + Math.random() * 0.5); }   // back off while the server is busy
   Z.asg.busy = false; asgSaveChip();
 }
-function asgSaveChip() { const Z = QUIZ, el = document.getElementById("asg-save"); if (!el || !Z || !Z.asg) return; el.textContent = Z.asg.err ? "⚠️ Saved on this device — sending when the server answers" : Z.asg.savedAt ? "✓ Saved " + new Date(Z.asg.savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Not saved yet"; el.className = "chip " + (Z.asg.err ? "warn" : "ok"); }
+function asgSaveChip() { const Z = QUIZ, el = document.getElementById("asg-save"); if (!el || !Z || !Z.asg) return;
+  if (Z.asg.offline) { el.textContent = "📡 Saved on this device — sent when you're online"; el.className = "chip warn"; return; }
+  el.textContent = Z.asg.err ? "⚠️ Saved on this device — sending when the server answers" : Z.asg.savedAt ? "✓ Saved " + new Date(Z.asg.savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Not saved yet"; el.className = "chip " + (Z.asg.err ? "warn" : "ok"); }
 async function asgFinish() {
   const Z = QUIZ; if (!Z || Z.submitting) return; Z.submitting = true;   // never two submissions at once
   if (Z.timer) { clearInterval(Z.timer); Z.timer = null; }
   if (Z.picked != null && Z.list[Z.i]) Z.ans[Z.list[Z.i].id] = Z.picked;
+  if (Z.asg.offline) { offHwDraft(Z, Z.ans, true); QUIZ = null; stack.pop(); app.innerHTML = ""; bottom(null);
+    const n = Z.list.filter(q => { const v = Z.ans[q.id]; return v !== undefined && v !== null && v !== ""; }).length;
+    app.appendChild(h("div", { class: "card", id: "ohw-done" }, h("h2", {}, "Finished — not submitted yet"), h("p", {}, "You answered " + n + " of " + Z.list.length + " questions in " + Z.label + ". Your answers are saved on this device."),
+      h("p", {}, "ChemFlip submits them the next time you're online and signed in. ChemFlip's server checks the deadline when they arrive, so work that arrives late follows your class's late-work rules."),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ohw-back", onclick: () => { stack = [{ view: "home" }, { view: "myasg" }]; render(); } }, "Back to homework"))));
+    if (OFFLINE) offBar(); return; }
   const box = h("div", { class: "card", id: "asg-submitting" }, "⏳ Submitting…"); app.innerHTML = ""; app.appendChild(box);
   S.asgDraft = S.asgDraft || {}; S.asgDraft[Z.asg.attempt] = { a: Z.ans, t: Date.now() }; save();
   const endT = Number.isFinite(Z.asg.endsAt) ? Z.asg.endsAt - (ASG.off || 0) + 55e3 : Date.now() + 600e3;   // untimed work (no end) → keep trying for 10 min
