@@ -9264,7 +9264,7 @@ VIEWS.classes = function (arg) {
   // 6.0: in Student mode a class you teach is not "your class" here; "join" always shows the join form
   const c0 = myClass(), c = c0 && c0.role === "teacher" && !isTeacher() ? null : c0;
   app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "👥 Classes"), h("h2", {}, c ? c.name : "Study with your class"),
-    h("div", { class: "muted" }, c ? "Class code: " + c.code + (c.role === "teacher" ? " · you are the instructor 👩‍🏫" : "") : "Join your class to compete on the leaderboard 🏆, take class and group tests, earn 🥇🥈🥉 medals and share results with classmates.")));
+    h("div", { class: "muted" }, c ? (c.role === "teacher" ? "Class code: " + c.code + " · you are the instructor 👩‍🏫" : "Your class") : "Join your class to compete on the leaderboard 🏆, take class and group tests, earn 🥇🥈🥉 medals and share results with classmates.")));
   if (!DB) { notConnected(); return; }
   if (!DB.live) app.appendChild(h("div", { class: "card", style: "background:var(--chip)" }, h("b", {}, "🧪 Preview mode"), h("div", { class: "muted" }, "Classes in this preview are stored on this device only, so you can try every feature. In the released apps, classmates on different phones share one class.")));
   if (isTeacher()) { stack.pop(); go("teach"); return; }
@@ -9308,8 +9308,9 @@ VIEWS.cls = function (code) {
   document.getElementById("title").textContent = c.name;
   app.appendChild(shellBanner(c));
   app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "👥 " + (c.role === "teacher" ? "Your class (instructor)" : "Your class")), h("h2", {}, c.name),
-    h("div", { class: "muted" }, "Class code: ", h("b", {}, c.code), " · share it with classmates"),
-    h("div", { class: "btnrow" }, h("button", { class: c.role === "teacher" ? "btn small" : "btn sec2 small", id: "invite", onclick: () => inviteSheet(c, S.clsPrem) }, c.role === "teacher" ? "📤 Send class code to students" : "📤 Invite"),
+    // 6.0 (Dr. Mo): students get the class code from their instructor; they don't see or share it
+    c.role === "teacher" ? h("div", { class: "muted" }, "Class code: ", h("b", {}, c.code), " · give it to your students") : h("div", { class: "muted" }, "Instructor: " + ((S.clsInfo && S.clsInfo.code === c.code && S.clsInfo.teacher) || "your instructor")),
+    h("div", { class: "btnrow" }, c.role === "teacher" ? h("button", { class: "btn small", id: "invite", onclick: () => inviteSheet(c, S.clsPrem) }, "📤 Send class code to students") : null,
       h("button", { class: "btn ghost small", id: "leave", onclick: () => confirmBox("Leave this class?", "You can rejoin later with the class code.", () => { if (c.role === "teacher") S.tclasses = (S.tclasses || []).filter(x => x.code !== c.code); if (S.prem && S.prem.src === "class") S.prem = null; S.cls = null; save(); stack = [{ view: "home" }]; render(); }, "Leave") }, c.role === "teacher" ? "Remove from my list" : "Leave class"))));
   const TABS = c.role === "teacher" ? [["students", "👩‍🎓 Students"], ["board", "🏆 Ranks"], ["tests", "📝 Quizzes"], ["feed", "💬 Feed"], ["assign", "📌 Assign"], ["graded", "🗓️ Graded & deadlines"]] : [["board", "🏆 Leaderboard"], ["tests", "📝 Quizzes"], ["feed", "💬 Feed"]];
   if (CLSTAB >= TABS.length) CLSTAB = 0; const key = TABS[CLSTAB][0];
@@ -9884,7 +9885,7 @@ function shellCard(k, open, noEdit) {
   const el = h("div", { class: "cshell", "data-code": k.code },
     h("button", { class: "shell-open", id: "sec-" + k.code, onclick: open },
       h("span", { class: "shell-top" }), h("span", { class: "shell-body" }, h("b", { class: "shell-label" }, name), h("span", { class: "shell-term muted" }, ""),
-        h("span", { class: "meta" }, "Code " + k.code + (k.students != null ? " · " + k.students + " student" + (k.students === 1 ? "" : "s") : "")))),
+        h("span", { class: "meta" }, noEdit ? "Class" : "Code " + k.code + (k.students != null ? " · " + k.students + " student" + (k.students === 1 ? "" : "s") : "")))),
     noEdit ? null : h("button", { class: "shell-edit", id: "shell-edit-" + k.code, "aria-label": "Change colour, picture and name of " + name, title: "Colour, picture, name and term", onclick: (e) => { e.stopPropagation(); shellSheet(k); } }, ico("pen", 16)),
     k.pending ? h("span", { class: "chip shell-pend", id: "pend-" + k.code }, k.pending + " waiting") : null);
   shellPaint(el, k.code); return el;
