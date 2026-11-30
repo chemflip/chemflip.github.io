@@ -598,6 +598,54 @@ header.top{background:var(--side)}
 .sh2-sf{display:flex;gap:10px;align-items:center;padding:6px 10px}.sh2-sf+.sh2-sf{border-left:1px solid rgba(124,58,237,.15)}.sh2-si{color:#6D28D9;flex:0 0 30px}.sh2-sf b{display:block;font-size:14.5px;color:#1E1442}.sh2-sf span{font-size:12.5px;color:#3D3566}
 @media (max-width:700px){.sh2-sf+.sh2-sf{border-left:0}}
 [data-theme=dark] .sh2-strip{background:#241B40}[data-theme=dark] .sh2-sf b,[data-theme=dark] .sh2-sf span{color:#EEE8FF}[data-theme=dark] .sh2-course{color:#1A1A2E}
+/* 6.0 instructor dashboard (Dr. Mo's picture, 2026-11-30) */
+body.shell.ihome{background:#F7F5FC}body.shell.ihome main.wrap{max-width:1640px;padding-left:28px;padding-right:28px}.ix-chart svg{max-height:230px;width:100%}[data-theme=dark] body.shell.ihome{background:var(--bg)}
+.ix-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:20px 24px;border-radius:20px;background:linear-gradient(105deg,#FBF9FF 0%,#F1EAFF 60%,#E7DBFF 100%);border:1px solid #E6DDFB;margin:0 0 16px;color:#1E1442}
+.ix-hav{flex:0 0 72px;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#EDE5FF;color:#6D28D9;border:3px solid #fff;box-shadow:0 0 0 2px #C9B6F5}
+.ix-ht{flex:1 1 300px;min-width:0}.ix-ht h2{margin:0;font-size:clamp(24px,2.6vw,32px);font-weight:800;letter-spacing:-.4px;color:#1E1442}.ix-name{color:#7C3AED}.ix-ht p{margin:4px 0 0;font-size:16px;color:#3D3566}
+.ix-hsub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ix-art svg{display:block}@media (max-width:1180px){.ix-art{display:none}}
+.ix-hb{display:flex;gap:10px;flex-wrap:wrap}.ix-hbtn{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 18px;border-radius:12px;border:2px solid #7C3AED;background:#fff;color:#6D28D9;font:inherit;font-weight:700;font-size:16px;cursor:pointer}.ix-hbtn.ghost{border-color:#D8CCF6;color:#2E1F5E}.ix-hbtn:hover{background:#F5F0FF}.ix-hbtn:focus-visible{outline:3px solid #7C3AED;outline-offset:2px}
+.ix-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}.ix-grid>*{min-width:0}@media (max-width:1439px){.ix-grid{grid-template-columns:1fr}.ix-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}.ix-side>*+*{margin-top:0!important}}
+.ix-main>*+*,.ix-side>*+*{margin-top:16px}
+.ix-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.ix-stat{position:relative;display:flex;gap:8px;align-items:flex-start;text-align:left;padding:14px 26px 30px 12px;border-radius:16px;border:1px solid rgba(30,20,70,.06);background:var(--bg);color:#1A1A2E;font:inherit;cursor:pointer;min-height:104px;box-shadow:0 1px 3px rgba(30,20,70,.06)}
+.ix-stat:hover{box-shadow:0 4px 14px rgba(30,20,70,.12)}.ix-stat:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.ix-si{color:var(--fg);flex:0 0 auto}.ix-stx{display:flex;flex-direction:column;min-width:0}.ix-stt{font-weight:700;font-size:15px}.ix-sv{font-size:28px;line-height:1.15;font-weight:800;color:#1A1A2E}.ix-sl{font-size:13.5px;color:#3F3F55}.ix-sd{font-size:12.5px;color:#3F3F55;margin-top:4px;line-height:1.35}
+.ix-go{position:absolute;right:10px;bottom:12px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(30,20,70,.12)}
+.ix-card{background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:16px;box-shadow:0 1px 4px rgba(30,20,70,.05)}
+.ix-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}.ix-ph h3{margin:0;font-size:19px;display:flex;align-items:center;gap:8px;color:var(--ink)}.ix-ph h3>span{color:#7C3AED}.ix-ph .linkbtn{color:#6D28D9;font-weight:700;font-size:13.5px;text-decoration:none}
+.ix-tools.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.ix-tools .dcard{position:relative;background:var(--bg);border:1px solid rgba(30,20,70,.07);color:#1A1A2E;padding:14px 14px 34px;min-height:118px;align-items:flex-start;box-shadow:0 1px 3px rgba(30,20,70,.06)}
+.ix-tools .dcard .di{background:transparent;color:var(--fg);width:auto;height:auto}.ix-tools .dcard .dt b{font-size:16px;color:#1A1A2E}.ix-tools .dcard .dt span,.ix-tools .dcard .dt small{color:#3F3F55;font-size:13px;line-height:1.35}
+.ix-tools .dcard:not(.arranging)::before{content:"›";position:absolute;right:12px;bottom:10px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(30,20,70,.12)}
+.ix-tools .dcard:focus-visible{outline:3px solid var(--fg);outline-offset:2px}.ix-tools #d-imat{border:2px solid #A78BFA}
+.ix-bottom{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}.ix-bottom>*{min-width:0;margin:0}@media (max-width:1100px),(min-width:1440px) and (max-width:1680px){.ix-bottom{grid-template-columns:1fr}}
+.ix-tw{overflow-x:auto}.ix-table{width:100%;border-collapse:collapse;font-size:14px}.ix-table th[scope=col]{font-size:12.5px;font-weight:700;color:#3F3F55;text-align:left;padding:8px 6px;background:#F6F3FD;white-space:nowrap}.ix-table td,.ix-table th[scope=row]{padding:7px 6px;border-top:1px solid var(--hair);vertical-align:middle;text-align:left}
+.ix-cname{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}.ix-cname small{display:block;font-weight:400;font-size:12px;color:var(--grey)}.ix-cname:hover>span:last-child{text-decoration:underline}
+.ix-pill{display:inline-flex;min-width:28px;height:24px;padding:0 7px;border-radius:8px;align-items:center;justify-content:center;font-weight:800;background:#FDE4E4;color:#B91C1C}.ix-pill.zero{background:#EEF2F4;color:#475569}
+.ix-nx{white-space:nowrap}.ix-nx span{display:inline-flex;align-items:center;gap:4px}
+.ix-acts{white-space:nowrap}.ix-dd,.ix-dots{font:inherit;font-size:12.5px;font-weight:700;border:1.5px solid #C4B5FD;background:#fff;color:#5B21B6;border-radius:8px;padding:3px 8px;margin-right:4px;cursor:pointer;min-height:30px}.ix-dots{border-color:transparent;font-size:18px;padding:0 8px}.ix-dd:focus-visible,.ix-dots:focus-visible{outline:3px solid #7C3AED;outline-offset:1px}
+.ixmenu{position:absolute;z-index:60;min-width:210px;background:var(--card);border:1px solid var(--hair);border-radius:12px;box-shadow:0 10px 30px rgba(20,10,50,.18);padding:6px;display:flex;flex-direction:column}
+.ixmi{background:none;border:0;text-align:left;font:inherit;font-size:14px;padding:9px 12px;border-radius:8px;color:var(--ink);cursor:pointer}.ixmi:hover,.ixmi:focus{background:#F3EEFF;outline:none}
+.ix-sel{font:inherit;font-size:13.5px;border:1.5px solid #D8CCF6;border-radius:9px;padding:5px 8px;background:var(--card);color:var(--ink)}
+.ix-perf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ix-chart{flex:1 1 260px;min-width:0;color:var(--ink)}.ix-ring{flex:0 0 auto;color:var(--ink);margin:auto}
+.ix-legend{font-size:12.5px;color:var(--grey);margin:6px 0 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ix-lg{display:inline-block;width:12px;height:12px;border-radius:3px;background:#8B5CF6}.ix-lg.dot{border-radius:50%;background:#fff;border:2.5px solid #6D28D9;width:10px;height:10px}
+.ix-panel .ihli{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--hair);padding:9px 2px;font:inherit;text-align:left;color:var(--ink);cursor:pointer}.ix-panel .ihli:first-child{border-top:0}.ix-panel .ihli:hover{background:#FAF7FF}
+.ix-panel .ihlt{flex:1;min-width:0;display:flex;flex-direction:column}.ix-panel .ihlt b{font-size:14px;font-weight:600}.ix-panel .ihlt small{font-size:12px;color:var(--grey)}.ix-panel .ihwhen{font-size:12.5px;color:var(--grey);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.ix-dot{flex:0 0 11px;width:11px;height:11px;border-radius:50%}.ix-panel .ihic{flex:0 0 30px;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#EEF2FF;color:#4338CA}.ix-panel .ihic.ok{background:#E7F7EE;color:#15803D}.ix-panel .ihic.warn{background:#FFF1E2;color:#C2410C}
+.ix-cnt{flex:0 0 auto;min-width:30px;height:30px;border-radius:50%;background:#FDE4E4;color:#B91C1C;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 6px}.ix-chev{color:var(--grey);font-size:20px}
+.ix-cvbox{margin:auto 6px 8px;padding:12px;border-radius:14px;background:#fff;color:#1A1A2E;border:1px solid #E6DDFB;display:flex;flex-direction:column;gap:4px}.ix-cvbox b{font-size:14px;display:flex;align-items:center;gap:6px}.ix-cvbox small{font-size:12px;color:#475569}
+.ix-cvdot{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#94A3B8;color:#fff;font-size:12px;font-weight:800}.ix-cvbox.ok .ix-cvdot{background:#16A34A}.ix-cvbox.bad .ix-cvdot{background:#DC2626}
+#side .ix-sync{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:6px;min-height:36px;border:1.5px solid #A78BFA!important;border-radius:10px;color:#5B21B6!important;font-weight:700;background:#fff!important;width:100%;text-align:center}
+#side .grp[hidden]{display:none!important}#side .ix-morebtn{margin-top:6px;font-size:14px;opacity:.9}#side .ix-morebtn .ix-mchev{margin-left:auto}#side .ix-more .nv{min-height:36px;font-size:14px}
+.topnav{display:none;align-items:center;gap:4px;flex:1 1 auto;min-width:0}
+@media (min-width:1440px){body.shell.tnav .topnav{display:flex}body.shell.tnav header.top .row{max-width:none}body.shell.tnav header.top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;flex:none}}
+.tn{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:12px;border:0;background:none;font:inherit;font-weight:600;font-size:14.5px;color:var(--ink);cursor:pointer;white-space:nowrap}.tn:hover{background:#F3EEFF}.tn.on{background:#7C3AED;color:#fff}.tn:focus-visible{outline:3px solid #7C3AED;outline-offset:1px}
+.tn-me{margin-left:4px}.tn-av{width:30px;height:30px;border-radius:50%;background:#7C3AED;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.ix-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.ix-tbtn{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--hair);background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}.ix-tbtn:hover{background:#F5F0FF}.ix-tbtn>span:first-child{color:#6D28D9}
+[data-theme=dark] .ix-hero{background:linear-gradient(105deg,#2A1F4D,#3A2A6B);border-color:#4B3B80}[data-theme=dark] .ix-hero h2,[data-theme=dark] .ix-ht p{color:#F4F0FF}[data-theme=dark] .ix-name{color:#C4B5FD}
+[data-theme=dark] .ix-hbtn{background:transparent;color:#E9DFFF}[data-theme=dark] .ix-stat,[data-theme=dark] .ix-tools .dcard{background:color-mix(in srgb,var(--fg) 26%,#16132A)!important;border-color:rgba(255,255,255,.1);color:#F4F0FF}[data-theme=dark] .ix-sv,[data-theme=dark] .ix-tools .dcard .dt b{color:#F7F4FF}[data-theme=dark] .ix-sl,[data-theme=dark] .ix-sd,[data-theme=dark] .ix-tools .dcard .dt span,[data-theme=dark] .ix-tools .dcard .dt small{color:#E2DCF2}[data-theme=dark] .ix-si,[data-theme=dark] .ix-tools .dcard .di{color:color-mix(in srgb,var(--fg) 35%,#fff)}[data-theme=dark] .ix-go,[data-theme=dark] .ix-tools .dcard:not(.arranging)::before{background:rgba(255,255,255,.14);color:#fff}[data-theme=dark] .ix-ph .linkbtn,[data-theme=dark] .ix-ph h3>span{color:#C4B5FD}[data-theme=dark] .ix-cname small,[data-theme=dark] .ix-panel .ihlt small,[data-theme=dark] .ix-panel .ihwhen,[data-theme=dark] .ix-legend{color:#C9C3DA}[data-theme=dark] .ix-table th[scope=col]{color:#E6E1F5}[data-theme=dark] .ix-table th[scope=col]{background:rgba(255,255,255,.06);color:var(--ink)}[data-theme=dark] .ix-dd{background:transparent;color:#DDD0FF}[data-theme=dark] .tn:hover,[data-theme=dark] .ixmi:hover,[data-theme=dark] .ixmi:focus,[data-theme=dark] .ix-panel .ihli:hover{background:rgba(255,255,255,.08)}
 </style>
 </head>
 <body>
@@ -607,6 +655,7 @@ header.top{background:var(--side)}
   <a class="toplogo" id="top-logo" href="https://chemflip.org/" target="_blank" rel="noopener" title="chemflip.org (opens in a new tab)" aria-label="ChemFlip website, chemflip.org (opens in a new tab)"></a>
   <button class="iconbtn" id="back" style="display:none" aria-label="Back">‹</button>
   <div class="appmode" id="appmode" role="group" aria-label="App mode"></div>
+  <nav class="topnav" id="topnav" aria-label="Instructor shortcuts"></nav>
   <h1 id="title"></h1>
   <button class="hbtn addc" id="addcoursebtn" title="Add a course: choose and buy another ChemFlip course" style="display:none"><span aria-hidden="true">＋</span><span class="addc-t">Add a course</span></button>
   <button class="hbtn" id="searchbtn" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)"></button>
@@ -901,6 +950,16 @@ function render() {
 
 /* ================= ChemFlip 5 design system: icons, sidebar, emoji-free chrome ================= */
 const ICO = {
+  megaphone: '<path d="M3 8.5v3.5h3l7.5 4.5V4L6 8.5z"/><path d="M6 12l1.2 4.5h2.3L8.4 12M16 7.5a3.2 3.2 0 0 1 0 5"/>',
+  alert: '<path d="M10 3l8 14H2z"/><path d="M10 8.5v3.5M10 14.6v.2"/>',
+  clip: '<rect x="4" y="4" width="12" height="14" rx="1.5"/><path d="M7.5 2.5h5v3h-5zM7 9.5h6M7 12.5h6M7 15.5h3"/>',
+  layers: '<path d="M10 3l8 4-8 4-8-4z"/><path d="M2 10.5l8 4 8-4M2 14l8 4 8-4"/>',
+  monitor: '<rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/>',
+  link: '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l3-3a3 3 0 0 0-4.2-4.2l-1 1"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-3 3a3 3 0 0 0 4.2 4.2l1-1"/>',
+  sync: '<path d="M16 8a6 6 0 0 0-11-2M4 12a6 6 0 0 0 11 2"/><path d="M5 2.5V6h3.5M15 17.5V14h-3.5"/>',
+  check: '<path d="M4 10.5l4 4 8-9"/>',
+  upload: '<path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M4 15.5h12"/>',
+  plus: '<path d="M10 4v12M4 10h12"/>',
   trophy: '<path d="M6 3.5h8v4a4 4 0 0 1-8 0z"/><path d="M6 5H3.5v1.5A2.5 2.5 0 0 0 6 9M14 5h2.5v1.5A2.5 2.5 0 0 1 14 9M10 11.5V14M7 16.5h6M8 14h4v2.5H8z"/>',
   folder: '<path d="M2.5 6A1.5 1.5 0 0 1 4 4.5h3.5l1.5 2h7A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
   msg: '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h11A1.5 1.5 0 0 1 17 5.5v7a1.5 1.5 0 0 1-1.5 1.5H8l-4 3v-3h0.5A1.5 1.5 0 0 1 3 12.5z"/><path d="M6.5 8h7M6.5 10.5h4.5"/>',
@@ -967,36 +1026,40 @@ function renderSide() {
   const g1 = h("div", { class: "grp" }); const T0 = isTeacher();
   if (T0) {   // 5.0: instructors get their own navigation
     grStart();
-    g1.appendChild(navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }));
-    // 5.0 (spec Part 18): Courses | Assignments | Quizzes & Exams | Lab Reports | Gradebook | Students | Calendar | Notifications, then the rest
-    const ak = v === "acts" ? (((stack[stack.length - 1] || {}).arg) || {}).kind : null;
-    // Ultimate Master Phase 4: Dashboard, My Courses, Question Bank, Homework, Quizzes, Exams, Lab Reports, LB — Live Board, Gradebook, Students, Calendar, Reports, Notifications, Settings
+    // 6.0 (Dr. Mo's picture, 2026-11-30): eight main items; everything else stays one click away under "More tools"
+    g1.appendChild(navItem("home", "home", "Instructor Dashboard", reset("home"), { on: v === "home" }));
     g1.appendChild(navItem("teach", "teach", "My Courses", reset("teach"), { on: ["teach", "cls", "newtest", "ctest", "student"].includes(v) }));
-    g1.appendChild(navItem("qbank", "book", "Question Bank", reset("qbank"), { on: v === "qbank" }));
-    g1.appendChild(navItem("acts-asg", "pen", "Homework", reset("acts", { kind: "assignment" }), { on: ak === "assignment" }));
-    g1.appendChild(navItem("acts-quiz", "exam", "Quizzes", reset("acts", { kind: "quiz" }), { on: ak === "quiz" }));
-    g1.appendChild(navItem("acts-exam", "exam", "Exams", reset("acts", { kind: "exam" }), { on: ak === "exam" || ak === "qe" }));
-    g1.appendChild(navItem("acts-lab", "book", "Lab Reports", reset("acts", { kind: "lab" }), { on: ak === "lab" }));
-    g1.appendChild(navItem("lb", "game", "LB — Live Board", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
-    g1.appendChild(navItem("grades", "chart", "Gradebook", () => reset("grades", { tab: VIEWS.grades.tab && VIEWS.grades.tab !== "stats" ? VIEWS.grades.tab : "review" })(), { on: ["grades", "gradebook", "asggrade"].includes(v) && VIEWS.grades.tab !== "stats", count: S.grBadge || "", hot: !!S.grBadge }));
-    g1.appendChild(navItem("activity", "user", "Students", reset("activity"), { on: v === "activity" }));
-    g1.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
-    g1.appendChild(navItem("reports", "chart", "Reports", reset("grades", { tab: "stats" }), { on: v === "grades" && VIEWS.grades.tab === "stats" }));
-    g1.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
-    g1.appendChild(navItem("mygroup", "users", isTeacher() ? "Group Discussions" : "My Group", reset("mygroup"), { on: v === "mygroup" }));
+    g1.appendChild(navItem("qbank", "layers", "Question Bank", reset("qbank"), { on: v === "qbank" || v === "myq" || v === "myqedit" }));
+    g1.appendChild(navItem("activity", "users", "Students & Groups", reset("activity"), { on: v === "activity" }));
+    g1.appendChild(navItem("grades", "chart", "Grading & Reports", () => reset("grades", { tab: VIEWS.grades.tab && VIEWS.grades.tab !== "stats" ? VIEWS.grades.tab : "review" })(), { on: ["grades", "gradebook", "asggrade"].includes(v), count: S.grBadge || "", hot: !!S.grBadge }));
+    g1.appendChild(navItem("canvas", "link", "Canvas Sync", () => guardLeave(() => { stack = [{ view: "home" }]; ixCanvas(); }), { on: ["canvasSetup", "canvasInt"].includes(v) }));
     g1.appendChild(navItem("res", "folder", "Resources", reset("res"), { on: v === "res" }));
-    g1.appendChild(navItem("slides", "book", "Lecture Slides", reset("slides"), { on: v === "slides" || v === "slideedit" }));
-    g1.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
-    g1.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
-    g1.appendChild(navItem("canvas", "canvas", "Canvas", reset("canvasSetup"), { on: v === "canvasSetup" }));
-    g1.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
+    g1.appendChild(navItem("settings", "gear", "Settings", reset("settings"), { on: v === "settings" }));
     side.appendChild(g1);
-    const g2 = h("div", { class: "grp" });
+    const ak = v === "acts" ? (((stack[stack.length - 1] || {}).arg) || {}).kind : null;
+    const moreViews = ["acts", "games", "calendar", "notices", "mygroup", "slides", "slideedit", "msgs", "mara", "ref", "profile", "help", "about", "decklib"].concat([...PLAY_VIEWS]);
+    const open = !!S.navMore || moreViews.includes(v) || (v === "grades" && VIEWS.grades.tab === "stats"), unread = (ntUnread() || 0) + (S.msgUnread || 0);
+    const g2 = h("div", { class: "grp ix-more", id: "nav-more-list", hidden: open ? null : "" });
+    side.appendChild(h("button", { class: "nv ix-morebtn", id: "nav-more", "aria-expanded": String(open), "aria-controls": "nav-more-list", onclick: () => { S.navMore = !open; save(); renderSide(); const b = document.getElementById("nav-more"); if (b) b.focus(); } },
+      ico("grid", 18), h("span", {}, "More tools"), !open && unread ? h("span", { class: "cnt hot" }, String(unread)) : null, h("span", { class: "ix-mchev", "aria-hidden": "true" }, open ? "▴" : "▾")));
+    g2.appendChild(navItem("acts-asg", "pen", "Homework", reset("acts", { kind: "assignment" }), { on: ak === "assignment" }));
+    g2.appendChild(navItem("acts-quiz", "exam", "Quizzes", reset("acts", { kind: "quiz" }), { on: ak === "quiz" }));
+    g2.appendChild(navItem("acts-exam", "clip", "Exams", reset("acts", { kind: "exam" }), { on: ak === "exam" || ak === "qe" }));
+    g2.appendChild(navItem("acts-lab", "flask", "Lab Reports", reset("acts", { kind: "lab" }), { on: ak === "lab" }));
+    g2.appendChild(navItem("lb", "game", "LB — Live Board", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
+    g2.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
+    g2.appendChild(navItem("reports", "chart", "Reports", reset("grades", { tab: "stats" }), { on: v === "grades" && VIEWS.grades.tab === "stats" }));
+    g2.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
+    g2.appendChild(navItem("mygroup", "users", "Group Discussions", reset("mygroup"), { on: v === "mygroup" }));
+    g2.appendChild(navItem("slides", "monitor", "Lecture Slides", reset("slides"), { on: v === "slides" || v === "slideedit" }));
+    g2.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
+    g2.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
+    g2.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
     g2.appendChild(navItem("profile", "user", "My profile", reset("profile"), { on: v === "profile" }));
-    g2.appendChild(navItem("settings", "gear", "Settings", reset("settings"), { on: v === "settings" }));
     g2.appendChild(navItem("help", "help", "Help", reset("help"), { on: v === "help" }));
     g2.appendChild(navItem("about", "info", "About & tips", reset("about"), { on: v === "about" }));
     side.appendChild(g2);
+    { const cb = ixCanvasBox(); if (cb) side.appendChild(cb); }
   } else {
   // 5.0 (spec Part 18): My Courses | Flashcards | Practice Questions | Assignments | Quizzes & Exams | Lab Reports | My Grades | Calendar | Notifications, then the rest
   const mk = v === "myasg" ? (((stack[stack.length - 1] || {}).arg) || {}).kind || "" : null;
@@ -1053,7 +1116,31 @@ function setMode(v) {
   if (v === "instructor" && !eduOk()) { eduSheet(); return; }
   guardLeave(() => { S.profile.role = v; save(); stack = [{ view: "home" }]; render(); window.scrollTo(0, 0); toast(v === "instructor" ? "Instructor mode on" : "Student mode on"); sfx("ok"); });
 }
+// 6.0 (Dr. Mo's picture): instructor shortcuts across the top on wide screens
+function renderTopNav() {
+  const nav = document.getElementById("topnav"); if (!nav) return; nav.innerHTML = "";
+  const on = !!S.profile && cur().view !== "onboard" && isTeacher() && !document.body.classList.contains("signedout");
+  document.body.classList.toggle("tnav", on); if (!on) return;
+  const v = cur().view, st = v === "grades" && VIEWS.grades.tab === "stats";
+  const top = (view, arg) => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view, arg }); render(); window.scrollTo(0, 0); });
+  [["home", "home", "Home", top("home"), v === "home"], ["teach", "teach", "My Courses", top("teach"), ["teach", "cls"].includes(v)], ["qbank", "layers", "Question Bank", top("qbank"), v === "qbank"],
+   ["activity", "users", "Students", top("activity"), v === "activity"], ["reports", "chart", "Reports", top("grades", { tab: "stats" }), st], ["tools", "grid", "Tools", ixToolsSheet, false]].forEach(([id, ic, t, fn, cur0]) =>
+    nav.appendChild(h("button", { class: "tn" + (cur0 ? " on" : ""), id: "tn-" + id, "aria-current": cur0 ? "page" : null, onclick: fn }, ico(ic, 18), h("span", {}, t))));
+  const p = S.profile, nm = greetName(p.name) || "Me";
+  nav.appendChild(h("button", { class: "tn tn-me", id: "tn-me", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Account menu for " + nm, onclick: e => ixMenu(e.currentTarget, [
+    ["tnm-profile", "My profile", top("profile")], ["tnm-settings", "Settings", top("settings")], ["tnm-help", "Help", top("help")]]) }, h("span", { class: "tn-av" }, ico("user", 16)), h("span", {}, nm), h("span", { "aria-hidden": "true" }, " ▾")));
+}
+function ixToolsSheet() {
+  sheet("ix-tools-sheet", "Teaching tools", (box, close) => {
+    const g = h("div", { class: "ix-tgrid" });
+    const add = (id, ic, t, fn) => g.appendChild(h("button", { class: "ix-tbtn", id: "ixt-" + id, onclick: () => { close(); fn(); } }, ico(ic, 18), h("span", {}, t)));
+    IX_TOOLS.forEach(([id, ic, t, , , fn]) => add(id, ic, t, fn));
+    [["hw", "pen", "Homework", () => go("acts", { kind: "assignment" })], ["cal", "cal", "Calendar", () => go("calendar")], ["slides", "monitor", "Lecture Slides", () => go("slides")], ["decks", "film", "Lecture deck library", () => go("decklib")],
+     ["msgs", "msg", "Messages", () => go("msgs")], ["ann", "megaphone", "Announcements", ixNotify], ["groups", "users", "Group Discussions", () => go("mygroup")], ["mara", "trophy", "Class Marathon", () => go("mara")], ["ref", "calc", "Reference tables", () => go("ref")]].forEach(x => add(...x));
+    box.appendChild(g); });
+}
 function renderAppMode() {
+  renderTopNav();
   const box = document.getElementById("appmode"); if (!box) return; box.innerHTML = "";
   if (!S.profile || cur().view === "onboard" || !canSwitchMode()) return;
   const T = isTeacher(), sw = h("span", { class: "am" });
@@ -10801,103 +10888,222 @@ function grAlerts(box) {
     c.appendChild(out); box.appendChild(c);
   }).catch(e => { box.innerHTML = ""; box.appendChild(h("div", { class: "card muted" }, "❌ " + e.message)); });
 }
+// 6.0 (Dr. Mo, 2026-11-30): the instructor dashboard from his picture — welcome banner, five summary cards, nine teaching tools,
+// a My Courses table with quick actions, a student-performance chart, and Upcoming Deadlines / Recent Activity / Needs Attention on the right.
+// Everything comes from gradesLoad() (the same data as the Grades page); nothing new is stored, and no number is shown that ChemFlip doesn't have.
+const IX_TONE = { violet: ["#F3EEFF", "#6D28D9"], blue: ["#E8F1FF", "#2563EB"], peach: ["#FFF2E3", "#C2410C"], green: ["#E8F7EE", "#15803D"], rose: ["#FFEAF0", "#BE123C"], teal: ["#E3F6F5", "#0F766E"], pink: ["#FDEBF6", "#BE185D"], lilac: ["#F1EDFB", "#5B21B6"], sky: ["#E6F4FD", "#0369A1"] };
+function ixHere(k) { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); }
+// a tool that works on one course: the current course, the only course, or ask which one
+function ixPick(label, fn) {
+  const L = S.tclasses || [];
+  if (!L.length) { toast("Create a course first."); go("teach"); return; }
+  if (L.length === 1) { fn(L[0]); return; }
+  sheet("ix-pick", label + ": choose a course", (box, close) => { L.forEach(k => box.appendChild(h("button", { class: "btn sec2 wide", id: "ix-pick-" + k.code, style: "margin:4px 0", onclick: () => { close(); fn(k); } }, shellOf(k.code).label || k.name))); });
+}
+function ixCanvas() { if (typeof ltiOn === "function" && ltiOn()) go("canvasSetup"); else ixPick("Canvas integration", k => { ixHere(k); go("canvasInt", k.code); }); }
+function ixNotify() { const st = VIEWS.msgs.st = VIEWS.msgs.st || { tab: "inbox", cls: "", q: "", open: null, compose: false }; st.tab = "ann"; st.open = null; st.compose = false; go("msgs"); }
+// a small drop-down menu under a button (Exam ▾, Assignment ▾, ⋯)
+function ixMenu(btn, items) {
+  document.querySelectorAll(".ixmenu").forEach(m => m.remove());
+  if (btn.getAttribute("aria-expanded") === "true") { btn.setAttribute("aria-expanded", "false"); return; }
+  const m = h("div", { class: "ixmenu", role: "menu", "aria-label": btn.getAttribute("aria-label") || btn.textContent });
+  const shut = (focus) => { m.remove(); btn.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", out, true); if (focus) btn.focus(); };
+  const out = e => { if (!m.contains(e.target) && e.target !== btn && !btn.contains(e.target)) shut(); };
+  items.filter(Boolean).forEach(([id, label, fn]) => m.appendChild(h("button", { role: "menuitem", id, class: "ixmi", onclick: () => { shut(); fn(); } }, label)));
+  m.onkeydown = e => { const L = [...m.querySelectorAll(".ixmi")], i = L.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); shut(true); } else if (e.key === "ArrowDown") { e.preventDefault(); L[(i + 1) % L.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); L[(i - 1 + L.length) % L.length].focus(); } else if (e.key === "Tab") shut(); };
+  const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + window.scrollY + 4) + "px"; m.style.left = Math.max(8, Math.min(window.innerWidth - 220, r.left + window.scrollX)) + "px";
+  document.body.appendChild(m); btn.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", out, true);
+  const f = m.querySelector(".ixmi"); if (f) f.focus();
+}
+const IX_TOOLS = [
+  ["iexam", "clip", "Exam & Quiz Builder", "Create, edit, schedule, print, or deliver assessments (online or in-class).", "violet", () => go("acts", { kind: "qe" })],
+  ["iqbank", "layers", "Question Bank", "Browse, create, and organize chemistry questions by topic, chapter, and difficulty.", "blue", () => go("qbank")],
+  ["igroups", "users", "Students & Groups", "Manage enrollment, sections, groups, and student progress.", "green", () => go("activity")],
+  ["iasg", "cal", "Assignments", "Create homework and quizzes, set deadlines, and track submissions.", "peach", () => go("acts", { kind: "assignment" })],
+  ["ilab", "flask", "Lab Reports", "Collect, annotate, grade, and export lab reports (PDF / Word).", "teal", () => go("acts", { kind: "lab" })],
+  ["igrade", "chart", "Grading & Analytics", "Grade submissions and analyze performance by topic, question, and student.", "pink", () => go("grades")],
+  ["iplay", "game", "Classroom Activities", "Live quizzes, games, challenges, and in-class engagement.", "lilac", () => go("games")],
+  ["icanvas", "link", "Canvas Integration", "Publish assignments, import rosters, and sync grades with Canvas.", "sky", ixCanvas],
+  ["imat", "monitor", "Course Materials", "Ready-made PowerPoint decks, your own slides, and course files (PDF, slides, videos, links).", "violet", () => ixPick("Course materials", k => { ixHere(k); go("res"); })]];
+Object.assign(TOOL_TIPS, { iexam: "Make quizzes and exams for a course, schedule them, print paper copies or give them online.", iqbank: "Every ChemFlip question with its answer and worked solution, plus your own question collections.", igroups: "Rosters, sections, groups and each student's progress.", iasg: "Homework and quizzes with open, due and lock dates, and who has submitted.", ilab: "Lab reports: collect, mark up, grade and export.", igrade: "What needs grading, the gradebook and class analytics.", iplay: "Run a live quiz game or challenge on the projector while students answer on their phones.", icanvas: "Link a course to Canvas to bring in the roster, publish assignments and send grades.", imat: "The lecture deck library, your own slides and the files you share with a course." });
 VIEWS.ihome = function () {
   const p = S.profile, first = greetName(p.name);
   document.body.classList.add("ihome");
-  app.appendChild(h("section", { class: "h5", "aria-label": "Instructor summary" },
-    h("div", { style: "display:flex;gap:14px;align-items:center;min-width:0" }, h("button", { class: "avbtn av", onclick: () => go("onboard", true), "aria-label": "Edit profile" }, avi(p.photo || p.avatar, true)),
-      h("div", { style: "min-width:0" }, h("h2", {}, greet() + (first ? ", " + first : "")),
-        h("div", { class: "sub" }, h("span", { class: "chip ok", id: "inst-verified" }, "Verified instructor · " + ((S.edu && S.edu.email) || "")),
-          canSwitchMode() ? h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Instructor mode") : null)))));
-  { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
   const list = S.tclasses || [];
-  // 5.0 redesign part 2 (approved mockups 08/14): stat row, My Courses with averages, teaching tools, performance, deadlines, activity, needs attention.
-  // Everything comes from gradesLoad() (the same data the Grades page uses), so nothing new is stored and students' data stays with their instructor.
-  const stats = h("section", { class: "ihstats", id: "ih-stats", "aria-label": "Teaching at a glance" });
-  const stat = (id, icon, label) => { const v = h("b", { id: "ih-s-" + id }, "—"); stats.appendChild(h("div", { class: "ihstat" }, h("span", { class: "di", "aria-hidden": "true" }, ico(icon, 22)), h("div", {}, v, h("span", {}, label)))); return v; };
-  const sv = { classes: stat("classes", "grid", "Classes"), students: stat("students", "users", "Students"), active: stat("active", "pen", "Open activities"), avg: stat("avg", "chart", "Average class score"), review: stat("review", "exam", "To review") };
+  // welcome banner
+  app.appendChild(h("section", { class: "ix-hero", id: "ix-hero", "aria-label": "Welcome" },
+    h("span", { class: "ix-hav", "aria-hidden": "true" }, ico("flask", 34)),
+    h("div", { class: "ix-ht" }, h("h2", {}, "Welcome back, ", h("span", { class: "ix-name" }, first || "instructor"), "!"),
+      h("p", {}, "Manage your courses, assessments, students, and teaching activities."),
+      h("div", { class: "ix-hsub" }, h("span", { class: "chip ok", id: "inst-verified" }, "Verified instructor · " + ((S.edu && S.edu.email) || "")),
+        canSwitchMode() ? h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Instructor mode") : null)),
+    h("span", { class: "ix-art", "aria-hidden": "true", html: '<svg viewBox="0 0 200 110" width="200" height="110"><g opacity=".3" fill="none" stroke="#8B7BD8" stroke-width="1.6"><path d="M8 30l13-7 13 7v15l-13 7-13-7z"/><path d="M34 30l13-7 13 7v15l-13 7-13-7z"/></g><path d="M74 10h22M78 10v30l-22 44a7 7 0 0 0 6 10h46a7 7 0 0 0 6-10L92 40V10" fill="rgba(255,255,255,.6)" stroke="#fff" stroke-width="3"/><path d="M63 76l12-24h20l12 24a7 7 0 0 1-6 10H69a7 7 0 0 1-6-10z" fill="#9B5CF6"/><path d="M128 46h20M132 46v12l-12 26a6 6 0 0 0 5 8h26a6 6 0 0 0 5-8l-12-26V46" fill="rgba(255,255,255,.6)" stroke="#fff" stroke-width="3"/><path d="M122 80l6-12h20l6 12a5 5 0 0 1-5 8h-22a5 5 0 0 1-5-8z" fill="#38BDF8"/><path d="M166 28h18M170 28v18l-10 30a7 7 0 0 0 7 9h16a7 7 0 0 0 7-9l-10-30V28" fill="rgba(255,255,255,.6)" stroke="#fff" stroke-width="3"/><path d="M160 72l3-10h22l3 10a7 7 0 0 1-7 13h-14a7 7 0 0 1-7-13z" fill="#FBBF24"/></svg>' }),
+    h("div", { class: "ix-hb" }, h("button", { class: "ix-hbtn", id: "ih-new-class", onclick: () => go("teach") }, ico("plus", 18), " Add Course"),
+      h("button", { class: "ix-hbtn ghost", id: "dash-custom", onclick: dashCustomize }, ico("gear", 18), " Customize Dashboard"))));
+  { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
+  const grid = h("div", { class: "ix-grid", id: "home-grid" }), mainCol = h("div", { class: "ix-main" }), sideCol = h("div", { class: "ix-side" });
+  // five summary cards
+  const stats = h("section", { class: "ix-stats", id: "ih-stats", "aria-label": "Teaching at a glance" }), sv = {};
+  const stat = (id, key, icon, tone, title, label, onclick, desc) => { const v = desc ? null : h("b", { class: "ix-sv", id: "ih-s-" + key }, "—");
+    if (v) sv[key] = v; const sub = desc ? h("span", { class: "ix-sd" }, desc) : h("span", { class: "ix-sl", id: "ih-sl-" + key }, label);
+    stats.appendChild(h("button", { class: "ix-stat", id: "ix-st-" + id, style: "--bg:" + IX_TONE[tone][0] + ";--fg:" + IX_TONE[tone][1], onclick },
+      h("span", { class: "ix-si", "aria-hidden": "true" }, ico(icon, 26)), h("span", { class: "ix-stx" }, h("span", { class: "ix-stt" }, title), v, sub), h("span", { class: "ix-go", "aria-hidden": "true" }, "›"))); };
+  stat("courses", "classes", "book", "violet", "My Courses", "Active Courses", () => go("teach"));
+  stat("students", "students", "users", "blue", "My Students", "Total Enrolled", () => go("activity"));
+  stat("notify", "notify", "megaphone", "peach", "Notify Students", "", ixNotify, "Send announcements, updates, and reminders (to one or multiple courses)");
+  stat("avg", "avg", "chart", "green", "Class Performance", "Avg. Class Score", () => go("grades", { tab: "stats" }));
+  stat("attn", "review", "alert", "rose", "Needs Attention", "Items to Review", () => { const e = document.getElementById("ih-attn"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); const b = e.querySelector("button.ihli"); if (b) b.focus({ preventScroll: true }); } });
   sv.classes.textContent = String(list.length);
-  app.appendChild(stats);
-  const grid = h("div", { class: "ihgrid" }), mainCol = h("div", { class: "ihmain" }), sideCol = h("div", { class: "ihside" });
-  const mc = h("div", { class: "card ihpanel", id: "my-classes" }, h("div", { class: "ihph" }, h("h3", {}, "My classes"), h("button", { class: "btn small", id: "ih-new-class", onclick: () => go("teach") }, "+ New class")));
-  if (!list.length) mc.appendChild(h("p", { class: "muted" }, "No classes yet. Create one and give students the 6-character code."));
-  const meters = {};
-  list.forEach((k, i) => { const cnt = h("span", { class: "meta", id: "cnt-" + k.code }, "Class code " + k.code), bar = h("span", { class: "ihbar", "aria-hidden": "true" }, h("i", { style: "width:0" })), pct = h("span", { class: "ihpct", id: "ih-avg-" + k.code }, "");
-    meters[k.code] = { cnt, bar, pct };
-    mc.appendChild(h("div", { class: "ch ihcls" }, h("button", { class: "main", id: "ih-cls-" + k.code, onclick: () => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); CLSTAB = 0; go("cls", k.code); } },
-      h("span", { class: "ihdot c" + (i % 6), "aria-hidden": "true" }, ico("flask", 18)), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "t" }, k.name), cnt, h("div", { class: "ihmeter" }, bar, pct))))); });
-  sideCol.appendChild(mc);
-  const act = h("div", { class: "card ihpanel", id: "ih-activity" }, h("div", { class: "ihph" }, h("h3", {}, "Recent activity"), h("button", { class: "linkbtn", id: "ih-act-all", onclick: () => go("grades") }, "View all")));
-  const actBody = h("div", { id: "ih-act-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Submissions from your students will show here."));
-  act.appendChild(actBody); sideCol.appendChild(act);
-  const g = h("div", { class: "dash tools", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
-  // 6.0 (Dr. Mo, 2026-11-29): the dashboard keeps only these; every other teaching tool is inside each course (open a course)
-  [dashCard("courses", "teach", "My courses", "Open a course for its homework, quizzes, grades, students and the other tools", () => go("teach")),
-   dashCard("canvas", "canvas", "Canvas integration", "Connect ChemFlip to your Canvas course", () => go("canvasSetup")),
-   dashCard("settings", "gear", "Settings", "Sync, sound, theme, privacy", () => go("settings"))].forEach(x => g.appendChild(x));
+  mainCol.appendChild(stats);
+  // nine teaching tools
+  const g = h("div", { class: "dash tools ix-tools", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
+  IX_TOOLS.forEach(([id, icon, title, sub, tone, fn]) => { const c = dashCard(id, icon, title, sub, fn); c.style.setProperty("--bg", IX_TONE[tone][0]); c.style.setProperty("--fg", IX_TONE[tone][1]); g.appendChild(c); });
   toolsArrange(g);
-  mainCol.appendChild(h("div", { class: "dh", id: "inst-dash-h", style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, h("h3", { style: "margin:0" }, "Teaching tools"),
+  const tbox = h("section", { class: "ix-card ix-toolsbox", "aria-labelledby": "inst-dash-t" }, h("div", { class: "ix-ph", id: "inst-dash-h" }, h("h3", { id: "inst-dash-t" }, "Teaching Tools"),
     h("span", {}, h("button", { class: "linkbtn", id: "tools-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange"), " · ",
-      h("button", { class: "linkbtn", id: "tools-more", onclick: () => dashCustomize("tools") }, "Show or hide")))); mainCol.appendChild(g);
-  if (TA.edit) mainCol.insertBefore(h("p", { class: "muted", id: "tools-hint", style: "margin:0 0 6px;font-size:13px" }, "Drag the tools into the order you want, or use the arrows. Press Done when finished."), g);
+      h("button", { class: "linkbtn", id: "tools-more", onclick: () => dashCustomize("tools") }, "Show or hide"))),
+    TA.edit ? h("p", { class: "muted", id: "tools-hint", style: "margin:0 0 6px;font-size:13px" }, "Drag the tools into the order you want, or use the arrows. Press Done when finished.") : null, g);
+  mainCol.appendChild(tbox);
+  // My Courses table + Student Performance
+  const bottom = h("div", { class: "ix-bottom" });
+  const mc = h("section", { class: "ix-card", id: "my-classes", "aria-labelledby": "my-classes-t" }, h("div", { class: "ix-ph" }, h("h3", { id: "my-classes-t" }, ico("cal", 20), " My Courses"), h("button", { class: "linkbtn", id: "ih-all-courses", onclick: () => go("teach") }, "View All Courses ›")));
+  const meters = {};
+  if (!list.length) mc.appendChild(h("p", { class: "muted" }, "No classes yet. Create one and give students the 6-character code."));
+  else { const tb = h("tbody", {});
+    list.forEach((k, i) => { const sh = shellOf(k.code), col = sh.color || shellDefault(k.code);
+      const cnt = h("td", { id: "cnt-" + k.code }, "—", h("span", { class: "sr-only" }, " students")), pend = h("td", { id: "ih-pend-" + k.code }, h("span", { class: "ix-pill zero" }, "—")), nx = h("td", { id: "ih-next-" + k.code, class: "ix-nx" }, "—");
+      meters[k.code] = { cnt, pend, nx };
+      const exam = h("button", { class: "ix-dd", id: "ix-exam-" + k.code, "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Exam actions for " + k.name, onclick: e => ixMenu(e.currentTarget, [
+        ["ixm-newexam-" + k.code, "New exam", () => go("asgedit", { code: k.code, kind: "test" })], ["ixm-newquiz-" + k.code, "New quiz", () => go("asgedit", { code: k.code, kind: "quiz" })],
+        ["ixm-exams-" + k.code, "Quizzes & exams in this course", () => { (VIEWS.acts.F = VIEWS.acts.F || {}).cls = k.code; go("acts", { kind: "qe" }); }]]) }, "Exam", h("span", { "aria-hidden": "true" }, " ▾"));
+      const asg = h("button", { class: "ix-dd", id: "ix-asg-" + k.code, "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Assignment actions for " + k.name, onclick: e => ixMenu(e.currentTarget, [
+        ["ixm-newhw-" + k.code, "New homework", () => go("asgedit", { code: k.code, kind: "assignment" })], ["ixm-newlab-" + k.code, "New lab report", () => go("labedit", { code: k.code })],
+        ["ixm-hw-" + k.code, "Homework in this course", () => { (VIEWS.acts.F = VIEWS.acts.F || {}).cls = k.code; go("acts", { kind: "assignment" }); }]]) }, "Assignment", h("span", { "aria-hidden": "true" }, " ▾"));
+      const more = h("button", { class: "ix-dots", id: "ix-more-" + k.code, "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More for " + k.name, onclick: e => ixMenu(e.currentTarget, [
+        ["ixm-open-" + k.code, "Open course", () => { ixHere(k); CLSTAB = 0; go("cls", k.code); }], ["ixm-gb-" + k.code, "Gradebook", () => go("gradebook", { code: k.code })],
+        ["ixm-ann-" + k.code, "Post an announcement", ixNotify], ["ixm-look-" + k.code, "Course look (colour, picture, term)", () => shellSheet(k)],
+        ["ixm-code-" + k.code, "Copy class code " + k.code, () => { try { navigator.clipboard.writeText(k.code); toast("Class code " + k.code + " copied"); } catch (x) { toast("Class code: " + k.code); } }]]) }, "⋯");
+      tb.appendChild(h("tr", {}, h("th", { scope: "row" }, h("button", { class: "ix-cname", id: "ih-cls-" + k.code, onclick: () => { ixHere(k); CLSTAB = 0; go("cls", k.code); } },
+        h("span", { class: "ix-flask", style: "color:" + col, "aria-hidden": "true" }, ico("flask", 20)), h("span", {}, sh.label || k.name, h("small", {}, shellTerm(sh) || "Code " + k.code)))), cnt, pend, nx, h("td", { class: "ix-acts" }, exam, asg, more))); });
+    mc.appendChild(h("div", { class: "ix-tw" }, h("table", { class: "ix-table", id: "ix-courses" }, h("thead", {}, h("tr", {}, ...["Course (Section)", "Students", "Pending", "Next Deadline", "Actions"].map(x => h("th", { scope: "col" }, x)))), tb))); }
+  const perf = h("section", { class: "ix-card", id: "ih-perf", "aria-labelledby": "ih-perf-t" }, h("div", { class: "ix-ph" }, h("h3", { id: "ih-perf-t" }, ico("chart", 20), " Student Performance"), h("span", { id: "ih-perf-ctl" })),
+    h("div", { id: "ih-perf-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Averages appear once students have graded work.")));
+  bottom.appendChild(mc); bottom.appendChild(perf); mainCol.appendChild(bottom);
+  // right column
+  const panel = (id, icon, title, allId, allFn, body, empty) => h("section", { class: "ix-card ix-panel", id, "aria-labelledby": id + "-t" }, h("div", { class: "ix-ph" }, h("h3", { id: id + "-t" }, ico(icon, 20), " " + title), allId ? h("button", { class: "linkbtn", id: allId, onclick: allFn }, "View All ›") : null), h("div", { id: body }, h("p", { class: "muted" }, list.length ? "Loading…" : empty)));
+  sideCol.appendChild(panel("ih-due", "cal", "Upcoming Deadlines", "ih-due-all", () => go("calendar"), "ih-due-body", "Nothing due yet."));
+  sideCol.appendChild(panel("ih-activity", "exam", "Recent Activity", "ih-act-all", () => go("grades"), "ih-act-body", "Submissions from your students will show here."));
+  sideCol.appendChild(panel("ih-attn", "alert", "Needs Attention", "ih-attn-all", () => go("grades"), "ih-attn-body", "All clear."));
   grid.appendChild(mainCol); grid.appendChild(sideCol); app.appendChild(grid);
-  const row = h("div", { class: "ihrow" });
-  const perf = h("div", { class: "card ihpanel", id: "ih-perf" }, h("div", { class: "ihph" }, h("h3", {}, "Class performance")), h("div", { id: "ih-perf-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Averages appear once students have graded work.")));
-  const dl = h("div", { class: "card ihpanel", id: "ih-due" }, h("div", { class: "ihph" }, h("h3", {}, "Upcoming deadlines"), h("button", { class: "linkbtn", id: "ih-due-all", onclick: () => go("calendar") }, "Calendar")), h("div", { id: "ih-due-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "Nothing due yet.")));
-  const na = h("div", { class: "card ihpanel", id: "ih-attn" }, h("div", { class: "ihph" }, h("h3", {}, "Needs attention")), h("div", { id: "ih-attn-body" }, h("p", { class: "muted" }, list.length ? "Loading…" : "All clear.")));
-  row.appendChild(perf); row.appendChild(dl); row.appendChild(na); app.appendChild(row);
-  app.appendChild(h("div", { class: "btnrow", style: "justify-content:center;margin-top:10px" }, h("button", { class: "btn ghost small", id: "dash-custom", onclick: dashCustomize }, "⚙️ Customize dashboard")));
   dashApply();
   const fill = M => { if (!document.getElementById("ih-stats")) return; ihFill(M, list, sv, meters); };
   if (VIEWS.ihome.M) fill(VIEWS.ihome.M);
-  else list.forEach(k => { if (DB) DB.get("members", "class_code=eq." + k.code).then(m => { const n = (m || []).filter(x => x.sid !== sid()).length; meters[k.code].cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s"); }).catch(() => {}); });
+  else list.forEach(k => { if (DB) DB.get("members", "class_code=eq." + k.code).then(m => { const n = (m || []).filter(x => x.sid !== sid()).length; meters[k.code].cnt.firstChild.textContent = String(n); meters[k.code].cnt.lastChild.textContent = n === 1 ? " student" : " students"; }).catch(() => {}); });
   if (!list.length || !DB || !DB.live) { ["ih-act-body", "ih-perf-body", "ih-due-body", "ih-attn-body"].forEach(id => { const e = document.getElementById(id); if (e && list.length) e.replaceChildren(h("p", { class: "muted" }, "Connect to the internet to see this.")); }); }
   if (list.length && DB && DB.live && (!VIEWS.ihome.mAt || Date.now() - VIEWS.ihome.mAt > 60e3)) { VIEWS.ihome.mAt = Date.now();
     gradesLoad().then(M => { VIEWS.ihome.M = M; fill(M); const n = M.rows.filter(r => r.pending || !r.reviewed).length; if (n !== (S.grBadge || 0)) { S.grBadge = n; save(); if (cur().view === "home") renderSide(); } }).catch(() => { VIEWS.ihome.mAt = 0; }); }
+  if (list.length) { shellsLoad(list.map(k => k.code)).then(() => { list.forEach(k => { const b = document.getElementById("ih-cls-" + k.code), sh = shellOf(k.code); if (!b) return; const f = b.querySelector(".ix-flask"); if (f) f.style.color = sh.color || shellDefault(k.code); const t = b.lastChild; if (t && sh.label) t.firstChild.textContent = sh.label; if (t && shellTerm(sh)) t.lastChild.textContent = shellTerm(sh); }); }); ixCanvasLoad(); }
 };
+// Canvas status for the sidebar box (each course's own Canvas link; nothing is guessed)
+function ixCanvasLoad(force) {
+  const L = (S.tclasses || []).slice(0, 10); if (!L.length || !DB || !DB.live || typeof courseCall !== "function") return Promise.resolve();
+  if (!force && S.cvSum && Date.now() - S.cvSum.at < 5 * 60e3) return Promise.resolve();
+  if (ixCanvasLoad.busy) return ixCanvasLoad.busy;
+  return ixCanvasLoad.busy = Promise.all(L.map(k => courseCall({ action: "canvas", class_code: k.code }).then(j => ({ code: k.code, name: k.name, status: j.status, last: j.last_success || null })).catch(() => null)))
+    .then(r => { S.cvSum = { at: Date.now(), list: r.filter(Boolean) }; save(); ixCanvasLoad.busy = null; if (document.getElementById("side")) renderSide(); const nb = document.getElementById("ih-attn-body"); if (nb && VIEWS.ihome.M && cur().view === "home") ihFill(VIEWS.ihome.M, S.tclasses || [], null, null); })
+    .catch(() => { ixCanvasLoad.busy = null; });
+}
+function ixCanvasBox() {
+  if (!isTeacher()) return null;
+  const L = (S.cvSum && S.cvSum.list) || [], linked = L.filter(x => x.status && x.status !== "not_linked"), bad = linked.filter(x => x.status === "failed"), on = linked.filter(x => x.status === "connected");
+  const last = linked.map(x => Date.parse(x.last || 0) || 0).reduce((a, b) => Math.max(a, b), 0);
+  const ok = on.length && !bad.length, title = !linked.length ? "Canvas not connected" : bad.length ? "Canvas sync issue" : on.length ? "Canvas Connected" : "Canvas disconnected";
+  return h("div", { class: "ix-cvbox" + (ok ? " ok" : bad.length ? " bad" : ""), id: "side-canvas", role: "status" },
+    h("b", {}, h("span", { class: "ix-cvdot", "aria-hidden": "true" }, ok ? ico("check", 14) : "!"), " " + title),
+    h("small", { id: "side-canvas-last" }, last ? "Last sync: " + new Date(last).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : linked.length ? "No grades sent yet" : "Optional: link a course to Canvas"),
+    h("button", { class: "ix-sync", id: "side-canvas-btn", onclick: async e => {
+      if (!linked.length) { ixCanvas(); return; }
+      const b = e.currentTarget; b.disabled = true; b.lastChild.textContent = " Syncing…"; let sent = 0, failed = 0, err = 0;
+      for (const x of linked.filter(x => x.status !== "disconnected")) { try { const r = await courseCall({ class_code: x.code, action: "canvas_sync" }); if (r && r.synced) { sent += r.synced.sent || 0; failed += r.synced.failed || 0; } } catch (y) { err++; } }
+      toast(err ? "❌ Canvas sync didn't finish for " + err + " course" + (err === 1 ? "" : "s") : "✅ Canvas synced" + (sent || failed ? ": " + sent + " sent" + (failed ? ", " + failed + " failed" : "") : ""));
+      await ixCanvasLoad(true); } }, ico(linked.length ? "sync" : "link", 16), linked.length ? " Sync Now" : " Connect"));
+}
 function ihFill(M, list, sv, meters) {
   const now = srvNow(), r1 = x => Math.round(x), byCode = new Map(M.per.filter(p => p.gb).map(p => [p.k.code, p])), avgs = [];
-  let active = 0; const due = [], attn = [], who = new Set();
-  list.forEach(k => { const p = byCode.get(k.code), m = meters[k.code]; if (!p) { if (m) m.pct.textContent = ""; return; }
-    const n = p.gb.roster.length; p.gb.roster.forEach(m => who.add(m.sid));
-    let avg = null; try { avg = gbCompute(p.gb, p.gb.settings).classAvg; } catch (e) {}
-    if (m) { m.cnt.textContent = "Class code " + k.code + " · " + n + " student" + (n === 1 ? "" : "s");
-      if (avg != null) { m.bar.firstChild.style.width = Math.max(2, Math.min(100, avg)) + "%"; m.pct.textContent = r1(avg) + "%"; m.bar.title = "Class average " + r1(avg) + "%"; } else m.pct.textContent = "no grades yet"; }
-    if (avg != null) avgs.push({ k, avg, n });
-    let missing = 0;
-    (p.list.assignments || []).forEach(a => { if (a.published === false) return; const d = Date.parse(a.due_at), lk = Date.parse(a.lock_at || a.due_at), op = a.open_at ? Date.parse(a.open_at) : 0;
-      if (op <= now && lk > now) active++;
+  const due = [], who = new Set(), low = [], kinds = [["assignment", "Homework"], ["quiz", "Quizzes"], ["test", "Exams"], ["lab", "Lab reports"]];
+  let missing = 0;
+  list.forEach(k => { const p = byCode.get(k.code), m = meters && meters[k.code];
+    const toRevK = M.rows.filter(r => r.code === k.code && (r.pending || !r.reviewed)).length;
+    if (m) m.pend.replaceChildren(h("span", { class: "ix-pill" + (toRevK ? "" : " zero"), title: toRevK + " to grade or review" }, String(toRevK)));
+    if (!p) return;
+    const n = p.gb.roster.length; p.gb.roster.forEach(x => who.add(x.sid));
+    let G = null; try { G = gbCompute(p.gb, p.gb.settings); } catch (e) {}
+    if (m) { m.cnt.firstChild.textContent = String(n); m.cnt.lastChild.textContent = n === 1 ? " student" : " students"; }
+    if (G && G.classAvg != null) { const tot = G.rows.map(x => x.total).filter(v => v != null).sort((a, b) => a - b), med = tot.length ? (tot.length % 2 ? tot[(tot.length - 1) / 2] : (tot[tot.length / 2 - 1] + tot[tot.length / 2]) / 2) : null;
+      const colKind = new Map(G.cols.map(c => [c.id, c.kind])), by = {};
+      G.rows.forEach(x => Object.entries(x.cells).forEach(([cid, v]) => { if (!v || v.pts == null || !(v.max > 0) || v.st === "excused" || v.st === "missing") return; (by[colKind.get(cid)] = by[colKind.get(cid)] || []).push(v.pts / v.max * 100); }));
+      avgs.push({ k, avg: G.classAvg, med, n, kinds: kinds.map(([kk, l]) => [l, by[kk] && by[kk].length ? by[kk].reduce((a, b) => a + b, 0) / by[kk].length : null]) }); }
+    const lo = G ? G.rows.filter(x => x.total != null && x.total < 60).length : 0; if (lo) low.push({ k, n: lo });
+    let next = null;
+    (p.list.assignments || []).forEach(a => { if (a.published === false) return; const d = Date.parse(a.due_at), lk = Date.parse(a.lock_at || a.due_at);
       if (d > now && d < now + 14 * 864e5) due.push({ k, a, d });
+      if (d > now && (!next || d < next.d)) next = { a, d };
       if (lk <= now && lk > now - 14 * 864e5) { const g = p.gb.grades[a.id] || {}; missing += Object.values(g).filter(x => x.status === "missing").length; } });
-    if (missing) attn.push({ id: "miss-" + k.code, icon: "info", text: missing + " missing submission" + (missing === 1 ? "" : "s") + " in the last 2 weeks · " + k.name, go: () => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); go("grades"); } }); });
+    if (m) m.nx.replaceChildren(next ? h("span", { title: next.a.title }, ico("cal", 15), " " + new Date(next.d).toLocaleDateString([], { month: "short", day: "numeric" })) : h("span", { class: "muted" }, "—")); });
   const toRev = M.rows.filter(r => r.pending || !r.reviewed), pend = M.rows.filter(r => r.pending).length;
-  sv.students.textContent = String(who.size); sv.active.textContent = String(active); sv.review.textContent = String(toRev.length);
-  const allN = avgs.reduce((t, x) => t + x.n, 0); sv.avg.textContent = avgs.length ? r1(allN ? avgs.reduce((t, x) => t + x.avg * x.n, 0) / allN : avgs.reduce((t, x) => t + x.avg, 0) / avgs.length) + "%" : "—";
-  if (pend) attn.unshift({ id: "pend", icon: "pen", text: pend + " answer" + (pend === 1 ? "" : "s") + " waiting for your grading", go: () => go("grades") });
-  if (toRev.length - pend > 0) attn.push({ id: "rev", icon: "exam", text: (toRev.length - pend) + " auto-graded submission" + (toRev.length - pend === 1 ? "" : "s") + " to review", go: () => go("grades") });
-  M.per.filter(p => p.err).forEach(p => attn.push({ id: "err-" + p.k.code, icon: "info", text: p.k.name + ": couldn't load (" + p.err + ")", go: () => go("cls", p.k.code) }));
-  // performance bars
-  const pb = document.getElementById("ih-perf-body");
-  if (pb) { pb.replaceChildren(); if (!avgs.length) pb.appendChild(h("p", { class: "muted" }, "Averages appear once students have graded work."));
-    else { const ch = h("div", { class: "ihchart", role: "img", "aria-label": "Class averages: " + avgs.map(x => x.k.name + " " + r1(x.avg) + "%").join(", ") });
-      avgs.forEach((x, i) => ch.appendChild(h("div", { class: "ihcol", "aria-hidden": "true" }, h("div", { class: "ihcolbar" }, h("span", { class: "c" + (i % 6), style: "height:" + Math.max(4, Math.min(100, x.avg)) + "%" }, r1(x.avg) + "%")), h("small", {}, x.k.name))));
-      pb.appendChild(ch); } }
+  // needs attention: one row per kind of problem, each with its count
+  const attn = [];
+  if (pend) attn.push({ id: "pend", n: pend, text: "ungraded answer" + (pend === 1 ? "" : "s") + " waiting for you", go: () => go("grades") });
+  if (toRev.length - pend > 0) attn.push({ id: "rev", n: toRev.length - pend, text: "auto-graded submission" + (toRev.length - pend === 1 ? "" : "s") + " to review", go: () => go("grades") });
+  if (missing) attn.push({ id: "miss", n: missing, text: "missing submission" + (missing === 1 ? "" : "s") + " (last 2 weeks)", go: () => go("grades") });
+  low.forEach(x => attn.push({ id: "low-" + x.k.code, n: x.n, text: "student" + (x.n === 1 ? "" : "s") + " below 60% (" + (shellOf(x.k.code).label || x.k.name) + ")", go: () => { ixHere(x.k); go("grades", { tab: "stats" }); } }));
+  ((S.cvSum && S.cvSum.list) || []).filter(x => x.status === "failed").forEach(x => attn.push({ id: "cv-" + x.code, n: 1, text: "Canvas sync issue (" + x.name + ")", go: () => { ixHere({ code: x.code, name: x.name }); go("canvasInt", x.code); } }));
+  M.per.filter(p => p.err).forEach(p => attn.push({ id: "err-" + p.k.code, n: 1, text: p.k.name + ": couldn't load (" + p.err + ")", go: () => go("cls", p.k.code) }));
+  if (sv) { sv.students.textContent = String(who.size); sv.review.textContent = String(attn.reduce((t, x) => t + x.n, 0));
+    const allN = avgs.reduce((t, x) => t + x.n, 0); sv.avg.textContent = avgs.length ? r1(allN ? avgs.reduce((t, x) => t + x.avg * x.n, 0) / allN : avgs.reduce((t, x) => t + x.avg, 0) / avgs.length) + "%" : "—"; }
+  // student performance: bars = average, dots and line = median; per course, or per kind of work for one course
+  const pb = document.getElementById("ih-perf-body"), pc = document.getElementById("ih-perf-ctl");
+  if (pb) { const F = ihFill.pf = ihFill.pf || { cls: "" }; if (F.cls && !avgs.some(x => x.k.code === F.cls)) F.cls = "";
+    if (pc && avgs.length) { const sel = h("select", { class: "ix-sel", id: "ix-perf-cls", "aria-label": "Course shown in the chart" }, h("option", { value: "" }, "All Courses"), ...avgs.map(x => h("option", { value: x.k.code, selected: F.cls === x.k.code ? "" : null }, shellOf(x.k.code).label || x.k.name)));
+      sel.onchange = () => { F.cls = sel.value; ihFill(M, list, null, null); }; pc.replaceChildren(sel); }
+    pb.replaceChildren();
+    if (!avgs.length) pb.appendChild(h("p", { class: "muted" }, "Averages appear once students have graded work."));
+    else { const one = F.cls ? avgs.find(x => x.k.code === F.cls) : null;
+      const bars = one ? one.kinds.filter(x => x[1] != null).map(([l, v]) => ({ l, v, m: null })) : avgs.map(x => ({ l: shellOf(x.k.code).label || x.k.name, v: x.avg, m: x.med }));
+      const W = 360, H = 190, L0 = 34, B0 = 160, T0 = 12, lo = 0, y = v => B0 - (Math.max(lo, Math.min(100, v)) - lo) / (100 - lo) * (B0 - T0), bw = Math.min(46, (W - L0 - 10) / Math.max(1, bars.length) * 0.62), step = (W - L0 - 10) / Math.max(1, bars.length);
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">';
+      [0, 25, 50, 75, 100].forEach(t => { svg += '<line x1="' + L0 + '" x2="' + (W - 6) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 6) + '" y="' + (y(t) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".7">' + t + '%</text>'; });
+      const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      bars.forEach((b, i) => { const cx = L0 + step * (i + .5), top = y(b.v);
+        svg += '<rect x="' + (cx - bw / 2) + '" y="' + top + '" width="' + bw + '" height="' + (B0 - top) + '" rx="5" fill="#8B5CF6" fill-opacity="' + (i % 2 ? .78 : .95) + '"/><text x="' + cx + '" y="' + Math.min(B0 - 6, top + 17) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">' + r1(b.v) + '%</text>';
+        const lab = esc(b.l.length > 11 ? b.l.slice(0, 10) + "…" : b.l); svg += '<text x="' + cx + '" y="' + (B0 + 16) + '" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">' + lab + '</text>'; });
+      const md = bars.map((b, i) => b.m == null ? null : [L0 + step * (i + .5), y(b.m)]).filter(Boolean);
+      if (md.length > 1) svg += '<polyline points="' + md.map(q => q.join(",")).join(" ") + '" fill="none" stroke="#6D28D9" stroke-width="2.2"/>';
+      md.forEach(q => { svg += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="4.5" fill="#fff" stroke="#6D28D9" stroke-width="2.2"/>'; });
+      svg += "</svg>";
+      const label = one ? (one.k.name + " averages by kind of work: " + bars.map(b => b.l + " " + r1(b.v) + "%").join(", ")) : "Class averages: " + bars.map(b => b.l + " " + r1(b.v) + "%" + (b.m != null ? " (median " + r1(b.m) + "%)" : "")).join(", ");
+      const allN = avgs.reduce((t, x) => t + x.n, 0), ov = one ? one.avg : (allN ? avgs.reduce((t, x) => t + x.avg * x.n, 0) / allN : avgs.reduce((t, x) => t + x.avg, 0) / avgs.length), R0 = 44, Lc = 2 * Math.PI * R0;
+      pb.appendChild(h("div", { class: "ix-perf" }, h("div", { class: "ihchart ix-chart", role: "img", "aria-label": label, html: svg }),
+        h("div", { class: "ix-ring", role: "img", "aria-label": r1(ov) + "% overall average", html: '<svg viewBox="0 0 110 110" width="124" height="124"><circle cx="55" cy="55" r="' + R0 + '" fill="none" stroke="#EDE7FB" stroke-width="12"/><circle cx="55" cy="55" r="' + R0 + '" fill="none" stroke="#8B5CF6" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (Lc * Math.max(0, Math.min(100, ov)) / 100).toFixed(1) + " " + Lc.toFixed(1) + '" transform="rotate(-90 55 55)"/><text x="55" y="56" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">' + r1(ov) + '%</text><text x="55" y="72" text-anchor="middle" font-size="10" fill="currentColor">Overall Average</text></svg>' })));
+      pb.appendChild(h("p", { class: "ix-legend", "aria-hidden": "true" }, h("span", { class: "ix-lg bar" }), " Average ", one ? null : h("span", { class: "ix-lg dot" }), one ? null : " Median", " · course totals so far")); } }
   // deadlines
   const db = document.getElementById("ih-due-body");
-  if (db) { db.replaceChildren(); due.sort((x, y) => x.d - y.d);
+  if (db) { db.replaceChildren(); due.sort((x, z) => x.d - z.d);
     if (!due.length) db.appendChild(h("p", { class: "muted" }, "Nothing due in the next 2 weeks."));
-    due.slice(0, 6).forEach((x, i) => db.appendChild(h("button", { class: "ihli", id: "ih-due-" + i, onclick: () => { S.cls = { code: x.k.code, name: x.k.name, role: "teacher" }; save(); CLSTAB = 5; go("cls", x.k.code); } },
-      h("span", { class: "ihdot sm c" + (list.indexOf(x.k) % 6), "aria-hidden": "true" }), h("span", { class: "ihlt" }, h("b", {}, x.a.title), h("small", {}, (KIND[x.a.kind] || "Activity") + " · " + x.k.name)), h("span", { class: "ihwhen" }, fmtTz(x.a.due_at, x.a.tz))))); }
+    due.slice(0, 6).forEach((x, i) => db.appendChild(h("button", { class: "ihli", id: "ih-due-" + i, onclick: () => { ixHere(x.k); CLSTAB = 5; go("cls", x.k.code); } },
+      h("span", { class: "ix-dot", style: "background:" + (shellOf(x.k.code).color || shellDefault(x.k.code)), "aria-hidden": "true" }), h("span", { class: "ihlt" }, h("b", {}, (shellOf(x.k.code).label || x.k.name) + " – " + x.a.title), h("small", {}, KIND[x.a.kind] || "Activity")),
+      h("span", { class: "ihwhen", title: fmtTz(x.a.due_at, x.a.tz) }, ico("cal", 14), " " + new Date(x.d).toLocaleDateString([], { month: "short", day: "numeric" }))))); }
   // recent activity
   const ab = document.getElementById("ih-act-body");
-  if (ab) { ab.replaceChildren(); const rec = M.rows.filter(r => r.at).slice(0, 6);
+  if (ab) { ab.replaceChildren(); const rec = M.rows.filter(r => r.at).slice(0, 5);
     if (!rec.length) ab.appendChild(h("p", { class: "muted" }, "Submissions from your students will show here."));
-    rec.forEach((r, i) => ab.appendChild(h("button", { class: "ihli", id: "ih-act-" + i, onclick: () => go("grades") }, h("span", { class: "ihic", "aria-hidden": "true" }, ico(r.pending ? "pen" : "exam", 16)),
+    rec.forEach((r, i) => ab.appendChild(h("button", { class: "ihli", id: "ih-act-" + i, onclick: () => go("grades") }, h("span", { class: "ihic" + (r.pending ? " warn" : " ok"), "aria-hidden": "true" }, ico(r.pending ? "pen" : r.kind === "lab" ? "upload" : "check", 16)),
       h("span", { class: "ihlt" }, h("b", {}, r.name + " submitted " + r.title), h("small", {}, r.cname + (r.late ? " · late" : "") + (r.pending ? " · needs grading" : ""))), h("span", { class: "ihwhen" }, ihAgo(Date.parse(r.at), now))))); }
   // needs attention
   const nb = document.getElementById("ih-attn-body");
   if (nb) { nb.replaceChildren(); if (!attn.length) nb.appendChild(h("p", { class: "muted", id: "ih-attn-none" }, "✅ All clear: nothing waiting for you."));
-    attn.slice(0, 6).forEach(x => nb.appendChild(h("button", { class: "ihli", id: "ih-attn-" + x.id, onclick: x.go }, h("span", { class: "ihic warn", "aria-hidden": "true" }, ico(x.icon, 16)), h("span", { class: "ihlt" }, h("b", {}, x.text))))); }
+    attn.slice(0, 6).forEach(x => nb.appendChild(h("button", { class: "ihli", id: "ih-attn-" + x.id, onclick: x.go }, h("span", { class: "ix-cnt" }, String(x.n)), h("span", { class: "ihlt" }, h("b", {}, x.text)), h("span", { class: "ix-chev", "aria-hidden": "true" }, "›")))); }
 }
 function ihAgo(t, now) { const m = Math.max(0, Math.round((now - t) / 6e4)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
 VIEWS.qbank = function () {
@@ -11733,13 +11939,14 @@ function maraCard() {   // student dashboard (mockup 28): top 5 and my place, wh
   return box;
 }
 /* ----- 5.0 redesign part 2: Customize Dashboard. Each person chooses which parts of their dashboard to show (kept with their account on this device). ----- */
-const DASH_PARTS = { t: [["ih-stats", "Summary numbers"], ["my-classes", "My classes"], ["ih-activity", "Recent activity"], ["inst-dash", "Teaching tools"], ["ih-perf", "Class performance"], ["ih-due", "Upcoming deadlines"], ["ih-attn", "Needs attention"]],
+const DASH_PARTS = { t: [["ih-stats", "Summary cards"], ["inst-dash", "Teaching tools"], ["my-classes", "My courses table"], ["ih-perf", "Student performance"], ["ih-due", "Upcoming deadlines"], ["ih-activity", "Recent activity"], ["ih-attn", "Needs attention"]],
   s: [["continue", "Continue Learning"], ["sh2-prog", "My Progress"], ["up-panel", "Upcoming homework, quizzes and exams"], ["mara-card", "Class Marathon"], ["sh2-strip", "ChemFlip everywhere (bottom strip)"]] };
 function dashApply() {
   const who = isTeacher() ? "t" : "s", hide = ((S.dashHide || {})[who]) || [];
   DASH_PARTS[who].forEach(([id]) => { const e = document.getElementById(id); if (!e) return; const off = hide.includes(id); e.classList.toggle("dhide", off);
     const prev = e.previousElementSibling; if (prev && (prev.classList.contains("dh") || prev.id === id + "-h")) prev.classList.toggle("dhide", off);
-    const head = document.getElementById(id + "-h"); if (head) head.classList.toggle("dhide", off); });
+    const head = document.getElementById(id + "-h"); if (head) head.classList.toggle("dhide", off);
+    if (e.parentNode && e.parentNode.classList && e.parentNode.classList.contains("ix-toolsbox")) e.parentNode.classList.toggle("dhide", off); });
 }
 // 6.0: instructors choose the order of their teaching tools (and can hide single tools); kept with the account like the rest.
 function toolsArrange(g) {
@@ -11804,7 +12011,7 @@ function toolsEditOn(g) {
       c.addEventListener("pointermove", move); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); });
   });
 }
-const TOOL_NAMES = { courses: "My courses", canvas: "Canvas integration", settings: "Settings", grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", test: "Class quiz", chapters: "Assign chapters", announce: "Announcements", progress: "Students & progress", resources: "Course materials", slides: "Lecture slides", decks: "Lecture deck library", qbank: "Question bank", games: "Live class games", calendar: "Calendar" };
+const TOOL_NAMES = { iexam: "Exam & Quiz Builder", iqbank: "Question Bank", igroups: "Students & Groups", iasg: "Assignments", ilab: "Lab Reports", igrade: "Grading & Analytics", iplay: "Classroom Activities", icanvas: "Canvas Integration", imat: "Course Materials", courses: "My courses", canvas: "Canvas integration", settings: "Settings", grades: "Grades", assign: "Create homework", deadlines: "Deadlines & extensions", test: "Class quiz", chapters: "Assign chapters", announce: "Announcements", progress: "Students & progress", resources: "Course materials", slides: "Lecture slides", decks: "Lecture deck library", qbank: "Question bank", games: "Live class games", calendar: "Calendar" };
 function dashCustomize(focus) {
   const who = isTeacher() ? "t" : "s", cur0 = ((S.dashHide || {})[who]) || [];
   sheet("dash-sheet", "Customize dashboard", (box, close) => {
@@ -12525,7 +12732,7 @@ VIEWS.asgedit = function (arg) {
     asgCall({ action: "detail", id: arg.id }, { fresh: true }).then(j => { arg.a = j.assignment; arg.submitted = aeSubmitted(j); ASG.tz = j.assignment.tz || ASG.tz; if (cur().arg === arg) render(); })
       .catch(e => { const l = document.getElementById("ae-loading"); if (l) l.textContent = "❌ " + e.message; }); return; }
   const a = arg.a || {}, tz = ASG.tz || localTz();
-  if (!VIEWS.asgedit.f || VIEWS.asgedit.f.key !== (a.id || arg.code)) { VIEWS.asgedit.f = aeForm(a, arg.code); VIEWS.asgedit.f.orig = aeSnap(VIEWS.asgedit.f); }
+  if (!VIEWS.asgedit.f || VIEWS.asgedit.f.key !== (a.id || arg.code)) { VIEWS.asgedit.f = aeForm(a, arg.code); if (!a.id && KIND[arg.kind]) VIEWS.asgedit.f.kind = arg.kind; VIEWS.asgedit.f.orig = aeSnap(VIEWS.asgedit.f); }
   const F = VIEWS.asgedit.f;
   LEAVE = () => !!VIEWS.asgedit.f && aeSnap(VIEWS.asgedit.f) !== VIEWS.asgedit.f.orig;
   document.getElementById("title").textContent = a.id ? "Edit " + (a.title || "assignment") : "New assignment";
