@@ -182,6 +182,12 @@ textarea.field{font:inherit}
 .sx-title{position:absolute;left:58px;top:34px;width:1170px;height:115px;display:flex;align-items:center;font-size:53px;font-weight:700;color:#0E2841;line-height:1.1;overflow:hidden}
 .sx-body{position:absolute;left:58px;top:163px;width:1152px;height:528px;font-size:40px;line-height:1.22;overflow:hidden}
 .sx-stage.brand .sx-body{height:500px}.sx-foot{position:absolute;left:43px;right:43px;bottom:0;height:52px;border-top:1px solid #C9D6DE;display:flex;align-items:center;gap:10px;font-size:21px;color:#0E2841}.sx-foot b{font-weight:700}.sx-flogo svg{width:36px;height:36px;display:block}.sx-copy{margin-left:auto;color:#5B6B75;font-size:19px}.sx-mbox{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:16px;font-weight:700;line-height:1.1;padding:6px 10px;box-sizing:border-box;overflow:hidden}.sx-mbox.c{background:#156082;color:#fff;font-size:37px}.sx-mbox.n{background:#EEF3F6;border:2px solid #C9D6DE;color:#0E2841;font-size:33px}.dl-ch summary{cursor:pointer;padding:2px 0}.dl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--hair,#e3e9ee)}.dl-tp{flex:1;min-width:180px;font-weight:600}.dl-act{display:flex;gap:6px;flex-wrap:wrap}.sx-body.half{width:643px}.sx-body p.sx-q{margin:0 0 10px;font-size:37px}.sx-body ul{margin:0;padding-left:44px}.sx-body li{margin:16px 0 0}
+.sx2 .sx2s{position:absolute;box-sizing:border-box;display:flex;flex-direction:column}.sx2 .sx2x{position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden;line-height:1.12;min-height:0}
+.sx2 .sx2p{position:absolute;display:flex;align-items:center;justify-content:center}.sx2 .sx2p>svg,.sx2 .sx2p>img{width:100%;height:100%;object-fit:contain}.sx2 .sx2l{position:absolute;pointer-events:none}.sx2 .sx2l svg{overflow:visible}
+.sx2-t .sx-foot{border-top-color:#3B5674;color:#D5E0EA}.sx2-t .sx-foot b{color:#fff}.sx2-t .sx-foot .sx-copy{color:#D5E0EA}
+@keyframes sx2fade{from{opacity:0}to{opacity:1}}@keyframes sx2fly{from{opacity:0;transform:translateY(90px)}to{opacity:1;transform:none}}@keyframes sx2zoom{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}@keyframes sx2wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.sx2a-fade{animation:sx2fade .5s ease both}.sx2a-fly{animation:sx2fly .5s cubic-bezier(.2,.8,.3,1) both}.sx2a-zoom{animation:sx2zoom .5s cubic-bezier(.2,.8,.3,1) both}.sx2a-wipe{animation:sx2wipe .6s ease both}
+@media (prefers-reduced-motion:reduce){.sx2a-fade,.sx2a-fly,.sx2a-zoom,.sx2a-wipe{animation:none}}
 .sx-body li.eq{list-style:none;text-align:center;font-size:45px;margin-left:-44px}.sx-body li.ans{list-style:none;margin-left:-44px;font-weight:700;color:#156082}.sx-body li.ch{list-style:none;margin-left:-44px;font-size:37px}
 .sx-pic{position:absolute;left:701px;top:173px;width:538px;height:500px;display:flex;align-items:center;justify-content:center}.sx-pic svg,.sx-pic img{max-width:100%;max-height:100%;height:auto}
 .sx-stage.sx-t .sx-bar{left:0;top:250px;width:1280px;height:12px}.sx-stage.sx-t .sx-title{top:86px;height:154px;align-items:flex-end;font-size:59px}
@@ -8346,12 +8352,14 @@ function sxGenerate(o) {
   if (o.practice) { const rest = shuffle(topics.flatMap(t => t.qs.filter(q => !used.has(q.id)))).slice(0, o.practice); if (rest.length) slides.push({ id: sxId(), kind: "title", title: "Your turn", bullets: ["Practice problems"] });
     rest.forEach(q => { used.add(q.id); pr++; slides.push(...sxQSlides(q, pr, "Practice problem")); }); }
   slides.push({ id: sxId(), kind: "bullets", title: "Summary", bullets: topics.slice(0, 6).map(t => t.tp).concat(["Practise more: ChemFlip mock exam on this chapter"]), anim: true });
-  return { id: sxId(), title: slides[0].title, course: c.id, chs: o.chs, created: Date.now(), updated: Date.now(), slides, versions: [] };
+  const art = sxArtFor(slides[0].title, chs.map(x => x.title).join(" ")); slides.forEach(x => { x.v = 2; if (x.kind === "title") x.art = x.title === "Your turn" ? "practice" : art; else if (x.title === "Summary") x.style = "checks"; else if (x.title === "Today's topics") x.art = "target"; });
+  return { id: sxId(), title: slides[0].title, course: c.id, chs: o.chs, v: 2, created: Date.now(), updated: Date.now(), slides: sxFit(slides), versions: [] };
 }
 // ---- HTML rendering (editor preview and presentation): a 1280 x 720 stage = 13.33 x 7.5 in at 96 px/in
 const sxPx = pt => Math.round(pt * 96 / 72);
 function sxFigSvg(s) { if (s.mol && s.mol.atoms && s.mol.atoms.length) return structSvg(s.mol, 520, 360); if (s.fig && FIGS[s.fig]) return FIGS[s.fig]; return null; }
 function sxStage(s, opts) {
+  if (s.v === 2) return sx2Stage(s, opts);
   opts = opts || {}; const step = opts.step == null ? 1e9 : opts.step, title = s.kind === "title";
   const st = h("div", { class: "sx-stage" + (title ? " sx-t" : "") + (s.brand ? " brand" : ""), role: "img", "aria-label": "Slide: " + (s.title || "untitled") });
   st.appendChild(h("div", { class: "sx-bar" }));
@@ -8368,8 +8376,9 @@ function sxStage(s, opts) {
   if (hasPic) st.appendChild(h("div", { class: "sx-pic", html: s.img ? '<img alt="" src="' + s.img + '">' : fig }));
   return st;
 }
-function sxSteps(s) { return s.anim ? (s.bullets || []).length : 0; }   // a concept map reveals one connected idea per step (bullets)
+function sxSteps(s) { if (s.v === 2) return sx2Layout(s).G.filter(g => !g.auto).length; return s.anim ? (s.bullets || []).length : 0; }   // a concept map reveals one connected idea per step (bullets)
 function sxOverflow(s) {   // measured in a hidden stage
+  if (s.v === 2) return sx2Layout(s).over;
   const host = h("div", { class: "sx-measure", "aria-hidden": "true" }); const st = sxStage(s, { bodyId: "sx-mbody" }); host.appendChild(st); document.body.appendChild(host);
   const b = st.querySelector(".sx-body"), t = st.querySelector(".sx-title"); const over = b.scrollHeight > b.clientHeight + 8 || t.scrollHeight > t.clientHeight + 8; host.remove(); return over;
 }
@@ -8399,10 +8408,10 @@ function sxTiming(spid, n) {
   for (let i = 0; i < n; i++) pars += '<p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="' + (id++) + '" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="' + (id++) + '" presetID="1" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="' + (id++) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + spid + '"><p:txEl><p:pRg st="' + i + '" end="' + i + '"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
   return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>' + pars + '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="' + spid + '" grpId="0" build="p"/></p:bldLst></p:timing>';
 }
-async function sxPng(svgOrUrl, maxW) {
+async function sxPng(svgOrUrl, maxW, clear) {
   const img = /^data:/.test(svgOrUrl) ? await loadImg(svgOrUrl) : await exSvgImg(svgOrUrl), k = Math.min(1, (maxW || 1400) / img.width), c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(img.width * k * (/^data:/.test(svgOrUrl) ? 1 : 2))); c.height = Math.max(1, Math.round(img.height * k * (/^data:/.test(svgOrUrl) ? 1 : 2)));
-  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const g = c.getContext("2d"); if (!clear) { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height);
   return { data: await scBlobToBytes(await new Promise(r => c.toBlob(r, "image/png"))), w: c.width, h: c.height };
 }
 async function sxPptx(d) {
@@ -8410,8 +8419,16 @@ async function sxPptx(d) {
   const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", files = [], ns = d.slides.length; let media = 0;
   const brand = !!(d.brand || d.slides.some(s => s.brand)); let logo = null;
   if (brand) { try { logo = await sxPng(SX_LOGO.replace('width="30" height="30"', 'width="512" height="512"'), 256); files.push({ name: "ppt/media/logo.png", data: logo.data }); } catch (e) { logo = null; } }
+  const ctx2 = { media: new Map(), n: 0, files, R, logo: null };
   for (let i = 0; i < ns; i++) {
     const s = d.slides[i], title = s.kind === "title", rels = ['<Relationship Id="rId1" Type="' + R + '/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'];
+    if (s.v === 2) { ctx2.logo = logo; const o = await sx2SlideXml(s, ctx2); rels.push(...o.rels);
+      files.push({ name: "ppt/slides/slide" + (i + 1) + ".xml", data: X + '<p:sld ' + NS + '><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' + o.tree + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' + o.tail + '</p:sld>' });
+      files.push({ name: "ppt/slides/_rels/slide" + (i + 1) + ".xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join("") + (s.notes ? '<Relationship Id="rId9" Type="' + R + '/notesSlide" Target="../notesSlides/notesSlide' + (i + 1) + '.xml"/>' : '') + '</Relationships>' });
+      if (s.notes) {
+        files.push({ name: "ppt/notesSlides/notesSlide" + (i + 1) + ".xml", data: X + '<p:notes ' + NS + '><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>' + sxLines(s.notes).map(l => '<a:p><a:r><a:rPr lang="en-US" sz="1400"/><a:t>' + exX(l) + '</a:t></a:r></a:p>').join("") + '</p:txBody></p:sp></p:spTree></p:cSld></p:notes>' });
+        files.push({ name: "ppt/notesSlides/_rels/notesSlide" + (i + 1) + ".xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/notesMaster" Target="../notesMasters/notesMaster1.xml"/><Relationship Id="rId2" Type="' + R + '/slide" Target="../slides/slide' + (i + 1) + '.xml"/></Relationships>' }); }
+      continue; }
     let tree = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
     let pic = null; const fig = sxFigSvg(s);
     if (fig || s.img) { try { pic = await sxPng(s.img || fig, 1400); media++; files.push({ name: "ppt/media/image" + media + ".png", data: pic.data }); rels.push('<Relationship Id="rId2" Type="' + R + '/image" Target="../media/image' + media + '.png"/>'); } catch (e) { pic = null; } }
@@ -8622,14 +8639,14 @@ async function sxPublish(d) {
 }
 // ---- Presentation mode: full screen, arrows / space / click, points appear one at a time, Esc to leave
 function sxPresent(d, from) {
-  const P = SX.present = { i: from || 0, step: 0 }, ov = h("div", { class: "sx-show", id: "sx-show", role: "dialog", "aria-modal": "true", "aria-label": "Presentation", tabindex: "-1" });
+  const P = SX.present = { i: from || 0, step: 0, first: true }, ov = h("div", { class: "sx-show", id: "sx-show", role: "dialog", "aria-modal": "true", "aria-label": "Presentation", tabindex: "-1" });
   const live = h("div", { class: "sr-only", "aria-live": "polite", id: "sx-show-live" });
-  const draw = () => { ov.innerHTML = ""; const s = d.slides[P.i]; const st = sxStage(s, { step: P.step }); st.classList.add("big"); ov.append(st, h("div", { class: "sx-count" }, (P.i + 1) + " / " + d.slides.length), live);
+  const draw = () => { ov.innerHTML = ""; const s = d.slides[P.i]; const st = sxStage(s, { step: P.step, first: P.first }); P.first = false; st.classList.add("big"); ov.append(st, h("div", { class: "sx-count" }, (P.i + 1) + " / " + d.slides.length), live);
     const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = "translate(-50%,-50%) scale(" + k + ")"; live.textContent = "Slide " + (P.i + 1) + ": " + (s.title || ""); };
-  const next = () => { const s = d.slides[P.i]; if (P.step < sxSteps(s)) P.step++; else if (P.i < d.slides.length - 1) { P.i++; P.step = 0; } draw(); };
+  const next = () => { const s = d.slides[P.i]; if (P.step < sxSteps(s)) P.step++; else if (P.i < d.slides.length - 1) { P.i++; P.step = 0; P.first = true; } draw(); };
   const prev = () => { if (P.step > 0) P.step--; else if (P.i > 0) { P.i--; P.step = sxSteps(d.slides[P.i]); } draw(); };
   const close = () => { document.removeEventListener("keydown", key, true); removeEventListener("resize", draw); ov.remove(); SX.present = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); SX.cur = P.i; render(); };
-  const key = e => { if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.key === "Home") { P.i = 0; P.step = 0; draw(); } else if (e.key === "End") { P.i = d.slides.length - 1; P.step = 0; draw(); } };
+  const key = e => { if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.key === "Home") { P.i = 0; P.step = 0; P.first = true; draw(); } else if (e.key === "End") { P.i = d.slides.length - 1; P.step = 0; P.first = true; draw(); } };
   ov.onclick = e => { e.clientX < innerWidth / 4 ? prev() : next(); };
   document.addEventListener("keydown", key, true); addEventListener("resize", draw); document.body.appendChild(ov); draw(); ov.focus();
   try { if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -8709,7 +8726,9 @@ function sxEquations(qs, n) {
   const out = [], seen = new Set();
   for (const q of qs) for (const s of sxSent((q.s || "") + " " + (q.q || ""))) {
     const m = s.match(/[^:;,.]*?[A-Za-z0-9()⁺⁻₀-₉+\-\s]{2,}\s*(→|⇌|⟶)\s*[A-Za-z0-9()⁺⁻₀-₉+\-\s]{2,}/); if (!m) continue;
-    let e = m[0].replace(/^\s*(e\.g\.|so|thus|hence|then|as|in|for|the reaction|reaction|equation)\s+/i, "").trim().replace(/\s+/g, " ");
+    let e = m[0].replace(/^\s*(e\.g\.|so|thus|hence|then|as|in|for|if|when|the reaction|reaction|equation)\s+/i, "").trim().replace(/\s+/g, " ");
+    while (/\s[a-z]{2,}$/.test(e)) e = e.replace(/\s[a-z]{2,}$/, "").trim();   // "… has", "… is"
+    if (!/[A-Z][a-z]|[A-Z]\d|\d[A-Z]|[₀-₉]/.test(e)) continue;   // "A → B" is a placeholder, not a reaction
     const [l, r] = e.split(/→|⇌|⟶/); if (!l || !r || !/[A-Z][a-z]?/.test(l) || !/[A-Z][a-z]?/.test(r) || e.length > 64 || e.length < 6 || /^\d[\d\s.]*$/.test(l.trim())) continue;
     if (/\b[a-z]{4,}\b|[A-Z][a-z]{3,}/.test(e.replace(/\b(aq|s|l|g|heat|light|hv)\b/g, "")) || (e.match(/\(/g) || []).length !== (e.match(/\)/g) || []).length || /^[^A-Za-z0-9]|^\d+\)/.test(e)) continue;   // prose, not an equation
     const k = e.replace(/\s/g, ""); if (seen.has(k)) continue; seen.add(k); out.push(e); if (out.length >= n) return out; }
@@ -8719,25 +8738,31 @@ const sxLow = s => s.replace(/\b([A-Z])([a-z]+)\b/g, (m, a, b) => a.toLowerCase(
 function sxCourseQs(c, ch) { return ch.qs.filter(q => c.levels.includes(q.L) && Array.isArray(q.o) && q.o[q.a] != null && !q.mk); }
 function sxTopicDeck(courseId, chN, tp) {
   const c = CFG.courses.find(x => x.id === courseId) || course(), ch = CHBYN[chN]; if (!ch) return null;
-  const qs = sxCourseQs(c, ch).filter(q => q.tp === tp); const S0 = { brand: true };
+  const qs = sxCourseQs(c, ch).filter(q => q.tp === tp); const S0 = { brand: true, v: 2 }, art = sxArtFor(tp, ch.title), art2 = art === "molecule" ? "flask" : "molecule";
   const sl = (o) => Object.assign({ id: sxId() }, S0, o), slides = [];
-  slides.push(sl({ kind: "title", title: tp, bullets: [c.name + " · Chapter: " + ch.title, "ChemFlip lecture deck · chemflip.org"] }));
-  slides.push(sl({ kind: "bullets", title: "Learning goals", bullets: ["Explain the key ideas of " + sxLow(tp), "Work through " + sxLow(tp) + " problems step by step", "Spot the most common mistakes"], anim: true, notes: "Chapter: " + ch.title }));
+  slides.push(sl({ kind: "title", title: tp, bullets: [c.name + " · " + ch.title, "ChemFlip lecture deck · chemflip.org"], art }));
+  slides.push(sl({ kind: "bullets", style: "goals", title: "Learning goals", bullets: ["Explain the key ideas of " + sxLow(tp), "Work through " + sxLow(tp) + " problems step by step", "Spot the most common mistakes"], anim: true, art: "target", notes: "Chapter: " + ch.title }));
   const sib = ch.topics.filter(x => x !== tp).slice(0, 6);
   if (sib.length >= 2) slides.push(sl({ kind: "map", title: "How it connects", center: tp, bullets: sib, anim: true, notes: "Other topics in " + ch.title + ". Each click adds one connection." }));
   const ideas = sxIdeas(qs, 8), pics = qs.filter(q => q.im && FIGS[q.im]).map(q => q.im);
-  for (let i = 0; i < Math.max(1, Math.ceil(ideas.length / 4)); i++) slides.push(sl({ kind: "bullets", title: i ? "Key ideas (continued)" : "Key ideas", bullets: ideas.slice(i * 4, i * 4 + 4).length ? ideas.slice(i * 4, i * 4 + 4) : ["Key idea: edit this line"], anim: true, fig: pics[i] || null }));
+  const all = ideas.length ? ideas.slice() : ["Key idea: edit this line"], mk = (k, B) => sl({ kind: "bullets", title: k ? "Key ideas (continued)" : "Key ideas", anim: true, fig: pics[k] || null, art: pics[k] ? null : (k % 2 ? art2 : art), bullets: B });
+  let groups = [], rest = all.slice();   // first pack greedily, then spread the points evenly over the same number of slides
+  while (rest.length) { let n = Math.min(4, rest.length); while (n > 1 && sxOverflow(mk(groups.length, rest.slice(0, n)))) n--; groups.push(rest.slice(0, n)); rest = rest.slice(n); }
+  if (groups.length > 1) { const m = groups.length, even = []; let i = 0; for (let g = 0; g < m; g++) { const n = Math.ceil((all.length - i) / (m - g)); even.push(all.slice(i, i + n)); i += n; }
+    if (even.every((B, g) => !sxOverflow(mk(g, B)))) groups = even; }
+  groups.forEach((B, k) => slides.push(mk(k, B)));
   const eqs = sxEquations(qs, 4);
   if (eqs.length) slides.push(sl({ kind: "bullets", title: eqs.some(e => /[A-Z][a-z]?\d*\s*\+|\+\s*[A-Z]/.test(e)) ? "Reaction equations" : "Key equations", bullets: eqs.map(e => "= " + e), anim: true }));
-  const fits = q => { const [pq, sq] = sxQSlides(q, 1, "Worked example"); pq.brand = sq.brand = true; return !sxOverflow(pq) && !sxOverflow(sq); };
+  const fits = q => { const [pq, sq] = sxQSlides(q, 1, "Worked example"); Object.assign(pq, S0); Object.assign(sq, S0); return !sxOverflow(pq) && !sxOverflow(sq); };
   const used = new Set(), pool = qs.filter(fits).sort((a, b) => (a.L - b.L) || (b.im ? 1 : 0) - (a.im ? 1 : 0) || a.id.localeCompare(b.id));
   let ex = 0; pool.filter(q => q.L <= 2).slice(0, 2).forEach(q => { used.add(q.id); ex++; sxQSlides(q, ex, "Worked example").forEach(x => slides.push(Object.assign(x, S0))); });
   const prac = pool.filter(q => !used.has(q.id)).sort((a, b) => b.L - a.L || a.id.localeCompare(b.id)).slice(0, 2);
-  if (prac.length) { slides.push(sl({ kind: "title", title: "Your turn", bullets: ["Practice problems on " + sxLow(tp)] }));
+  if (prac.length) { slides.push(sl({ kind: "title", title: "Your turn", bullets: ["Practice problems on " + sxLow(tp)], art: "practice" }));
     prac.forEach((q, i) => sxQSlides(q, i + 1, "Practice problem").forEach(x => slides.push(Object.assign(x, S0)))); }
-  slides.push(sl({ kind: "bullets", title: "Summary", bullets: ideas.slice(0, 3).concat(["More practice: ChemFlip → Practice questions → " + ch.title]), anim: true }));
-  return { id: sxId(), title: tp, course: c.id, chs: [chN], tp, brand: true, slides: sxFit(slides), created: Date.now(), updated: Date.now(), versions: [] };
-  return { id: sxId(), title: tp, course: c.id, chs: [chN], tp, brand: true, created: Date.now(), updated: Date.now(), slides, versions: [] };
+  { const more = "More practice: ChemFlip → Practice questions → " + ch.title; let n = Math.min(3, ideas.length), sm;
+    do { sm = sl({ kind: "bullets", style: "checks", title: "Summary", bullets: ideas.slice(0, n).concat([more]), anim: true, art: "check" }); } while (sxOverflow(sm) && n-- > 0);
+    if (sxOverflow(sm)) sm.art = null; slides.push(sm); }
+  return { id: sxId(), title: tp, course: c.id, chs: [chN], tp, brand: true, v: 2, slides: sxFit(slides), created: Date.now(), updated: Date.now(), versions: [] };
 }
 const sxTopicFile = (c, ch, tp) => ("ChemFlip " + c.name + " " + ch.title + " - " + tp).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 90) + ".pptx";
 const SXL = { course: null, q: "", open: {} };
@@ -8773,6 +8798,231 @@ VIEWS.decklib = function () {
   if (!nT) list.appendChild(h("div", { class: "card muted", id: "dl-none" }, "No topic matches. Try another word."));
   app.appendChild(list);
 };
+
+/* ========== 6.0 deck design 2 (Dr. Mo, 2026-11-30): shapes, pictures and animations ==========
+   One layout (inches on a 13.33 x 7.5 slide) drawn two ways: as native PowerPoint shapes with entrance effects
+   (fade, fly in, zoom, wipe) and slide transitions, and as the same shapes in ChemFlip's own presenter. Text stays
+   at classroom size (titles 36–44 pt, body 28–30 pt, equations 34 pt, nothing under 25 pt except the footer). */
+const SX2 = { navy: "0E2841", teal: "156082", gold: "F2C14E", sky: "36A9D3", ink: "1A1A1A", grey: "5B6B75", hair: "C9D6DE", mint: "2E8B57", dmint: "1F6B45" };
+const SX2_TINT = [["E8F1F7", "156082"], ["FFF4D6", "9A6B00"], ["E9F6EF", "2E7D5B"], ["F1ECFC", "5B21B6"], ["FDECEA", "B03A2E"], ["E3F3FA", "0369A1"]];
+// rough text height (inches) for wrapped text: Calibri averages about half an em per character
+function sx2H(text, sz, w) {
+  const t = String(text || "").replace(/_\{([^}]{1,6})\}/g, "$1").replace(/_([A-Za-z0-9]{1,3})/g, "$1").replace(/\^\(?([^)\s]{1,4})\)?/g, "$1");
+  const cpl = Math.max(6, Math.floor(w * 72 / (sz * 0.5))); let lines = 0;
+  t.split("\n").forEach(p => { let L = 1, cur = 0; p.split(/\s+/).filter(Boolean).forEach(wd => { const n = wd.length + (cur ? 1 : 0); if (cur && cur + n > cpl) { L++; cur = wd.length; } else cur += n; while (cur > cpl) { L++; cur -= cpl; } }); lines += L; });
+  return lines * sz * 1.2 / 72;
+}
+/* ----- original drawings, one per kind of topic (400 x 400) ----- */
+const SX2_BG = c => '<circle cx="200" cy="200" r="190" fill="' + c + '"/>';
+const SX2_S = b => '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">' + b + '</svg>';
+const SX_ART = {
+  flask: SX2_S(SX2_BG("#E8F1F7") + '<path d="M175 70v95L105 305a25 25 0 0 0 22 37h146a25 25 0 0 0 22-37L225 165V70z" fill="#fff"/><path d="M127 262h146l22 43a25 25 0 0 1-22 37H127a25 25 0 0 1-22-37z" fill="#36A9D3"/><g fill="#fff" opacity=".85"><circle cx="165" cy="300" r="11"/><circle cx="205" cy="282" r="7"/><circle cx="240" cy="308" r="13"/><circle cx="200" cy="232" r="6"/><circle cx="210" cy="196" r="4"/></g><path d="M160 70h80M175 70v95L105 305a25 25 0 0 0 22 37h146a25 25 0 0 0 22-37L225 165V70" fill="none" stroke="#0E2841" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="262" cy="110" r="12" fill="#F2C14E"/><circle cx="290" cy="78" r="8" fill="#F2C14E"/><circle cx="248" cy="62" r="5" fill="#F2C14E"/>'),
+  atom: SX2_S(SX2_BG("#F1ECFC") + '<g fill="none" stroke="#6D28D9" stroke-width="7"><ellipse cx="200" cy="200" rx="150" ry="55"/><ellipse cx="200" cy="200" rx="150" ry="55" transform="rotate(60 200 200)"/><ellipse cx="200" cy="200" rx="150" ry="55" transform="rotate(-60 200 200)"/></g><circle cx="188" cy="190" r="20" fill="#B03A2E"/><circle cx="214" cy="192" r="20" fill="#36A9D3"/><circle cx="194" cy="214" r="20" fill="#36A9D3"/><circle cx="218" cy="216" r="20" fill="#B03A2E"/><g fill="#F2C14E" stroke="#0E2841" stroke-width="4"><circle cx="350" cy="200" r="14"/><circle cx="125" cy="70" r="14"/><circle cx="125" cy="330" r="14"/></g>'),
+  molecule: SX2_S(SX2_BG("#E9F6EF") + '<g stroke="#0E2841" stroke-width="12" stroke-linecap="round"><path d="M150 210L250 170M150 210L95 140M150 210L95 285M150 210L160 315M250 170L320 230M250 170L265 80M320 230L345 300"/></g><circle cx="150" cy="210" r="34" fill="#2F3B48"/><circle cx="250" cy="170" r="34" fill="#2F3B48"/><circle cx="320" cy="230" r="32" fill="#D64541"/><g fill="#fff" stroke="#9AA9B5" stroke-width="4"><circle cx="95" cy="140" r="21"/><circle cx="95" cy="285" r="21"/><circle cx="160" cy="315" r="21"/><circle cx="265" cy="80" r="21"/><circle cx="345" cy="300" r="21"/></g><g fill="#fff" opacity=".35"><circle cx="139" cy="198" r="10"/><circle cx="239" cy="158" r="10"/><circle cx="310" cy="219" r="9"/></g>'),
+  gas: SX2_S(SX2_BG("#E3F3FA") + '<rect x="100" y="100" width="200" height="235" rx="12" fill="#fff" stroke="#0E2841" stroke-width="9"/><rect x="108" y="140" width="184" height="22" fill="#5B6B75"/><rect x="190" y="52" width="20" height="90" fill="#5B6B75"/><rect x="160" y="40" width="80" height="18" rx="6" fill="#0E2841"/><g fill="#36A9D3"><circle cx="140" cy="195" r="12"/><circle cx="230" cy="205" r="12"/><circle cx="182" cy="255" r="12"/><circle cx="262" cy="282" r="12"/><circle cx="135" cy="300" r="12"/><circle cx="205" cy="308" r="12"/><circle cx="268" cy="182" r="12"/></g><g stroke="#156082" stroke-width="5" stroke-linecap="round"><path d="M118 188h-0M120 202h4M248 212l10 6M196 262l12 8M146 292l-10-6M282 274l6-10"/></g>'),
+  thermo: SX2_S(SX2_BG("#FFF4D6") + '<rect x="150" y="60" width="44" height="225" rx="22" fill="#fff" stroke="#0E2841" stroke-width="8"/><rect x="162" y="135" width="20" height="160" fill="#D64541"/><circle cx="172" cy="305" r="40" fill="#D64541" stroke="#0E2841" stroke-width="8"/><g stroke="#0E2841" stroke-width="5" stroke-linecap="round"><path d="M200 100h16M200 140h16M200 180h16M200 220h16"/></g><path d="M292 335c-45 0-65-35-50-70 10-25 30-35 30-72 30 22 55 52 55 88 0 35-15 54-35 54z" fill="#F2A33A"/><path d="M292 335c-20 0-30-15-22-32 6-12 16-18 16-35 15 12 26 26 26 42 0 16-8 25-20 25z" fill="#F2C14E"/>'),
+  balance: SX2_S(SX2_BG("#E8F1F7") + '<path d="M200 95v215M140 330h120" stroke="#0E2841" stroke-width="10" stroke-linecap="round"/><path d="M90 130h220" stroke="#0E2841" stroke-width="9" stroke-linecap="round"/><circle cx="200" cy="92" r="12" fill="#F2C14E"/><path d="M90 130l-40 90M90 130l40 90M310 130l-40 90M310 130l40 90" stroke="#5B6B75" stroke-width="4"/><path d="M40 220a50 24 0 0 0 100 0z" fill="#36A9D3"/><path d="M260 220a50 24 0 0 0 100 0z" fill="#B03A2E"/><g fill="none" stroke="#156082" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M145 52h110l-16-12"/><path d="M255 70H145l16 12"/></g>'),
+  battery: SX2_S(SX2_BG("#E9F6EF") + '<path d="M100 215h200v100a20 20 0 0 1-20 20H120a20 20 0 0 1-20-20z" fill="#BFE3F2"/><path d="M95 160v155a25 25 0 0 0 25 25h160a25 25 0 0 0 25-25V160" fill="none" stroke="#0E2841" stroke-width="9" stroke-linecap="round"/><rect x="140" y="125" width="26" height="180" rx="4" fill="#B87333" stroke="#0E2841" stroke-width="4"/><rect x="234" y="125" width="26" height="180" rx="4" fill="#9AA9B5" stroke="#0E2841" stroke-width="4"/><path d="M153 125V78h94v47" fill="none" stroke="#0E2841" stroke-width="7"/><circle cx="200" cy="66" r="24" fill="#F2C14E" stroke="#0E2841" stroke-width="6"/><g stroke="#F2C14E" stroke-width="6" stroke-linecap="round"><path d="M200 20v8M158 36l6 6M242 36l-6 6"/></g>'),
+  ph: (() => { const C = ["#D64541", "#F2A33A", "#F2C14E", "#7CC36B", "#2A9D8F", "#3D63C9", "#6D28D9"]; return SX2_S(SX2_BG("#FDECEA") + C.map((c, i) => '<rect x="' + (60 + i * 40) + '" y="250" width="40" height="80" fill="' + c + '"/>').join("") + '<rect x="60" y="250" width="280" height="80" fill="none" stroke="#0E2841" stroke-width="6"/><rect x="180" y="42" width="40" height="38" rx="12" fill="#5B6B75"/><rect x="186" y="76" width="28" height="100" rx="6" fill="#fff" stroke="#0E2841" stroke-width="6"/><path d="M193 176l7 24 7-24z" fill="#0E2841"/><path d="M200 206c-8 12-12 18-12 24a12 12 0 0 0 24 0c0-6-4-12-12-24z" fill="#F2A33A"/>'); })(),
+  benzene: SX2_S(SX2_BG("#F1ECFC") + '<path d="M200 80V30M304 260l45 26" stroke="#0E2841" stroke-width="10" stroke-linecap="round"/><polygon points="200,80 304,140 304,260 200,320 96,260 96,140" fill="#fff" stroke="#0E2841" stroke-width="10" stroke-linejoin="round"/><circle cx="200" cy="200" r="68" fill="none" stroke="#6D28D9" stroke-width="9"/><circle cx="200" cy="34" r="17" fill="#D64541"/><circle cx="349" cy="286" r="15" fill="#36A9D3"/>'),
+  graph: SX2_S(SX2_BG("#E3F3FA") + '<path d="M90 85v235h245" fill="none" stroke="#0E2841" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M78 100l12-16 12 16M318 308l16 12-16 12" fill="none" stroke="#0E2841" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M96 115C150 235 215 285 320 298" fill="none" stroke="#B03A2E" stroke-width="10" stroke-linecap="round"/><path d="M96 312C150 192 215 142 320 128" fill="none" stroke="#2E8B57" stroke-width="10" stroke-linecap="round"/><circle cx="208" cy="212" r="11" fill="#F2C14E" stroke="#0E2841" stroke-width="4"/>'),
+  solution: SX2_S(SX2_BG("#E3F3FA") + '<path d="M105 170h190v145a20 20 0 0 1-20 20H125a20 20 0 0 1-20-20z" fill="#BFE3F2"/><path d="M100 90v225a25 25 0 0 0 25 25h150a25 25 0 0 0 25-25V90" fill="none" stroke="#0E2841" stroke-width="10" stroke-linecap="round"/><g stroke="#0E2841" stroke-width="5" stroke-linecap="round"><path d="M100 140h24M100 200h24M100 260h24"/></g><g fill="#fff" stroke="#156082" stroke-width="4"><rect x="186" y="98" width="22" height="22" transform="rotate(20 197 109)"/><rect x="222" y="132" width="18" height="18" transform="rotate(-15 231 141)"/><rect x="160" y="140" width="16" height="16" transform="rotate(35 168 148)"/></g><g fill="#156082"><circle cx="150" cy="215" r="6"/><circle cx="230" cy="232" r="6"/><circle cx="185" cy="268" r="6"/><circle cx="255" cy="290" r="6"/><circle cx="140" cy="300" r="6"/><circle cx="205" cy="315" r="6"/></g>'),
+  periodic: (() => { let r = ""; const cell = (c, row, col) => { r += '<rect x="' + (56 + col * 16) + '" y="' + (112 + row * 18) + '" width="14" height="16" rx="2" fill="' + c + '"/>'; };
+    for (let row = 0; row < 7; row++) for (let col = 0; col < 18; col++) { if (row === 0 && col > 0 && col < 17) continue; if ((row === 1 || row === 2) && col > 1 && col < 12) continue;
+      cell(col < 2 ? "#36A9D3" : col < 12 ? "#F2C14E" : col === 17 ? "#6D28D9" : "#2E8B57", row, col); }
+    for (let row = 0; row < 2; row++) for (let col = 2; col < 16; col++) r += '<rect x="' + (56 + col * 16) + '" y="' + (250 + row * 18) + '" width="14" height="16" rx="2" fill="#F2A33A"/>';
+    return SX2_S(SX2_BG("#FFF4D6") + r + '<rect x="250" y="40" width="80" height="80" rx="10" fill="#fff" stroke="#0E2841" stroke-width="6"/><rect x="266" y="62" width="48" height="10" rx="3" fill="#0E2841"/><rect x="266" y="82" width="34" height="8" rx="3" fill="#5B6B75"/><rect x="266" y="98" width="40" height="8" rx="3" fill="#5B6B75"/>'); })(),
+  scale: SX2_S(SX2_BG("#FFF4D6") + '<rect x="80" y="262" width="240" height="62" rx="12" fill="#5B6B75"/><rect x="110" y="281" width="92" height="26" rx="4" fill="#163A2B"/><rect x="118" y="288" width="64" height="12" rx="2" fill="#7CC36B"/><rect x="232" y="284" width="58" height="22" rx="6" fill="#9AA9B5"/><rect x="120" y="244" width="160" height="18" rx="4" fill="#0E2841"/><path d="M150 244c10-48 90-48 100 0z" fill="#fff" stroke="#9AA9B5" stroke-width="4"/><g fill="#36A9D3" stroke="#0E2841" stroke-width="4"><circle cx="160" cy="140" r="22"/><circle cx="205" cy="118" r="22"/><circle cx="250" cy="140" r="22"/><circle cx="183" cy="178" r="22"/><circle cx="228" cy="178" r="22"/></g>'),
+  dna: (() => { let a = "", b = "", rungs = ""; for (let i = 0; i <= 40; i++) { const y = 50 + i * 7.5, x1 = 200 + 80 * Math.sin(i / 40 * Math.PI * 3), x2 = 200 - 80 * Math.sin(i / 40 * Math.PI * 3); a += (i ? "L" : "M") + x1.toFixed(1) + " " + y; b += (i ? "L" : "M") + x2.toFixed(1) + " " + y; if (i % 3 === 1) rungs += '<path d="M' + x1.toFixed(1) + " " + y + "L" + x2.toFixed(1) + " " + y + '" stroke="' + (i % 2 ? "#F2C14E" : "#2E8B57") + '" stroke-width="7"/>'; }
+    return SX2_S(SX2_BG("#E9F6EF") + rungs + '<path d="' + a + '" fill="none" stroke="#156082" stroke-width="11" stroke-linecap="round"/><path d="' + b + '" fill="none" stroke="#6D28D9" stroke-width="11" stroke-linecap="round"/>'); })(),
+  nuclear: (() => { let w = ""; [90, 210, 330].forEach(a0 => { const p = (r, a) => [200 + r * Math.cos((a - 90) * Math.PI / 180), 200 + r * Math.sin((a - 90) * Math.PI / 180)].map(v => v.toFixed(1)).join(" ");
+      w += '<path d="M' + p(48, a0 - 30) + "L" + p(135, a0 - 30) + "A135 135 0 0 1 " + p(135, a0 + 30) + "L" + p(48, a0 + 30) + "A48 48 0 0 0 " + p(48, a0 - 30) + 'z" fill="#0E2841"/>'; });
+    return SX2_S(SX2_BG("#FFF4D6") + '<circle cx="200" cy="200" r="150" fill="#F2C14E"/>' + w + '<circle cx="200" cy="200" r="32" fill="#0E2841"/>'); })(),
+  light: SX2_S(SX2_BG("#F1ECFC") + '<path d="M40 222L170 200" stroke="#5B6B75" stroke-width="11" stroke-linecap="round"/><g stroke-width="10" stroke-linecap="round"><path d="M240 205L360 160" stroke="#D64541"/><path d="M242 212L366 188" stroke="#F2A33A"/><path d="M244 219L368 216" stroke="#F2C14E"/><path d="M245 226L366 244" stroke="#2E8B57"/><path d="M246 233L360 272" stroke="#3D63C9"/><path d="M246 240L350 298" stroke="#6D28D9"/></g><polygon points="200,92 292,282 108,282" fill="#E8F1F7" fill-opacity=".9" stroke="#0E2841" stroke-width="8" stroke-linejoin="round"/>'),
+  practice: SX2_S(SX2_BG("#E9F6EF") + '<rect x="100" y="70" width="180" height="250" rx="12" fill="#fff" stroke="#0E2841" stroke-width="8"/><g stroke="#9AA9B5" stroke-width="8" stroke-linecap="round"><path d="M165 130h90M165 190h90M165 250h70"/></g><g stroke="#2E8B57" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M122 128l10 10 16-20M122 188l10 10 16-20"/></g><rect x="122" y="236" width="24" height="24" rx="4" fill="none" stroke="#5B6B75" stroke-width="5"/><g transform="rotate(35 300 240)"><rect x="285" y="140" width="30" height="150" fill="#F2C14E" stroke="#0E2841" stroke-width="6"/><path d="M285 290l15 34 15-34z" fill="#F6D7A7" stroke="#0E2841" stroke-width="6" stroke-linejoin="round"/><rect x="285" y="126" width="30" height="16" fill="#D64541" stroke="#0E2841" stroke-width="6"/></g>'),
+  target: SX2_S(SX2_BG("#FDECEA") + '<circle cx="185" cy="215" r="122" fill="#fff" stroke="#B03A2E" stroke-width="10"/><circle cx="185" cy="215" r="82" fill="#B03A2E"/><circle cx="185" cy="215" r="46" fill="#fff"/><circle cx="185" cy="215" r="18" fill="#B03A2E"/><path d="M185 215L318 82" stroke="#0E2841" stroke-width="9" stroke-linecap="round"/><path d="M318 82l2-34 16 16zM318 82l34-2-16-16z" fill="#F2C14E" stroke="#0E2841" stroke-width="4" stroke-linejoin="round"/>'),
+  check: SX2_S(SX2_BG("#E9F6EF") + '<circle cx="200" cy="200" r="120" fill="#2E8B57"/><path d="M140 205l42 42 82-92" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><g fill="#F2C14E"><circle cx="80" cy="110" r="10"/><circle cx="325" cy="95" r="8"/><circle cx="330" cy="300" r="11"/><circle cx="75" cy="300" r="7"/></g>'),
+};
+const SX_ART_RULES = [[/nuclear|radioact|half-life|fission|fusion|radiation|decay series/, "nuclear"], [/electrochem|redox|oxidation|reduction|galvanic|voltaic|cell potential|electroly|battery|corrosion/, "battery"],
+  [/acid|base|\bph\b|buffer|titrat|pk_?a|neutraliz/, "ph"], [/equilib|le chatelier|\bk_?c\b|\bk_?p\b|\bksp\b|solubility product/, "balance"], [/kinetic|\brates?\b|reaction rate|activation|catalys|rate law|order of reaction/, "graph"],
+  [/thermo|enthalp|entropy|gibbs|\bheat|calorim|energy|hess/, "thermo"], [/\bgas|pressure|boyle|charles|ideal gas|effusion|diffusion/, "gas"], [/spectro|\blight\b|wavelength|photon|nmr|infrared|\bir\b|beer|absorb|\buv\b|mass spec|color/, "light"],
+  [/aromatic|benzene|arene/, "benzene"], [/\bdna\b|\brna\b|nucleic|protein|amino|enzyme|carbohydrate|lipid|biochem|metabol|sugar|vitamin/, "dna"], [/atom|electron|orbital|quantum|isotope|subatomic|nucle/, "atom"],
+  [/periodic|element|trend|ionization|electronegativ|metal/, "periodic"], [/solution|molarity|concentrat|dilut|dissol|colligative|solubil|mixture/, "solution"],
+  [/mole|stoich|limiting|yield|\bmass|formula|avogadro|conversion|\bunits?\b|measure|significant|density|dimensional/, "scale"],
+  [/bond|lewis|molecul|vsepr|shape|polar|intermolec|hybrid|organic|alkan|alken|alkyn|alcohol|functional|isomer|nomencl|sn1|sn2|substitut|elimin|carbonyl|ester|amine|ketone|aldehyde|stereo|chiral|resonance/, "molecule"]];
+function sxArtFor(...texts) { for (const t of texts) { const s = String(t || "").toLowerCase(); for (const [re, k] of SX_ART_RULES) if (re.test(s)) return k; } return "flask"; }
+function sx2Pic(s) {   // the slide's picture: the instructor's own, a question figure or structure, or the topic drawing
+  if (s.img) return { key: "img:" + s.img.length + ":" + s.img.slice(-40), src: s.img, url: true };
+  const f = sxFigSvg(s); if (f) return { key: "fig:" + (s.fig || s.id), src: f };
+  if (s.art && SX_ART[s.art]) return { key: "art:" + s.art, src: SX_ART[s.art], art: true };
+  return null;
+}
+/* ----- layout: a list of shapes (k: sp | pic | ln), each in a click group; groups marked auto play by themselves ----- */
+function sx2Layout(s) {
+  const E = [], G = [], brand = !!s.brand, bot = brand ? 6.82 : 7.2, add = o => { o.id = 10 + E.length; E.push(o); return o; };
+  const grp = (auto, fx) => { G.push({ auto: !!auto, fx: fx || "fade" }); return G.length - 1; };
+  const sp = (o) => add(Object.assign({ k: "sp", prst: "rect" }, o)), T = (t, sz, o) => Object.assign({ t, sz }, o || {});
+  const hex = (x, y, w, hh, fill, o) => sp(Object.assign({ prst: "hexagon", x, y, w, h: hh, fill, name: "Hexagon" }, o || {}));
+  let over = false;
+  const strip = b => String(b || "").replace(/^=\s?/, "");
+  if (s.kind === "title") {
+    sp({ x: 0, y: 0, w: 13.333, h: 7.5, fill: SX2.navy, name: "Background" });
+    hex(-0.6, 4.9, 2.6, 2.25, null, { line: SX2.teal, lw: 3 }); hex(1.2, 6.0, 1.7, 1.47, null, { line: SX2.sky, lw: 2.5 }); hex(11.4, -0.5, 2.2, 1.9, null, { line: SX2.teal, lw: 3 });
+    const pic = sx2Pic(s);
+    const tsz = sx2H(s.title, 44, 7.2) > 2.3 ? 40 : 44, th = Math.min(3.0, sx2H(s.title, tsz, 7.2) + 0.15), ty = Math.max(0.6, 3.05 - th);
+    const g0 = grp(true, "fade");
+    sp({ x: 0.8, y: ty, w: 7.4, h: th, paras: [T(s.title || "", tsz, { b: 1, color: "FFFFFF" })], anchor: "b", g: g0, name: "Title" });
+    sp({ x: 0.85, y: 3.2, w: 2.3, h: 0.09, fill: SX2.gold, g: g0, name: "Accent" });
+    const sub = (s.bullets || []).slice(0, 2);
+    if (sub.length) sp({ x: 0.8, y: 3.45, w: 7.4, h: 2.4, paras: sub.map((b, i) => T(b, i ? 25 : 28, { color: i ? "D5E0EA" : SX2.gold, b: !i, before: i ? 8 : 0 })), g: g0, name: "Subtitle" });
+    if (pic) { const g1 = grp(true, "zoom"); sp({ prst: "ellipse", x: 8.45, y: 1.15, w: 4.3, h: 4.3, fill: "FFFFFF", alpha: 0.12, g: g1, name: "Halo" }); add({ k: "pic", x: 8.75, y: 1.45, w: 3.7, h: 3.7, src: pic, g: g1, name: "Picture" }); }
+    return { E, G, over, dark: true };
+  }
+  // header band on every other slide
+  sp({ x: 0, y: 0, w: 13.333, h: 1.25, fill: SX2.navy, name: "Header" }); sp({ x: 0, y: 1.25, w: 13.333, h: 0.07, fill: SX2.gold, name: "Header line" });
+  hex(11.3, 0.2, 0.8, 0.69, SX2.teal); hex(12.02, 0.56, 0.68, 0.59, SX2.sky); hex(12.6, 0.12, 0.56, 0.48, SX2.gold);
+  const tsz = sx2H(s.title, 40, 10.4) > 0.6 ? 36 : 40;
+  sp({ x: 0.55, y: 0.07, w: 10.6, h: 1.12, paras: [T(s.title || "", tsz, { b: 1, color: "FFFFFF" })], anchor: "ctr", name: "Title" });
+  const y0 = 1.62, room = bot - y0, x0 = 0.55;
+  const pic = sx2Pic(s);
+  if (s.kind === "map") {
+    const g0 = grp(true, "zoom");
+    sp({ prst: "ellipse", x: SX_MAP_C.x - 0.25, y: SX_MAP_C.y - 0.35, w: SX_MAP_C.w + 0.5, h: SX_MAP_C.h + 0.7, fill: SX2.teal, line: SX2.navy, lw: 2, paras: [T(s.center || s.title || "", 28, { b: 1, color: "FFFFFF", al: "ctr" })], anchor: "ctr", g: g0, name: "Topic" });
+    (s.bullets || []).slice(0, 6).forEach((b, i) => { const a = sxMapArrow(SX_MAP_POS[i]), gi = grp(false, "zoom"), tn = SX2_TINT[i % SX2_TINT.length];
+      add({ k: "ln", x0: a[0], y0: a[1], x1: a[2], y1: a[3], color: SX2.teal, lw: 3, arrow: true, g: gi, name: "Arrow " + (i + 1) });
+      sp({ prst: "roundRect", x: SX_MAP_POS[i][0], y: SX_MAP_POS[i][1], w: SX_MAP_W, h: SX_MAP_H, fill: tn[0], line: tn[1], lw: 2, paras: [T(b, sx2H(b, 25, SX_MAP_W - 0.2) > 0.9 ? 25 : 26, { b: 1, color: SX2.navy, al: "ctr" })], anchor: "ctr", g: gi, name: "Idea " + (i + 1) }); });
+    return { E, G, over };
+  }
+  if (s.kind === "problem") {
+    const W = pic ? 8.25 : 12.2, opts = (s.bullets || []).map(b => String(b).replace(/^[A-F]\.\s*/, ""));
+    let qsz = 28, hq = Math.max(1.0, sx2H(s.text, qsz, W - 1.35) + 0.4);
+    const grid = !pic && opts.length === 4 && opts.every(o => sx2H(o, 28, 5.0) < 0.5), ow = grid ? (W - 0.25) / 2 : W - 0.35;
+    let oh = opts.map(o => grid ? 0.82 : Math.max(0.72, sx2H(o, 28, ow - 1.05) + 0.22)), gap = 0.14;
+    const tot = () => hq + 0.22 + (grid ? 2 * 0.82 + gap : oh.reduce((a, b) => a + b, 0) + gap * Math.max(0, opts.length - 1));
+    if (tot() > room) { qsz = 26; hq = Math.max(1.0, sx2H(s.text, qsz, W - 1.35) + 0.4); oh = opts.map(o => grid ? 0.82 : Math.max(0.7, sx2H(o, 26, ow - 1.05) + 0.2)); gap = 0.1; }
+    if (tot() > room) over = true;
+    const osz = qsz, g0 = grp(true, "fade");
+    if (pic) { sp({ prst: "roundRect", x: 9.05, y: y0, w: 3.75, h: room, fill: "F4F8FB", line: SX2.hair, lw: 1, g: g0, name: "Picture panel" }); add({ k: "pic", x: 9.2, y: y0 + 0.15, w: 3.45, h: room - 0.3, src: pic, g: g0, name: "Picture" }); }
+    sp({ prst: "roundRect", x: x0, y: y0, w: W, h: hq, fill: "F4F8FB", line: SX2.hair, lw: 1.25, paras: [T(s.text || "", qsz, { color: SX2.ink })], anchor: "ctr", ins: [1.15, 0.12, 0.2, 0.12], g: g0, name: "Question" });
+    sp({ prst: "ellipse", x: x0 + 0.22, y: y0 + Math.min(0.2, hq / 2 - 0.36), w: 0.72, h: 0.72, fill: SX2.gold, paras: [T("?", 32, { b: 1, color: SX2.navy, al: "ctr" })], anchor: "ctr", ins: [0, 0, 0, 0], g: g0, name: "Question mark" });
+    let y = y0 + hq + 0.22;
+    opts.forEach((o, i) => { const gi = grp(false, "zoom"), L = "ABCDEF"[i];
+      const ox = grid ? x0 + (i % 2) * (ow + 0.25) : x0 + 0.35, oy = grid ? y + Math.floor(i / 2) * (0.82 + gap) : y, hh = oh[i];
+      sp({ prst: "roundRect", x: ox, y: oy, w: ow, h: hh, fill: "FFFFFF", line: SX2.teal, lw: 1.75, paras: [T(o, osz, { color: SX2.ink })], anchor: "ctr", ins: [0.95, 0.06, 0.15, 0.06], g: gi, name: "Option " + L });
+      sp({ prst: "ellipse", x: ox + 0.18, y: oy + hh / 2 - 0.28, w: 0.56, h: 0.56, fill: SX2.teal, paras: [T(L, 25, { b: 1, color: "FFFFFF", al: "ctr" })], anchor: "ctr", ins: [0, 0, 0, 0], g: gi, name: "Letter " + L });
+      if (!grid) y += hh + gap; });
+    return { E, G, over };
+  }
+  if (s.kind === "solution") {
+    const B = s.bullets || [], ans = B[0] || "", steps = B.slice(1), W = 12.2;
+    let ssz = 28, ha = Math.max(0.95, sx2H(ans, 30, W - 1.4) + 0.35), hs = steps.map(t => Math.max(0.72, sx2H(strip(t), ssz, W - 1.25) + 0.22)), gap = 0.14;
+    const tot = () => ha + 0.24 + hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, steps.length - 1);
+    if (tot() > room) { ssz = 26; hs = steps.map(t => Math.max(0.66, sx2H(strip(t), ssz, W - 1.25) + 0.18)); gap = 0.1; }
+    if (tot() > room) over = true;
+    const g0 = grp(false, "zoom");
+    sp({ prst: "roundRect", x: x0, y: y0, w: W, h: ha, fill: "E9F6EF", line: SX2.mint, lw: 2.25, paras: [T(ans, 30, { b: 1, color: SX2.dmint })], anchor: "ctr", ins: [1.2, 0.1, 0.2, 0.1], g: g0, name: "Answer" });
+    sp({ prst: "ellipse", x: x0 + 0.24, y: y0 + ha / 2 - 0.36, w: 0.72, h: 0.72, fill: SX2.mint, paras: [T("✓", 30, { b: 1, color: "FFFFFF", al: "ctr" })], anchor: "ctr", ins: [0, 0, 0, 0], g: g0, name: "Check" });
+    let y = y0 + ha + 0.24;
+    steps.forEach((t, i) => { const gi = grp(false, "fly"), tn = SX2_TINT[i % SX2_TINT.length], eq = /^=\s?/.test(t);
+      sp({ prst: "roundRect", x: x0 + 0.95, y, w: W - 0.95, h: hs[i], fill: tn[0], paras: [T(strip(t), eq ? Math.max(ssz, 30) : ssz, { color: SX2.ink, al: eq ? "ctr" : null })], anchor: "ctr", ins: [0.25, 0.06, 0.2, 0.06], g: gi, name: "Step " + (i + 1) });
+      sp({ prst: "ellipse", x: x0 + 0.12, y: y + hs[i] / 2 - 0.3, w: 0.6, h: 0.6, fill: tn[1], paras: [T(String(i + 1), 25, { b: 1, color: "FFFFFF", al: "ctr" })], anchor: "ctr", ins: [0, 0, 0, 0], g: gi, name: "Step number " + (i + 1) });
+      y += hs[i] + gap; });
+    return { E, G, over };
+  }
+  // bullets (key ideas, goals, equations, summary) as coloured cards; equations as wide pills
+  const B = s.bullets || [], eqs = B.length && B.every(b => /^=\s?/.test(b)), style = s.style || (eqs ? "eq" : "cards");
+  const W = pic ? 8.25 : 12.2;
+  if (pic) { const gp = grp(true, "zoom"); sp({ prst: "roundRect", x: 9.05, y: y0, w: 3.75, h: room, fill: pic.art ? "F4F8FB" : "FFFFFF", line: SX2.hair, lw: 1, g: gp, name: "Picture panel" }); add({ k: "pic", x: 9.2, y: y0 + 0.2, w: 3.45, h: room - 0.4, src: pic, g: gp, name: "Picture" }); }
+  if (s.text) { const ht = sx2H(s.text, 28, W - 0.2) + 0.15; sp({ x: x0, y: y0, w: W, h: ht, paras: [T(s.text, 28, { color: SX2.ink })], g: grp(true, "fade"), name: "Text" }); }
+  let y = y0 + (s.text ? sx2H(s.text, 28, W - 0.2) + 0.3 : 0), sz = style === "eq" ? 34 : 28, gap = 0.18;
+  const ch = (t, z) => style === "eq" ? Math.max(0.95, sx2H(strip(t), z, W - 0.8) + 0.3) : Math.max(0.82, sx2H(strip(t), z, W - 1.3) + 0.26);
+  let hs = B.map(t => ch(t, sz)); const avail = bot - y;
+  if (hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, B.length - 1) > avail) { sz = style === "eq" ? 30 : 26; gap = 0.12; hs = B.map(t => ch(t, sz)); }
+  if (hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, B.length - 1) > avail) over = true;
+  const mark = style === "checks" ? "✓" : style === "goals" ? "★" : null;
+  B.forEach((t, i) => { const tn = SX2_TINT[i % SX2_TINT.length];
+    if (style === "eq") { const gi = grp(false, "wipe");
+      sp({ prst: "roundRect", x: x0, y, w: W, h: hs[i], fill: "F4F8FB", line: SX2.teal, lw: 2, paras: [T(strip(t), sz, { b: 1, color: SX2.navy, al: "ctr" })], anchor: "ctr", ins: [0.3, 0.06, 0.3, 0.06], g: gi, name: "Equation " + (i + 1) });
+      sp({ x: x0, y, w: 0.16, h: hs[i], fill: SX2.gold, g: gi, name: "Equation mark " + (i + 1) }); }
+    else { const gi = grp(false, style === "checks" ? "zoom" : "fly");
+      sp({ prst: "roundRect", x: x0, y, w: W, h: hs[i], fill: tn[0], paras: [T(strip(t), sz, { color: SX2.ink })], anchor: "ctr", ins: [1.05, 0.06, 0.2, 0.06], g: gi, name: "Point " + (i + 1) });
+      sp({ prst: "ellipse", x: x0 + 0.2, y: y + hs[i] / 2 - 0.31, w: 0.62, h: 0.62, fill: style === "checks" ? SX2.mint : tn[1], paras: [T(mark || String(i + 1), mark ? 26 : 25, { b: 1, color: "FFFFFF", al: "ctr" })], anchor: "ctr", ins: [0, 0, 0, 0], g: gi, name: "Marker " + (i + 1) }); }
+    y += hs[i] + gap; });
+  return { E, G, over };
+}
+/* ----- PowerPoint XML for the layout ----- */
+function sx2Fill(c, a) { return c ? '<a:solidFill><a:srgbClr val="' + c + '">' + (a != null ? '<a:alpha val="' + Math.round(a * 100000) + '"/>' : '') + '</a:srgbClr></a:solidFill>' : '<a:noFill/>'; }
+function sx2SpXml(e) {
+  const av = e.prst === "roundRect" ? '<a:gd name="adj" fmla="val 18000"/>' : e.prst === "hexagon" ? '<a:gd name="adj" fmla="val ' + Math.round(25000 * e.w / Math.min(e.w, e.h)) + '"/><a:gd name="vf" fmla="val 100000"/>' : "";
+  const ln = e.line ? '<a:ln w="' + Math.round((e.lw || 1.5) * 12700) + '">' + sx2Fill(e.line) + '</a:ln>' : '<a:ln><a:noFill/></a:ln>';
+  const ins = (e.ins || [0.1, 0.05, 0.1, 0.05]).map(sxE);
+  const tx = e.paras ? '<p:txBody><a:bodyPr wrap="square" lIns="' + ins[0] + '" tIns="' + ins[1] + '" rIns="' + ins[2] + '" bIns="' + ins[3] + '" anchor="' + (e.anchor || "t") + '"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+    + e.paras.map(p => sxPara(p.t, p.sz, { b: !!p.b, color: p.color || SX2.ink, center: p.al === "ctr", before: (p.before || 0) * 100 })).join("") + '</p:txBody>' : "";
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + e.id + '" name="' + exX(e.name || "Shape") + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + sxE(e.x) + '" y="' + sxE(e.y) + '"/><a:ext cx="' + sxE(e.w) + '" cy="' + sxE(e.h) + '"/></a:xfrm><a:prstGeom prst="' + e.prst + '"><a:avLst>' + av + '</a:avLst></a:prstGeom>' + sx2Fill(e.fill, e.alpha) + ln + '</p:spPr>' + tx + '</p:sp>';
+}
+function sx2LnXml(e) {
+  const fx = e.x1 < e.x0, fy = e.y1 < e.y0, x = Math.min(e.x0, e.x1), y = Math.min(e.y0, e.y1), w = Math.max(0.01, Math.abs(e.x1 - e.x0)), hh = Math.max(0.01, Math.abs(e.y1 - e.y0));
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + e.id + '" name="' + exX(e.name || "Line") + '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm' + (fx ? ' flipH="1"' : '') + (fy ? ' flipV="1"' : '') + '><a:off x="' + sxE(x) + '" y="' + sxE(y) + '"/><a:ext cx="' + sxE(w) + '" cy="' + sxE(hh) + '"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom><a:ln w="' + Math.round((e.lw || 2) * 12700) + '">' + sx2Fill(e.color) + (e.arrow ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '') + '</a:ln></p:spPr></p:cxnSp>';
+}
+// entrance effects: fade (10), fly in from the bottom (2), zoom (53), wipe from the left (22); auto groups start by themselves
+function sx2TimingXml(L, have) {
+  let id = 3, pars = "";
+  const vis = sp => '<p:set><p:cBhvr><p:cTn id="' + (id++) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + sp + '"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>';
+  const eff = (sp, f, dur) => '<p:animEffect transition="in" filter="' + f + '"><p:cBhvr><p:cTn id="' + (id++) + '" dur="' + dur + '"/><p:tgtEl><p:spTgt spid="' + sp + '"/></p:tgtEl></p:cBhvr></p:animEffect>';
+  const anim = (sp, attr, a, b) => '<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="' + (id++) + '" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="' + sp + '"/></p:tgtEl><p:attrNameLst><p:attrName>' + attr + '</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="' + a + '"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="' + b + '"/></p:val></p:tav></p:tavLst></p:anim>';
+  const PRE = { fade: [10, 0], fly: [2, 4], zoom: [53, 16], wipe: [22, 8] };
+  L.G.forEach((g, gi) => { const els = L.E.filter(e => e.g === gi && have.has(e.id)); if (!els.length) return;
+    const inner = els.map((e, k) => { const [pid, sub] = PRE[g.fx] || PRE.fade, tn = id++;
+      const body = vis(e.id) + (g.fx === "fly" ? anim(e.id, "ppt_x", "#ppt_x", "#ppt_x") + anim(e.id, "ppt_y", "1+#ppt_h/2", "#ppt_y") : g.fx === "zoom" ? anim(e.id, "ppt_w", "0", "#ppt_w") + anim(e.id, "ppt_h", "0", "#ppt_h") + eff(e.id, "fade", 500) : g.fx === "wipe" ? eff(e.id, "wipe(left)", 600) : eff(e.id, "fade", 500));
+      return '<p:par><p:cTn id="' + tn + '" presetID="' + pid + '" presetClass="entr" presetSubtype="' + sub + '" fill="hold" nodeType="' + (k ? "withEffect" : g.auto ? "afterEffect" : "clickEffect") + '"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' + body + '</p:childTnLst></p:cTn></p:par>'; }).join("");
+    const o1 = id++, o2 = id++;
+    pars += '<p:par><p:cTn id="' + o1 + '" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>' + (g.auto ? '<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>' : '') + '</p:stCondLst><p:childTnLst><p:par><p:cTn id="' + o2 + '" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' + inner + '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'; });
+  if (!pars) return "";
+  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>' + pars + '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>';
+}
+// one design-2 slide: shapes, pictures (media cached per deck), footer, effects and a transition
+async function sx2SlideXml(s, ctx) {
+  const L = sx2Layout(s), rels = [], have = new Set(); let tree = "";
+  for (const e of L.E) {
+    if (e.k === "pic") { let m = ctx.media.get(e.src.key);
+      if (m === undefined) { try { const png = await sxPng(e.src.src, e.src.art ? 900 : 1400, !!e.src.art); ctx.n++; m = { name: "art" + ctx.n + ".png", w: png.w, h: png.h }; ctx.files.push({ name: "ppt/media/" + m.name, data: png.data }); } catch (x) { m = null; } ctx.media.set(e.src.key, m); }
+      if (!m) continue; const rid = "rIdP" + (rels.length + 1); rels.push('<Relationship Id="' + rid + '" Type="' + ctx.R + '/image" Target="../media/' + m.name + '"/>');
+      const k = Math.min(e.w / m.w, e.h / m.h), w = m.w * k, hh = m.h * k; tree += sxPic(e.id, rid, e.x + (e.w - w) / 2, e.y + (e.h - hh) / 2, w, hh).replace('name="Picture ' + e.id + '"', 'name="' + exX(e.name || "Picture") + '" descr="' + exX(s.title || "") + '"'); have.add(e.id); }
+    else { tree += e.k === "ln" ? sx2LnXml(e) : sx2SpXml(e); have.add(e.id); }
+  }
+  if (s.brand) { const lt = L.dark;
+    tree += sxRect(5, 0.45, 6.98, 12.43, 0.012, lt ? "3B5674" : SX_PAL.hair) + sxShape(6, "Footer site", 0.95, 7.0, 4.6, 0.45, sxPara("ChemFlip · chemflip.org", 16, { b: true, color: lt ? "FFFFFF" : SX_PAL.navy, before: 0 }), { anchor: "ctr" })
+      + sxShape(7, "Copyright", 5.4, 7.0, 7.5, 0.45, sxPara(SX_COPY, 14, { color: lt ? "D5E0EA" : SX_PAL.grey, before: 0, right: true }), { anchor: "ctr" });
+    if (ctx.logo) { tree += sxPic(8, "rIdL", 0.47, 7.04, 0.38, 0.38); rels.push('<Relationship Id="rIdL" Type="' + ctx.R + '/image" Target="../media/logo.png"/>'); } }
+  const tr = s.kind === "title" ? '<p:transition spd="slow"><p:fade/></p:transition>' : s.kind === "solution" ? '<p:transition spd="med"><p:push dir="u"/></p:transition>' : '<p:transition spd="med"><p:fade/></p:transition>';
+  return { tree, rels, tail: tr + sx2TimingXml(L, have) };
+}
+/* ----- the same layout in ChemFlip's presenter (1280 x 720 stage, 96 px to the inch) ----- */
+const sx2Hex = (c, a) => { if (!c) return "transparent"; const n = parseInt(c, 16); return a == null ? "#" + c : "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; };
+function sx2Stage(s, opts) {
+  opts = opts || {}; const L = sx2Layout(s), step = opts.step == null ? 1e9 : opts.step, px = v => Math.round(v * 96 * 10) / 10;
+  const st = h("div", { class: "sx-stage sx2" + (L.dark ? " sx2-t" : "") + (s.brand ? " brand" : ""), role: "img", "aria-label": "Slide: " + (s.title || "untitled") });
+  let c = 0; const ci = L.G.map(g => g.auto ? -1 : c++);
+  L.E.forEach(e => {
+    const gi = e.g, hidden = gi != null && ci[gi] >= step, fresh = opts.step != null && gi != null && (ci[gi] === step - 1 || (ci[gi] === -1 && step === 0 && opts.first));
+    let el;
+    if (e.k === "ln") { const x = Math.min(e.x0, e.x1) - 0.2, y = Math.min(e.y0, e.y1) - 0.2, w = Math.abs(e.x1 - e.x0) + 0.4, hh = Math.abs(e.y1 - e.y0) + 0.4;
+      el = h("div", { class: "sx2l", style: "left:" + px(x) + "px;top:" + px(y) + "px;width:" + px(w) + "px;height:" + px(hh) + "px", html: '<svg width="100%" height="100%" viewBox="0 0 ' + px(w) + " " + px(hh) + '" overflow="visible" aria-hidden="true"><defs><marker id="sx2a' + e.id + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#' + e.color + '"/></marker></defs><line x1="' + px(e.x0 - x) + '" y1="' + px(e.y0 - y) + '" x2="' + px(e.x1 - x) + '" y2="' + px(e.y1 - y) + '" stroke="#' + e.color + '" stroke-width="' + ((e.lw || 2) * 4 / 3) + '"' + (e.arrow ? ' marker-end="url(#sx2a' + e.id + ')"' : '') + '/></svg>' }); }
+    else if (e.k === "pic") el = h("div", { class: "sx2p", style: "left:" + px(e.x) + "px;top:" + px(e.y) + "px;width:" + px(e.w) + "px;height:" + px(e.h) + "px", html: e.src.url ? '<img alt="" src="' + e.src.src + '">' : e.src.src });
+    else { const sty = "left:" + px(e.x) + "px;top:" + px(e.y) + "px;width:" + px(e.w) + "px;height:" + px(e.h) + "px;";
+      const bw = e.line ? (e.lw || 1.5) * 4 / 3 : 0;
+      el = h("div", { class: "sx2s", style: sty + (e.prst === "hexagon" ? "" : "background:" + sx2Hex(e.fill, e.alpha) + ";" + (bw ? "border:" + bw + "px solid #" + e.line + ";" : "") + "border-radius:" + (e.prst === "ellipse" ? "50%" : e.prst === "roundRect" ? px(0.18 * Math.min(e.w, e.h)) + "px" : "0") + ";") });
+      if (e.prst === "hexagon") { const W = px(e.w), H = px(e.h), a = W * 0.25; el.insertAdjacentHTML("beforeend", '<svg width="' + W + '" height="' + H + '" style="position:absolute;inset:0;overflow:visible" aria-hidden="true"><polygon points="' + [[0, H / 2], [a, 0], [W - a, 0], [W, H / 2], [W - a, H], [a, H]].map(p => p.join(",")).join(" ") + '" fill="' + sx2Hex(e.fill, e.alpha) + '"' + (e.line ? ' stroke="#' + e.line + '" stroke-width="' + bw + '"' : '') + '/></svg>'); }
+      if (e.paras) { const ins = (e.ins || [0.1, 0.05, 0.1, 0.05]).map(px);
+        const tx = h("div", { class: "sx2x", style: "padding:" + ins[1] + "px " + ins[2] + "px " + ins[3] + "px " + ins[0] + "px;justify-content:" + (e.anchor === "ctr" ? "center" : e.anchor === "b" ? "flex-end" : "flex-start") });
+        e.paras.forEach(p => tx.appendChild(h("div", { style: "font-size:" + Math.round(p.sz * 4 / 3) + "px;color:#" + (p.color || SX2.ink) + ";" + (p.b ? "font-weight:700;" : "") + (p.al === "ctr" ? "text-align:center;" : "") + (p.before ? "margin-top:" + Math.round(p.before * 4 / 3) + "px;" : ""), html: sxChem(p.t || "") })));
+        el.appendChild(tx); } }
+    if (gi != null && ci[gi] >= 0) el.dataset.c = ci[gi];
+    if (hidden) el.style.visibility = "hidden"; else if (fresh) el.classList.add("sx2a-" + (L.G[gi].fx || "fade"));
+    st.appendChild(el); });
+  if (s.brand) st.appendChild(h("div", { class: "sx-foot", html: '<span class="sx-flogo">' + SX_LOGO + '</span><b>ChemFlip · chemflip.org</b><span class="sx-copy">' + exX(SX_COPY) + '</span>' }));
+  return st;
+}
 
 // 6.0 (Dr. Mo): when students change courses, the ones they haven't bought are off (shown locked, with a way to buy them)
 function courseOn(id) { return (typeof eduOk === "function" && eduOk()) || isPremium(id) || (S.profile && S.profile.course === id && !S.prem && trialLeft() > 0); }
