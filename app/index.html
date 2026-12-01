@@ -666,6 +666,12 @@ body.shell.ihome{background:#F7F5FC}body.shell.ihome main.wrap{max-width:1640px;
 .ix-tools .dcard .di{background:transparent;color:var(--fg);width:auto;height:auto}.ix-tools .dcard .dt b{font-size:16px;color:#1A1A2E}.ix-tools .dcard .dt span,.ix-tools .dcard .dt small{color:#3F3F55;font-size:13px;line-height:1.35}
 .ix-tools .dcard:not(.arranging)::before{content:"›";position:absolute;right:12px;bottom:10px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(30,20,70,.12)}
 .ix-tools .dcard:focus-visible{outline:3px solid var(--fg);outline-offset:2px}.ix-tools #d-imat{border:2px solid #A78BFA}
+/* 6.0 Student Classic dashboard (built from the instructor dashboard parts) */
+body.shc .ix-main{display:flex;flex-direction:column;gap:16px;margin:16px 0}body.shc .ix-main>*{margin:0}
+.shc-bottom{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))!important;margin:16px 0}
+.ix-schip.shc-sub.locked{border-style:dashed;color:var(--muted,#5B6B75);background:transparent}.ix-schip.shc-sub.on{border-color:#86C9A0}
+.shc-rlist{list-style:none;margin:0;padding:0}.shc-rlist li{padding:7px 0;border-bottom:1px solid var(--hair,#E2E8F0);font-size:14px}.shc-rlist li:last-child{border-bottom:0}
+#shc-upcoming #up-panel,#shc-upcoming>section{border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;background:transparent!important}
 .ix-bottom{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}.ix-bottom>*{min-width:0;margin:0}@media (max-width:1100px),(min-width:1440px) and (max-width:1680px){.ix-bottom{grid-template-columns:1fr}}
 .ix-tw{overflow-x:auto}.ix-table{width:100%;border-collapse:collapse;font-size:14px}.ix-table th[scope=col]{font-size:12.5px;font-weight:700;color:#3F3F55;text-align:left;padding:8px 6px;background:#F6F3FD;white-space:nowrap}.ix-table td,.ix-table th[scope=row]{padding:7px 6px;border-top:1px solid var(--hair);vertical-align:middle;text-align:left}
 .ix-cname{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}.ix-cname small{display:block;font-weight:400;font-size:12px;color:var(--grey)}.ix-cname:hover>span:last-child{text-decoration:underline}
@@ -767,7 +773,7 @@ body.shell.ihome{background:#F7F5FC}body.shell.ihome main.wrap{max-width:1640px;
   <button class="hbtn" id="searchbtn" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)"></button>
   <button class="hbtn bell" id="bellbtn" aria-label="Notifications" title="Notifications" style="display:none"></button>
   <button class="hbtn" id="helpbtn" aria-label="Help for this screen" title="Help">?</button>
-  <button class="hbtn profbtn" id="profbtn" aria-label="Profile menu" aria-haspopup="menu" aria-expanded="false" title="Profile, settings and interface style" style="display:none"></button>
+  <button class="hbtn profbtn" id="profbtn" aria-haspopup="menu" aria-expanded="false" title="Profile, settings and interface style" style="display:none"></button>
   <button class="iconbtn" id="musicbtn" aria-label="Music">🎵</button>
   <button class="iconbtn" id="sfxbtn" aria-label="Sounds">🔊</button>
   <span id="plan" class="badge free">Free</span>
@@ -1047,7 +1053,7 @@ function render() {
   document.getElementById("back").style.display = stack.length > 1 ? "" : "none";
   const prem = isPremium(); const pl = document.getElementById("plan"); pl.textContent = prem ? (trialLeft() > 0 && !S.prem ? "Trial · " + trialLeft() + " days" : "Premium") : "Free"; pl.className = "badge" + (prem ? "" : " free");
   document.getElementById("title").textContent = v.view === "home" ? CFG.short : (VIEW_TITLES[v.view] || CFG.short);
-  document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view; if (v.view !== "home") document.body.classList.remove("sh2");
+  document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view; if (v.view !== "home") document.body.classList.remove("sh2", "shc");
   if (OFFLINE && NEED_NET.has(v.view)) offNeedNet(); else if (!licGate(v)) VIEWS[v.view](v.arg);
   if (OFFLINE) offBar();
   renderSide(); renderAppMode(); renderProfBtn(); if (AUTH) { pfPull(); pfPush(); acctMeta(); }
@@ -1257,6 +1263,7 @@ function applyUi() { document.documentElement.setAttribute("data-ui", uiMode());
 function setUi(v) {
   if (v !== "classic" && v !== "modern") return; const was = uiMode(); S.ui = v; save(); applyUi();
   if (S.profile) { renderSide(); renderTopNav(); renderProfBtn(); }
+  if (was !== v && S.profile && !CONTROL && !isTeacher() && cur().view === "home") render();   // the student dashboard has a Classic layout of its own; only the dashboard (no forms, no timed work) is redrawn
   document.querySelectorAll("[data-uiopt]").forEach(b => { const on = b.dataset.uiopt === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
   if (was !== v) { toast(v === "classic" ? "Classic interface on" : "Modern interface on"); try { if (S.acct && S.acct.email && typeof syncNow === "function") Promise.resolve(syncNow(true)).catch(() => {}); } catch (e) {} }
 }
@@ -1277,7 +1284,7 @@ function renderProfBtn() {
   const sideOn = (() => { const sd = document.getElementById("side"); return !!sd && getComputedStyle(sd).display !== "none"; })();
   const on = !!S.profile && cur().view !== "onboard" && !document.body.classList.contains("signedout") && !document.body.classList.contains("tnav") && !sideOn;
   b.style.display = on ? "" : "none"; if (!on) return;
-  b.innerHTML = ""; b.appendChild(pfPic(24)); b.appendChild(h("span", { class: "pb-t" }, "Profile"));
+  b.innerHTML = ""; { const pic = pfPic(24); pic.setAttribute("aria-hidden", "true"); b.appendChild(pic); } b.appendChild(h("span", { class: "pb-t" }, "Profile"));   // the initials are decoration; the name stays "Profile menu"
   b.setAttribute("aria-expanded", "false"); b.onclick = e => profileMenu(e.currentTarget);
 }
 /* ===== 6.0 profile area (Dr. Mo, 2026-11-30): picture, name and role at the top of the left navigation, above the courses.
@@ -1343,16 +1350,22 @@ function classicNav(side, v, reset, T) {   // Classic: one grouped list under pl
       navItem("grades", "chart", "Grading", () => reset("grades", { tab: VIEWS.grades.tab && VIEWS.grades.tab !== "stats" ? VIEWS.grades.tab : "review" })(), { on: ["grades", "gradebook", "asggrade"].includes(v) && !st, count: S.grBadge || "", hot: !!S.grBadge }),
       navItem("reports", "chart", "Reports & Analytics", reset("grades", { tab: "stats" }), { on: st }), navItem("canvas", "link", "Canvas Sync", () => guardLeave(() => { stack = [{ view: "home" }]; ixCanvas(); }), { on: ["canvasSetup", "canvasInt"].includes(v) })]);
   } else {
-    sec("Overview", [navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }), navItem("mycourses", "book", "My Courses", reset("mycourses"), { on: ["mycourses", "study", "classes", "cls"].includes(v) })]);
+    const mk = v === "myasg" ? ((cur().arg) || {}).kind || "" : null;
+    sec("Overview", [navItem("home", "home", "Dashboard", reset("home"), { on: v === "home" }), navItem("mysubjects", "flask", "My Subjects", reset("mysubjects"), { on: v === "mysubjects" || v === "study" }),
+      navItem("mycourses", "book", "My Classes", reset("mycourses"), { on: ["mycourses", "classes", "cls"].includes(v) })]);
     sec("Study", [navItem("flash", "book", "Flashcards", reset("flash"), { on: v === "flash" }), navItem("practice", "pen", "Practice Questions", reset("practice"), { on: v === "practice" || v === "chapter" }),
       navItem("exam", "exam", "Practice Quiz", reset("exam"), { on: v === "exam" }), navItem("mock", "exam", "Mock Exams", reset("mock"), { on: v === "mock" }),
       navItem("wrong", "redo", "Review mistakes", () => { stack = [{ view: "home" }]; startList("wrong"); }, { count: S.w.length || "" }), navItem("bm", "mark", "Bookmarks", () => { stack = [{ view: "home" }]; startList("bm"); }, { count: S.b.length || "" }),
       navItem("lb", "game", "Games", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" })]);
-    sec("My work", [navItem("progress", "chart", "Progress & Reports", reset("progress"), { on: v === "progress" || v === "mygrades" }), navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }),
+    sec("My work", [navItem("myasg-hw", "pen", "Homework", reset("myasg", { kind: "assignment" }), { on: mk === "assignment" || mk === "", count: S.asgBadge || "", hot: !!S.asgBadge }),
+      navItem("myasg-qe", "exam", "Quizzes & Exams", reset("myasg", { kind: "qe" }), { on: mk === "qe" || mk === "quiz" || mk === "exam" }),
+      navItem("myasg-lab", "flask", "Lab Reports", reset("myasg", { kind: "lab" }), { on: mk === "lab" || v === "labscan" }),
+      navItem("mygrades", "chart", "My Grades", reset("mygrades"), { on: v === "mygrades" }),
+      navItem("progress", "chart", "Progress & Reports", reset("progress"), { on: v === "progress" }), navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }),
       navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })]);
   }
   msgPoll();
-  sec("Account", [navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: unread || "", hot: !!unread }), !T ? navItem("prem", "gem", isPremium() ? "Premium" : "Get Premium", reset("premium"), { on: v === "premium" }) : null,
+  sec("Account", [navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: unread || "", hot: !!unread }), !T ? navItem("prem", "gem", "Subscriptions", reset("premium"), { on: v === "premium" }) : null,
     navItem("profile", "user", "My profile", reset("profile"), { on: v === "profile" }), navItem("settings", "gear", "Settings", reset("settings"), { on: v === "settings" }),
     navItem("help", "help", "Help", reset("help"), { on: v === "help" }), navItem("about", "info", "About & tips", reset("about"), { on: v === "about" })]);
   if (T) { const cb = ixCanvasBox(); if (cb) side.appendChild(cb); }
@@ -1464,9 +1477,10 @@ VIEWS.onboard = function (edit) {
 VIEWS.home = function () {
   if (CONTROL) { ctlHome(); return; }
   if (!S.profile) { stack = [{ view: "onboard" }]; render(); return; }
-  document.body.classList.remove("ihome");
+  document.body.classList.remove("ihome", "shc");
   if (isTeacher()) { document.body.classList.remove("sh2"); VIEWS.ihome(); return; }
   if (!S.refHalf && DB && (!S.refAt || Date.now() - S.refAt > 864e5)) { S.refAt = Date.now(); checkInviteReward().then(() => { if (S.refHalf) render(); }); }
+  if (uiMode() === "classic") { studentHomeClassic(); return; }   // 6.0: Student Classic uses the Instructor Classic dashboard parts
   studentHome(); return;
   if (!S.refHalf && DB && (!S.refAt || Date.now() - S.refAt > 864e5)) { S.refAt = Date.now(); checkInviteReward().then(() => { if (S.refHalf) render(); }); }
   const chs = CH(); let done = 0, ok = 0, total = 0, mastered = 0;
@@ -11764,8 +11778,78 @@ function sh2Cards(C) {   // every tool of one course, for the cards under the co
     dashCard("group", "users", "My group", "Your group in this class", () => { pick(); go("mygroup"); }),
     dashCard("classpage", "school", "Class page", "Leaderboard, class feed and announcements", toCls("board"))].concat(stuStudyCards(C.sub));
 }
+/* ===== 6.0 Student Classic dashboard (Dr. Mo, 2026-12-01): built from the same parts as the Instructor Classic dashboard
+   (ix-hero, ix-stats, ix-card, the tools grid, ix-bottom), with student features only. Modern keeps studentHome(). ===== */
+function stuUnlocked() { const out = []; LIC_SUBJ.forEach(([k, cs, nm]) => { const cs2 = cs.filter(c => CFG.courses.some(x => x.id === c)); if (!cs2.length) return;
+  out.push({ k, cs: cs2, nm, on: cs2.some(c => isPremium(c)), first: cs2.find(c => isPremium(c)) || cs2[0] }); }); return out; }
+function stuRecent(n) {   // the last practice sessions on this device and account (chapter, score, when)
+  const out = []; Object.entries(S.hist || {}).forEach(([k, L]) => (L || []).forEach(x => out.push({ ch: k[0] === "c" ? CHBYN[+k.slice(1)] || CHBYN[k.slice(1)] : null, t: x.t, n: x.n, ok: x.ok })));
+  return out.filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, n);
+}
+function studentHomeClassic() {
+  document.body.classList.remove("sh2"); document.body.classList.add("ihome", "shc");
+  const p = S.profile, first = greetName(p.name), subs = stuUnlocked(), open = subs.filter(x => x.on);
+  app.appendChild(h("section", { class: "ix-hero", id: "ix-hero", "aria-label": "Welcome" },
+    h("span", { class: "ix-hav", "aria-hidden": "true" }, ico("book", 34)),
+    h("div", { class: "ix-ht" }, h("h2", {}, "Welcome back, ", h("span", { class: "ix-name" }, first || "student"), "!"),
+      h("p", {}, "Study your chemistry subjects, keep up with your classes, and track your progress."),
+      h("div", { class: "ix-hsub" }, h("span", { class: "chip", id: "stu-role-chip" }, "Student"),
+        canSwitchMode() ? h("button", { class: "coursebtn", id: "mode-switch", onclick: modeSheet }, "Student mode") : null)),
+    h("div", { class: "ix-hb" }, h("button", { class: "ix-hbtn", id: "shc-join", onclick: () => go("classes", "join") }, ico("plus", 18), " Join a class"),
+      h("button", { class: "ix-hbtn ghost", id: "shc-redeem", onclick: () => typeof actRedeemBox === "function" ? actRedeemBox() : go("premium") }, ico("gem", 18), " Redeem activation code"))));
+  { const nc = CFG.notice ? h("div", { class: "card", id: "global-notice" }, h("b", {}, "From ChemFlip"), h("div", { style: "white-space:pre-wrap;margin-top:4px" }, CFG.notice)) : null; if (nc) app.appendChild(nc); }
+  { const cvc = typeof canvasCard === "function" ? canvasCard() : null; if (cvc) app.appendChild(cvc); }
+  const mainCol = h("div", { class: "ix-main" });
+  // summary cards (the instructor dashboard's stat cards)
+  const stats = h("section", { class: "ix-stats", id: "shc-stats", "aria-label": "My studies at a glance" });
+  const ms = open.map(x => subjMastery(x.first)), mastery = ms.length ? Math.round(ms.reduce((a, m) => a + m.pct, 0) / ms.length) : 0;
+  const stat = (id, icon, tone, title, val, label, onclick) => stats.appendChild(h("button", { class: "ix-stat", id: "shc-st-" + id, style: "--bg:" + IX_TONE[tone][0] + ";--fg:" + IX_TONE[tone][1], onclick },
+    h("span", { class: "ix-si", "aria-hidden": "true" }, ico(icon, 26)), h("span", { class: "ix-stx" }, h("span", { class: "ix-stt" }, title), h("b", { class: "ix-sv", id: "shc-v-" + id }, val), h("span", { class: "ix-sl" }, label)), h("span", { class: "ix-go", "aria-hidden": "true" }, "›")));
+  stat("subjects", "flask", "violet", "My Subjects", open.length + " / " + subs.length, "Unlocked", () => go("mysubjects"));
+  stat("classes", "school", "blue", "My Classes", ((S.myCls && S.myCls.list) || []).length || (S.cls ? 1 : 0), "Joined", () => go("mycourses"));
+  stat("due", "cal", "peach", "Due Soon", S.asgCount != null ? S.asgCount : "—", "Open assignments", () => go("myasg"));
+  stat("mastery", "chart", "green", "Progress", mastery + "%", "Overall mastery", () => go("progress"));
+  stat("review", "redo", "rose", "Review", S.w.length, "Mistakes to retry", () => startList("wrong"));
+  mainCol.appendChild(stats);
+  // My Chemistry Subjects: unlocked and locked (the lock is the same check as everywhere else; the server decides access)
+  const chips = h("div", { class: "ix-schips", id: "shc-subjects-list" });
+  subs.forEach(x => chips.appendChild(h("button", { class: "ix-schip shc-sub" + (x.on ? " on" : " locked"), id: "shc-sub-" + x.k, "aria-label": x.nm + (x.on ? ", unlocked" : ", locked"),
+    onclick: () => x.on ? (stuUseSubject(x.first), go("study")) : licUnlockSheet(x.first) }, h("span", { "aria-hidden": "true" }, x.on ? "🟢" : "🔒"), " " + x.nm)));
+  mainCol.appendChild(h("section", { class: "ix-card", id: "shc-subjects", "aria-labelledby": "shc-subjects-t" },
+    h("div", { class: "ix-ph" }, h("h3", { id: "shc-subjects-t" }, ico("flask", 20), " My Chemistry Subjects"), h("button", { class: "linkbtn", id: "shc-subj-all", onclick: () => go("mysubjects") }, "My access ›")),
+    h("p", { class: "muted", style: "margin:0 0 8px;font-size:13.5px" }, "🟢 Unlocked · 🔒 Locked. Unlock a subject with a subscription or an activation code."), chips));
+  // study tools of the current subject (the same grid as the instructor's Teaching Tools)
+  const cid = course().id, g = stuToolGrid("shc-tools", "Study tools for " + course().name, stuStudyCards(cid)); g.classList.add("ix-tools");
+  mainCol.appendChild(h("section", { class: "ix-card ix-toolsbox", id: "shc-toolsbox", "aria-labelledby": "shc-tools-t" },
+    h("div", { class: "ix-ph" }, h("h3", { id: "shc-tools-t" }, "Study Tools · " + course().name), h("span", {}, CFG.courses.length > 1 ? h("button", { class: "linkbtn", id: "course-switch", onclick: courseSheet }, "Change subject") : null, " · ",
+      h("button", { class: "linkbtn", id: "sh2-arrange", "aria-pressed": String(TA.edit), onclick: () => { TA.edit = !TA.edit; render(); if (!TA.edit) toast("Tools saved"); } }, TA.edit ? "Done" : "Rearrange"))), g));
+  app.appendChild(mainCol);
+  // bottom row: My Classes, Upcoming Assignments, Recent Activity
+  const bottom = h("div", { class: "ix-bottom shc-bottom" });
+  const mc = h("section", { class: "ix-card", id: "shc-classes", "aria-labelledby": "shc-classes-t" }, h("div", { class: "ix-ph" }, h("h3", { id: "shc-classes-t" }, ico("school", 20), " My Classes"), h("button", { class: "linkbtn", id: "shc-classes-all", onclick: () => go("mycourses") }, "View all ›")));
+  const mcl = h("div", { id: "shc-classes-list" }, h("p", { class: "muted" }, "⏳ Loading…")); mc.appendChild(mcl); bottom.appendChild(mc);
+  const drawCls = (L) => { mcl.innerHTML = ""; if (!L.length) { mcl.appendChild(h("p", { class: "muted" }, "No classes yet. Join one with the 6-character code from your instructor.")); return; }
+    const tb = h("tbody", {}); L.forEach(k => { const sub = CFG.courses.find(c => c.id === (k.course || stuClassSubject(k.code))); tb.appendChild(h("tr", {}, h("td", {}, h("button", { class: "linkbtn", id: "shc-cls-" + k.code, onclick: () => { S.cls = { code: k.code, name: k.name, role: "student" }; save(); if (sub) stuUseSubject(sub.id); go("cls", k.code); } }, shellOf(k.code).label || k.name)), h("td", { class: "muted" }, sub ? sub.name : ""))); });
+    mcl.appendChild(h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Class"), h("th", { scope: "col" }, "Subject"))), tb)); };
+  if (DB && DB.live) myClasses().then(L => { if (document.getElementById("shc-classes-list")) { drawCls(L || []); const v = document.getElementById("shc-v-classes"); if (v) v.textContent = String((L || []).length); } }).catch(() => drawCls([])); else drawCls(S.cls ? [S.cls] : []);
+  { const up = upcomingPanel(); const box = h("section", { class: "ix-card", id: "shc-upcoming", "aria-label": "Upcoming assignments" }); if (up) { up.classList.remove("card"); box.appendChild(up); } else box.appendChild(h("p", { class: "muted" }, "Nothing due right now.")); bottom.appendChild(box); }
+  const rec = stuRecent(5), ra = h("section", { class: "ix-card", id: "shc-recent", "aria-labelledby": "shc-recent-t" }, h("div", { class: "ix-ph" }, h("h3", { id: "shc-recent-t" }, ico("cal", 20), " Recent Activity"), h("button", { class: "linkbtn", id: "shc-recent-all", onclick: () => go("progress") }, "View all ›")));
+  if (!rec.length) ra.appendChild(h("p", { class: "muted" }, "Nothing yet. Your practice sessions appear here."));
+  else ra.appendChild(h("ul", { class: "shc-rlist" }, ...rec.map(x => h("li", {}, h("b", {}, x.ch ? x.ch.t || x.ch.title || "Chapter " + x.ch.n : "Practice"), h("span", { class: "muted" }, " · " + x.ok + "/" + x.n + " correct · " + new Date(x.t).toLocaleDateString([], { month: "short", day: "numeric" }))))));
+  bottom.appendChild(ra);
+  app.appendChild(bottom);
+  { const ah = actHomeCard(); if (ah) app.appendChild(ah); }
+}
+// My Subjects (Classic menu): every subject unlocked or locked, and how each is open (the same cards as the dashboard and Premium page)
+VIEWS.mysubjects = function () {
+  document.getElementById("title").textContent = "My Subjects";
+  if (isTeacher()) { go("subjects"); return; }
+  { const ls = licHomeSubjects(); if (ls) app.appendChild(ls); }
+  { const ac = typeof licAccessCard === "function" ? licAccessCard() : null; if (ac) app.appendChild(ac); }
+  { const ah = actHomeCard(); if (ah) app.appendChild(ah); }
+};
 function studentHome() {
-  document.body.classList.remove("ihome"); document.body.classList.add("sh2");
+  document.body.classList.remove("ihome", "shc"); document.body.classList.add("sh2");
   const p = S.profile, first = greetName(p.name);
   const grid = h("div", { class: "sh2-grid", id: "home-grid" }), main = h("div", { class: "sh2-main hmain" }), side = h("div", { class: "sh2-side hside" });
   // welcome banner
@@ -15863,7 +15947,7 @@ function ctlHome() {
    Automatic upkeep: every build embeds a fresh scan of the code (tools/inv_scan.py → INV_SCAN); opening this page sends it
    to the server, which records what changed (new services, server functions, storage, migrations, versions) and saves a
    report version. A daily server job (pg_cron cf-s-inventory) checks every service and emails renewal reminders. */
-const INV_SCAN = {"at":"2026-12-01T16:15:04Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"9861a8fa61024ab4","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261229000000_passwords","migrations":62,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-s","cf-x","inventory.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
+const INV_SCAN = {"at":"2026-12-01T17:21:31Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"9861a8fa61024ab4","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261229000000_passwords","migrations":62,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-s","cf-x","inventory.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
 const INV_SEC = [["overview", "Complete System Overview"], ["apps", "All Connected Applications"], ["web", "All Websites and Domains"], ["accounts", "Accounts and Login Information"], ["money", "Subscriptions and Expenses"],
   ["hosting", "Hosting and Databases"], ["apis", "APIs and Integrations"], ["stores", "Application Stores"], ["dev", "Development Tools"], ["security", "Security and Credentials"], ["health", "System Health"],
   ["deps", "Dependencies and Connections"], ["report", "Complete System Report"], ["history", "Change History"]];
@@ -16823,6 +16907,7 @@ const MANUAL = [
     "Profile area: at the top of the left navigation, above My Courses, in Modern and Classic. It shows only the picture, name and role; no course name appears under it (since 2026-11-30). The chemistry subject is changed from the dashboard (Change), Settings or the Courses and Class Sections pages. In detail: a round picture (or the person's initials when there is none), the name, the role (Student, Instructor, or Owner in the Control Center and for the owner account) and a My Profile button. Clicking the picture or name opens the profile menu: My Profile, Edit Profile, Modern / Classic, Account Settings and Log Out (Control Center: Modern / Classic and Lock). On phones and small tablets, where the sidebar isn't shown, the Profile button in the top bar opens the same menu; the wide-screen instructor bar's account button does too.",
     "Profile pictures: upload (file or camera), replace or remove under Edit Profile. The picture is cropped square to 240 × 240 and saved to the account on the server (accounts.photo, at most 80,000 characters, images only, checked by the database and by cf-s), so it appears on every device the person signs in to; removing it removes it everywhere.",
     "Switching only restyles the page and redraws the menus: the open page is not reloaded, so typed answers and unsaved forms stay, and nobody is signed out. The choice is saved to the account (S.ui) and follows the user to other devices. It never changes the role, subscriptions or subject access; Classic uses exactly the same pages, data and server checks.",
+    "Student Classic (2026-12-01): students in Classic get a dashboard built from the same parts as the Instructor Classic dashboard (welcome block, five summary cards, chips, tools grid, bottom cards), with student features only: My Subjects (unlocked / locked), My Classes, Due Soon, Progress and Review; My Chemistry Subjects (🟢 unlocked, 🔒 locked; a locked one offers Unlock and never opens); Study Tools for the current subject; My Classes, Upcoming Homework, Quizzes & Exams, and Recent Activity; activation codes. Menu: Overview (Dashboard, My Subjects, My Classes), Study (Flashcards, Practice Questions, Practice Quiz, Mock Exams, Review mistakes, Bookmarks, Games), My work (Homework, Quizzes & Exams, Lab Reports, My Grades, Progress & Reports, Calendar, Messages), Account (Notifications, Subscriptions, My profile, Settings, Help, About). No instructor tools. Switching style on the dashboard redraws only the dashboard; on any other page (an exam, a form) the page stays as it is. Subject locks are the same check as Modern (licGate in every screen, from the server's access list). Tests: verify_student_classic (41 checks).",
     "Classic navigation. Instructors: Overview (Dashboard, Chemistry Subjects, My Courses, Class Sections), Teaching (Course Materials, Homework, Quizzes, Exams, Lab Reports, Lecture Slides, Question Bank, Reference tables), Class activities (Class Marathon, Classroom Games, Announcements, Calendar, Group Discussions, Messages), Management (Students & Groups, Grading, Reports & Analytics, Canvas Sync), Account. Students: Overview, Study (Flashcards, Practice Questions, Practice Quiz, Mock Exams, Review mistakes, Bookmarks, Games), My work (Progress & Reports, Calendar, Messages), Account.",
     "UI review (2026-11-30): one name per page. Homework (was also Assignments & Homework Builder / Assignments), Quizzes, Exams and Quizzes & Exams (were Quiz / Exam / Exam & Quiz Builder), Lecture Slides (was also PowerPoint Builder), Course Materials (was also Resources), Classroom Games (was also Classroom Activities / Live Board), Grading and Reports & Analytics, Class Sections (was My Classes, titled Instructor dashboard). Removed: the duplicate Homework button in Teaching tools and the instructor Code Creator card in Settings (it no longer worked). The Control Center's Instructor approvals page no longer repeats the Overview, Business Email, Support, Instructor verification and Schools pages. No feature, data or permission was removed. Full table: project document ChemFlip-UI-Review-Classic-Mode.",
     "Tests: verify_profile (40 checks: placement above the courses, initials, roles, menu items and order, upload, replace, remove, saved to the account and shown on a second device, removal followed by a third sign-in, Log Out, Modern and Classic, tablet and phone, Control Center, accessibility in light and dark) and verify_classic (41 checks: Modern unchanged pixel-for-pixel in computed styles, switching from both places, unsaved work kept, saved and restored, role and subject access unchanged, Classic navigation for students and instructors, Control Center, accessibility in light and dark, phone width)."]],
@@ -16840,6 +16925,7 @@ const MANUAL = [
     "If the site is down: check System Health in the inventory, GitHub Pages status and the DNS records at Namecheap. If the server misbehaves: Supabase → Edge Functions → Logs.",
     "Restore the database by following the project document ChemFlip-Backup-Restore (restore drill passed 2026-11-29 on the test copy). Restore code by cloning chemflip/chemflip-source."]],
   ["changes", "Change log", [
+    "2026-12-01: Student Classic rebuilt from the Instructor Classic parts (classic student dashboard, My Subjects page, Homework / Quizzes & Exams / Lab Reports / My Grades / Subscriptions in the menu); the phone Profile button's spoken name fixed.",
     "2026-11-30 (late night): Sign-in and passwords: any characters, 12 to 256 characters for new passwords, case-sensitive, Argon2id (older 9-digit passwords still work and are upgraded), sign in with email or username, Show / Hide, Remember me (30 days), neutral error and reset messages. The course name under the profile area was removed (Modern and Classic); the subject is changed from the dashboard or Settings.",
     "2026-11-30 (late night): Registered Users (tabs, search, filters, exports, profiles, timeline, suspend and reactivate, edits, instructor verification, code assignment, registration notifications; migrations 20261228000000_registered_users and 20261228000100_users_cron).",
     "2026-11-30 (late night): Account-bound activation codes (individual codes for one account, group codes for a list of accounts, list changes, reissue, revoke one redemption, database guard; migration 20261227000000_bound_codes).",
