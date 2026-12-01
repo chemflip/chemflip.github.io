@@ -426,6 +426,13 @@ body.signedout .wrap { margin-left: auto !important; }
 .authf { display: block; margin: 0 0 10px; }
 .authf > span { display: block; font-weight: 600; margin-bottom: 4px; }
 .authf small { display: block; margin-top: 3px; }
+.authf > .pwwrap { display: flex; align-items: stretch; gap: 6px; font-weight: 400; margin: 0; }
+.pwwrap .field { flex: 1; min-width: 0; margin: 0; }
+.pweye { flex: none; min-width: 64px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line, #c9d2dc); border-radius: 10px; background: var(--card, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.pweye:focus-visible { outline: 3px solid var(--focus, #2563eb); outline-offset: 2px; }
+.authrem { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin: 2px 0 12px; cursor: pointer; }
+.authrem input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.authrem > small { flex-basis: 100%; padding-left: 28px; margin: 0; }
 .authmsg { background: var(--chip); border-left: 4px solid var(--bad); padding: 8px 10px; border-radius: 6px; }
 .authlinks { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; align-items: flex-start; }
 .linkbtn { background: none; border: 0; padding: 6px 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 24px; }
@@ -1129,7 +1136,8 @@ function renderSide() {
   const reset = (view, arg) => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view, arg }); render(); window.scrollTo(0, 0); });
   const brand = h("a", { class: "brand", id: "brand-home", href: "https://chemflip.org/", target: "_blank", rel: "noopener", title: "chemflip.org (opens in a new tab)", "aria-label": "ChemFlip website, chemflip.org (opens in a new tab)" }); brand.innerHTML = LOGO_SVG + "<span>" + CFG.short + "</span>"; /* the original ChemFlip logo and name, not the mockups' version */ side.appendChild(brand);
   side.appendChild(profileBlock(reset("profile")));
-  if (CFG.courses.length > 1) { const c = course(); side.appendChild(h("button", { class: "crs", id: "side-course", onclick: courseSheet }, h("span", {}, h("small", {}, "Course"), h("b", {}, c.name)), ico("chev", 16))); }
+  // 6.0 (Dr. Mo, 2026-11-30): the profile area shows only the picture, name and role; no course name under it. The subject is
+  // still chosen from the dashboard (Change), Settings and the Courses / Class Sections pages.
   const g1 = h("div", { class: "grp" }); const T0 = isTeacher();
   if (uiMode() === "classic") classicNav(side, v, reset, T0);
   else if (T0) {   // 5.0: instructors get their own navigation
@@ -9319,7 +9327,7 @@ const pkOk = async () => { try { return !!(window.PublicKeyCredential && window.
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 function enterAccount(res, kept) {
-  AUTH = { token: res.token, sid: res.account.sid, account: res.account };
+  AUTH = { token: res.token, sid: res.account.sid, account: res.account, remember: !!res.remember };
   const prefs = { theme: S.theme, color: S.color, a11y: S.a11y, textSize: S.textSize, motion: S.motion };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(acctKey()) || "null"); } catch (e) {}
   if (saved) S = Object.assign(JSON.parse(S0), saved);
@@ -9339,7 +9347,8 @@ function enterAccount(res, kept) {
 function warmUp() { const go_ = () => { try { if (DB && DB.prefetch) DB.prefetch(null, 24); } catch (e) {} }; (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(go_, { timeout: 2500 }); }
 function finishSignIn() {
   if (AUTHV.pending) { AUTH = AUTHV.pending; AUTHV.pending = null; }
-  try { sessionStorage.setItem(KEY + "-sess", JSON.stringify({ token: AUTH.token, account: AUTH.account })); } catch (e) {}   // 6.0: survive a page refresh (this tab only)
+  try { const ss = JSON.stringify({ token: AUTH.token, account: AUTH.account, remember: !!AUTH.remember }); sessionStorage.setItem(KEY + "-sess", ss);   // 6.0: survive a page refresh (this tab only)
+    if (AUTH.remember && !CONTROL) localStorage.setItem(KEY + "-sess-r", ss); else localStorage.removeItem(KEY + "-sess-r"); } catch (e) {}   // Remember me: this device, until it ends on the server (30 days)
   AUTH_RES(); stack = [{ view: "home" }]; render(); heartbeat(); warmUp(); offRemember(); setTimeout(offRemember, 15000); setTimeout(offHwSync, 2500);
   acctRestoreInstructor();
   pkOk().then(ok => { if (ok && !localStorage.getItem(KEY + "-pk-" + AUTH.account.id) && !localStorage.getItem(KEY + "-pkno-" + AUTH.account.id)) setTimeout(offerPasskey, 1200); });
@@ -9366,7 +9375,7 @@ function heartbeat() { clearInterval(HB); HB = setInterval(authCheck, 60e3); }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") authCheck(); });
 async function signOut(msg, already) {
   if (AUTH && !already) { try { await authFetch({ action: "logout" }); } catch (e) {} }
-  try { sessionStorage.removeItem(KEY + "-sess"); sessionStorage.removeItem(KEY + "-adm2"); sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
+  try { localStorage.removeItem(KEY + "-sess-r"); sessionStorage.removeItem(KEY + "-sess"); sessionStorage.removeItem(KEY + "-adm2"); sessionStorage.setItem(KEY + "-signout-msg", msg || ""); } catch (e) {}
   location.reload();   // nothing of the session stays in memory
 }
 function offerPasskey() {
@@ -9400,15 +9409,23 @@ async function passkeySignIn(username, force) {
     AUTHV.busy = false; enterAccount(j);
   } catch (e) { AUTHV.busy = false; if (e.status === 409 && e.data && e.data.elsewhere) { AUTHV.data.elsewhere = Object.assign({ via: "pk", username }, e.data.elsewhere); } else AUTHV.msg = e.name === "NotAllowedError" ? "Face ID or fingerprint was cancelled. Try again or use your password." : e.message; render(); }
 }
-async function passwordSignIn(username, password, force) {
+async function passwordSignIn(username, password, force, remember) {
   AUTHV.busy = true; AUTHV.msg = ""; render();
-  try { const j = await authFetch({ action: "login", username, password, force: !!force }); AUTHV.busy = false; AUTHV.data = {}; enterAccount(j); }
-  catch (e) { AUTHV.busy = false; if (e.status === 409 && e.data && e.data.elsewhere) AUTHV.data.elsewhere = Object.assign({ via: "pw", username, password }, e.data.elsewhere); else { AUTHV.msg = e.message; AUTHV.offline = !!e.offline; } render(); }
+  try { const j = await authFetch({ action: "login", username, password, force: !!force, remember: !!remember }); AUTHV.busy = false; AUTHV.data = {}; enterAccount(j); }
+  catch (e) { AUTHV.busy = false; if (e.status === 409 && e.data && e.data.elsewhere) AUTHV.data.elsewhere = Object.assign({ via: "pw", username, password, remember }, e.data.elsewhere); else { AUTHV.msg = e.message; AUTHV.offline = !!e.offline; } render(); }
 }
+// 6.0 (Dr. Mo, 2026-11-30): any characters, case-sensitive, 12 to 256 characters for new passwords; Show/Hide on every field.
+const PW_MIN = 12, PW_MAX = 256, pwLen = (p) => [...String(p || "").normalize("NFC")].length;
 function pwField(id, label, auto) {
-  return h("label", { class: "authf" }, h("span", {}, label), h("input", { class: "field", id, type: "password", inputmode: "numeric", pattern: "[0-9]*", maxlength: "9", autocomplete: auto, "aria-describedby": id + "-hint",
-    oninput: e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 9); } }), h("small", { class: "muted", id: id + "-hint" }, "9 digits"));
+  const isNew = auto === "new-password", hintId = id + "-hint";
+  const inp = h("input", { class: "field pwin", id, type: "password", maxlength: String(PW_MAX * 2), autocomplete: auto, autocapitalize: "none", autocorrect: "off", spellcheck: "false", "aria-describedby": hintId });
+  const hint = h("small", { class: "muted", id: hintId, "aria-live": "polite" }, isNew ? "At least " + PW_MIN + " characters. Letters, numbers, spaces and symbols all work; capitals count." : "Capital letters count.");
+  if (isNew && !/2$/.test(id)) inp.addEventListener("input", () => { const n = pwLen(inp.value); hint.textContent = n === 0 ? "At least " + PW_MIN + " characters. Letters, numbers, spaces and symbols all work; capitals count." : n < PW_MIN ? n + " of " + PW_MIN + " characters" : n > PW_MAX ? "Too long: at most " + PW_MAX + " characters" : "✓ " + n + " characters"; });
+  const eye = h("button", { type: "button", class: "pweye", id: id + "-show", "aria-controls": id, "aria-pressed": "false", "aria-label": "Show password", onclick: () => {
+    const show = inp.type === "password"; inp.type = show ? "text" : "password"; eye.textContent = show ? "Hide" : "Show"; eye.setAttribute("aria-pressed", String(show)); eye.setAttribute("aria-label", show ? "Hide password" : "Show password"); inp.focus(); } }, "Show");
+  return h("label", { class: "authf" }, h("span", {}, label), h("span", { class: "pwwrap" }, inp, eye), hint);
 }
+function pwProblem(p, p2) { const n = pwLen(p); return n < PW_MIN ? "Use at least " + PW_MIN + " characters for the password." : n > PW_MAX ? "Use at most " + PW_MAX + " characters for the password." : p2 != null && p !== p2 ? "The two passwords don't match." : ""; }
 // What really happened to a code email: Resend's acceptance first, then the receiving server's answer (via the webhook).
 const MAILW = {};   // tracking id -> { status, reason, at, tracking, t0, timer }
 function mailTracker(mail, email, onBad) {
@@ -9455,17 +9472,19 @@ function renderAuth() {
     const o = AUTHV.data.elsewhere;
     box.appendChild(h("p", { id: "auth-elsewhere" }, "Your account is signed in on " + o.device + ". ChemFlip can be used on one device at a time."));
     box.appendChild(h("p", { class: "muted" }, "Sign out the other device and continue here? Anything not yet saved there may be lost."));
-    box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn gold", id: "auth-force", onclick: () => { AUTHV.data.elsewhere = null; o.via === "pk" ? passkeySignIn(o.username, true) : passwordSignIn(o.username, o.password, true); } }, "Sign out the other device"),
+    box.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn gold", id: "auth-force", onclick: () => { AUTHV.data.elsewhere = null; o.via === "pk" ? passkeySignIn(o.username, true) : passwordSignIn(o.username, o.password, true, o.remember); } }, "Sign out the other device"),
       h("button", { class: "btn ghost", id: "auth-cancel", onclick: () => { AUTHV.data = {}; render(); } }, "Cancel")));
   } else if (sc === "signin") {
     const last = (() => { try { return localStorage.getItem(KEY + "-lastuser") || ""; } catch (e) { return ""; } })();
-    const u = h("input", { class: "field", id: "auth-user", autocomplete: "username", autocapitalize: "none", spellcheck: "false", value: AUTHV.data.user || last });
-    box.appendChild(h("label", { class: "authf" }, h("span", {}, "Username"), u));
+    const u = h("input", { class: "field", id: "auth-user", autocomplete: "username", autocapitalize: "none", spellcheck: "false", inputmode: "email", value: AUTHV.data.user || last });
+    box.appendChild(h("label", { class: "authf" }, h("span", {}, "Email or username"), u));
     box.appendChild(pwField("auth-pw", "Password", "current-password"));
-    const go = () => { const p = document.getElementById("auth-pw").value; AUTHV.data.user = u.value.trim(); if (!u.value.trim() || p.length !== 9) { AUTHV.msg = "Enter your username and your 9-digit password."; render(); return; } passwordSignIn(u.value.trim(), p); };
+    const rem = h("input", { type: "checkbox", id: "auth-remember", checked: !!AUTHV.data.remember, onchange: e => { AUTHV.data.remember = e.target.checked; } });
+    if (!CONTROL) box.appendChild(h("label", { class: "authrem", for: "auth-remember" }, rem, h("span", {}, "Remember me on this device for 30 days"), h("small", { class: "muted", style: "display:block" }, "Leave this off on shared or school computers.")));
+    const go = () => { const p = document.getElementById("auth-pw").value; AUTHV.data.user = u.value.trim(); if (!u.value.trim() || !p) { AUTHV.msg = "Enter your email or username and your password."; render(); return; } passwordSignIn(u.value.trim(), p, false, !CONTROL && rem.checked); };
     box.appendChild(msg);
     box.appendChild(h("button", { class: "btn gold wide", id: "auth-go", disabled: AUTHV.busy, onclick: go }, AUTHV.busy ? "Signing in…" : "Sign in"));
-    const pkBtn = h("button", { class: "btn sec2 wide", id: "auth-pk", style: "display:none;margin-top:8px", onclick: () => { const n = u.value.trim(); if (!n) { AUTHV.msg = "Enter your username first."; render(); return; } AUTHV.data.user = n; passkeySignIn(n); } }, "Sign in with Face ID or fingerprint");
+    const pkBtn = h("button", { class: "btn sec2 wide", id: "auth-pk", style: "display:none;margin-top:8px", onclick: () => { const n = u.value.trim(); if (!n) { AUTHV.msg = "Enter your email or username first."; render(); return; } AUTHV.data.user = n; passkeySignIn(n); } }, "Sign in with Face ID or fingerprint");
     box.appendChild(pkBtn);
     const showPk = () => pkOk().then(ok => { let has = false; try { has = !!localStorage.getItem(KEY + "-pkuser-" + u.value.trim().toLowerCase()); } catch (e) {} pkBtn.style.display = ok && has ? "" : "none"; });
     u.addEventListener("input", showPk); showPk();
@@ -9486,9 +9505,9 @@ function renderAuth() {
     box.appendChild(h("div", { class: "authf" }, h("span", { id: "su-role-l" }, "Are you a student or an instructor?"), roleSeg));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Your name"), name));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Username"), u, uh));
-    box.appendChild(pwField("su-pw", "Password (choose 9 digits)", "new-password"));
+    box.appendChild(pwField("su-pw", "Password", "new-password"));
     box.appendChild(pwField("su-pw2", "Type the password again", "new-password"));
-    box.appendChild(h("p", { class: "muted", style: "font-size:12.5px;margin:2px 0 8px" }, "Avoid easy ones like 123456789 or repeated digits; ChemFlip won't accept them."));
+    box.appendChild(h("p", { class: "muted", style: "font-size:12.5px;margin:2px 0 8px" }, "Tip: a short sentence or a few unrelated words is long and easy to remember. ChemFlip won't accept common passwords or ones that contain your username."));
     box.appendChild(h("label", { class: "authf" }, h("span", {}, "Email (for your code and to reset your password)"), em, h("small", { class: "muted" }, "Any email you can open. School systems sometimes hold mail from new senders; a personal email works too.")));
     const keep = () => { d.name = name.value.trim(); d.user = u.value.trim(); d.email = em.value.trim(); d.pw = document.getElementById("su-pw").value; d.pw2 = document.getElementById("su-pw2").value; };
     setTimeout(() => { const a = document.getElementById("su-pw"), b2 = document.getElementById("su-pw2"); if (a && d.pw && !a.value) a.value = d.pw; if (b2 && d.pw2 && !b2.value) b2.value = d.pw2; }, 0);   // keep typed passwords when the screen redraws
@@ -9497,18 +9516,20 @@ function renderAuth() {
       box.appendChild(h("button", { class: "btn gold wide", id: "su-send", disabled: AUTHV.busy, onclick: async () => { keep();
         if (!d.role) { AUTHV.msg = "Choose whether you're a student or an instructor."; render(); return; }
         if (!d.name || !d.user || !d.email) { AUTHV.msg = "Fill in your name, a username and your email."; render(); return; }
-        if (!/^\d{9}$/.test(d.pw) || d.pw !== d.pw2) { AUTHV.msg = d.pw !== d.pw2 ? "The two passwords don't match." : "The password must be exactly 9 digits."; render(); return; }
+        { const bad = pwProblem(d.pw, d.pw2); if (bad) { AUTHV.msg = bad; render(); return; } }
         AUTHV.busy = true; render();
         try { const j = await authFetch({ action: "signup_code", email: d.email }); d.sent = true; d.mail = j.mail; AUTHV.msg = ""; } catch (e) { AUTHV.msg = e.message; } AUTHV.busy = false; render(); } }, AUTHV.busy ? "Sending…" : "Email me a code"));
     } else {
       setTimeout(() => { const a = document.getElementById("su-pw"), b2 = document.getElementById("su-pw2"); if (a) a.value = d.pw || ""; if (b2) b2.value = d.pw2 || ""; }, 0);
       const code = h("input", { class: "field code", id: "su-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
       box.appendChild(mailTracker(d.mail, d.email));
-      box.appendChild(h("label", { class: "authf" }, h("span", {}, "6-digit code from the email to " + d.email), code)); box.appendChild(msg);
+      box.appendChild(h("label", { class: "authf" }, h("span", {}, "6-digit code from the email to " + d.email), code));
+      if (!CONTROL) box.appendChild(h("label", { class: "authrem", for: "su-remember" }, h("input", { type: "checkbox", id: "su-remember", checked: !!d.remember, onchange: e => { d.remember = e.target.checked; } }), h("span", {}, "Remember me on this device for 30 days")));
+      box.appendChild(msg);
       box.appendChild(h("button", { class: "btn gold wide", id: "su-go", disabled: AUTHV.busy, onclick: async () => { keep();
         if (d.pw !== d.pw2) { AUTHV.msg = "The two passwords don't match."; render(); return; }
         AUTHV.busy = true; render();
-        try { const j = await authFetch({ action: "signup", name: d.name, username: d.user, password: d.pw, email: d.email, code: code.value.trim(), legacy_sid: LEG.sid || undefined, legacy_key: LEG.dkey || undefined });
+        try { const j = await authFetch({ action: "signup", name: d.name, username: d.user, password: d.pw, email: d.email, code: code.value.trim(), legacy_sid: LEG.sid || undefined, legacy_key: LEG.dkey || undefined, remember: !CONTROL && !!d.remember });
           const role = d.role; AUTHV.busy = false; AUTHV.data = {}; toast("🎉 Welcome to ChemFlip, " + d.name.split(" ")[0] + "! Your ID code is " + j.account.id_code + "."); enterAccount(j, j.kept);
           S.pendingRole = role; if (S.profile) { S.profile.role = role; } save(); render(); }
         catch (e) { AUTHV.busy = false; AUTHV.msg = e.message; render(); } } }, AUTHV.busy ? "Creating…" : "Create my account"));
@@ -9521,25 +9542,24 @@ function renderAuth() {
     if (!d.sent) {
       box.appendChild(msg);
       box.appendChild(h("button", { class: "btn gold wide", id: "fg-send", disabled: AUTHV.busy, onclick: async () => { d.who = w.value.trim(); if (!d.who) return; AUTHV.busy = true; render();
-        try { const j = await authFetch({ action: "reset_code", who: d.who }); d.sent = true; d.to = j.sent_to; d.mail = j.mail; AUTHV.msg = ""; } catch (e) { AUTHV.msg = e.message; } AUTHV.busy = false; render(); } }, "Email me a code"));
+        try { await authFetch({ action: "reset_code", who: d.who }); d.sent = true; AUTHV.msg = ""; } catch (e) { AUTHV.msg = e.message; } AUTHV.busy = false; render(); } }, "Email me a code"));
     } else {
-      box.appendChild(h("p", { class: "muted", id: "fg-sent" }, d.to ? "The code is going to " + d.to + "." : "If that account has a confirmed email, a code is on its way to it. No email? Ask your instructor or write to admin@chemflip.org."));
-      if (d.to && d.mail) box.appendChild(mailTracker(d.mail, d.to));
+      box.appendChild(h("p", { class: "muted", id: "fg-sent" }, "If an account matches, a 6-digit code is on its way to its confirmed email. Check Junk or Spam too. No email after a few minutes? Ask your instructor or write to admin@chemflip.org."));
       const code = h("input", { class: "field code", id: "fg-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" });
       box.appendChild(h("label", { class: "authf" }, h("span", {}, "6-digit code"), code));
-      box.appendChild(pwField("fg-pw", "New password (9 digits)", "new-password")); box.appendChild(pwField("fg-pw2", "Type it again", "new-password")); box.appendChild(msg);
+      box.appendChild(pwField("fg-pw", "New password", "new-password")); box.appendChild(pwField("fg-pw2", "Type it again", "new-password")); box.appendChild(msg);
       box.appendChild(h("button", { class: "btn gold wide", id: "fg-go", disabled: AUTHV.busy, onclick: async () => { const p = document.getElementById("fg-pw").value, p2 = document.getElementById("fg-pw2").value;
-        if (p !== p2) { AUTHV.msg = "The two passwords don't match."; render(); return; }
+        { const bad = pwProblem(p, p2); if (bad) { AUTHV.msg = bad; render(); return; } }
         AUTHV.busy = true; render();
         try { const j = await authFetch({ action: "reset", who: d.who, code: code.value.trim(), password: p }); AUTHV.busy = false; AUTHV.screen = "signin"; AUTHV.data = { user: j.username }; AUTHV.msg = ""; toast("✅ Password changed. Sign in with the new one."); render(); }
         catch (e) { AUTHV.busy = false; AUTHV.msg = e.message; render(); } } }, "Save the new password"));
     }
     box.appendChild(h("div", { class: "authlinks" }, h("button", { class: "linkbtn", id: "fg-back", onclick: () => { AUTHV.screen = "signin"; AUTHV.msg = ""; AUTHV.data = {}; render(); } }, "Back to sign in")));
   } else if (sc === "newpw") {   // first sign-in with a temporary password from the instructor
-    box.appendChild(h("p", { class: "muted" }, "Your instructor made this account with a temporary password. Choose your own 9-digit password; only you will know it."));
-    box.appendChild(pwField("np-pw", "New password (9 digits)", "new-password")); box.appendChild(pwField("np-pw2", "Type it again", "new-password")); box.appendChild(msg);
+    box.appendChild(h("p", { class: "muted" }, "Your instructor made this account with a temporary password. Choose your own password of at least 12 characters; only you will know it."));
+    box.appendChild(pwField("np-pw", "New password", "new-password")); box.appendChild(pwField("np-pw2", "Type it again", "new-password")); box.appendChild(msg);
     box.appendChild(h("button", { class: "btn gold wide", id: "np-go", disabled: AUTHV.busy, onclick: async () => { const p = document.getElementById("np-pw").value, p2 = document.getElementById("np-pw2").value;
-      if (p !== p2) { AUTHV.msg = "The two passwords don't match."; render(); return; }
+      { const bad = pwProblem(p, p2); if (bad) { AUTHV.msg = bad; render(); return; } }
       AUTHV.busy = true; render(); const a = AUTHV.pending; AUTH = a;
       try { await authFetch({ action: "change_password", password: p }); AUTH = null; a.account.must_change = false; AUTHV.busy = false; AUTHV.msg = ""; AUTHV.screen = a.account.email_verified ? "signin" : "addemail"; if (AUTHV.screen === "signin") finishSignIn(); else render(); }
       catch (e) { AUTH = null; AUTHV.busy = false; AUTHV.msg = e.message; render(); } } }, "Save my password"));
@@ -9555,7 +9575,7 @@ function renderAuth() {
       box.appendChild(h("button", { class: "btn ghost small", id: "ae-change", onclick: () => { d.sent = false; render(); } }, "Use a different email"));
       box.appendChild(h("button", { class: "btn gold wide", id: "ae-go", onclick: async () => { try { const j = await withAuth(() => authFetch({ action: "email_verify", email: d.email, code: code.value.trim() })); AUTHV.pending.account = Object.assign(AUTHV.pending.account, j.account); AUTHV.data = {}; AUTHV.msg = ""; finishSignIn(); } catch (e) { AUTHV.msg = e.message; render(); } } }, "Confirm")); }
   }
-  app.appendChild(h("div", { class: "authwrap" }, box, h("p", { class: "muted authfoot" }, "ChemFlip works on one device at a time. Signing in here signs out your other device. Nothing is remembered after you close ChemFlip.")));
+  app.appendChild(h("div", { class: "authwrap" }, box, h("p", { class: "muted authfoot" }, "ChemFlip works on one device at a time. Signing in here signs out your other device." + (CONTROL ? " Nothing is remembered after you close the Control Center." : " Unless you choose Remember me, nothing is kept after you close ChemFlip."))));
   const first = app.querySelector("input:not([value]), input[value='']") || app.querySelector("input"); if (first && !AUTHV.busy) setTimeout(() => { try { first.focus(); } catch (e) {} }, 0);
 }
 // Settings → Your account
@@ -9578,19 +9598,20 @@ function accountCard() {
   return c;
 }
 function pwSheet() {
-  const o = h("input", { class: "field", id: "cp-old", type: "password", inputmode: "numeric", maxlength: "9", autocomplete: "current-password", "aria-label": "Current password" });
-  const n = h("input", { class: "field", id: "cp-new", type: "password", inputmode: "numeric", maxlength: "9", autocomplete: "new-password", "aria-label": "New password" });
   const m = h("p", { class: "muted", id: "cp-msg", role: "status" });
-  const wrap = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "cp-h" }, h("div", { class: "card" }, h("h3", { id: "cp-h" }, "Change password"), h("label", { class: "authf" }, h("span", {}, "Current password"), o), h("label", { class: "authf" }, h("span", {}, "New password (9 digits)"), n), m,
-    h("div", { class: "btnrow" }, h("button", { class: "btn gold", id: "cp-go", onclick: async () => { try { await authFetch({ action: "change_password", old: o.value, password: n.value }); wrap.remove(); toast("✅ Password changed. Your other devices are signed out."); } catch (e) { m.textContent = "❌ " + e.message; } } }, "Change"),
+  const wrap = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "cp-h" }, h("div", { class: "card" }, h("h3", { id: "cp-h" }, "Change password"), pwField("cp-old", "Current password", "current-password"), pwField("cp-new", "New password", "new-password"), pwField("cp-new2", "Type the new password again", "new-password"), m,
+    h("div", { class: "btnrow" }, h("button", { class: "btn gold", id: "cp-go", onclick: async () => { const o = document.getElementById("cp-old").value, n = document.getElementById("cp-new").value, bad = pwProblem(n, document.getElementById("cp-new2").value);
+      if (bad) { m.textContent = "❌ " + bad; return; }
+      try { await authFetch({ action: "change_password", old: o, password: n }); wrap.remove(); toast("✅ Password changed. Your other devices are signed out."); } catch (e) { m.textContent = "❌ " + e.message; } } }, "Change"),
       h("button", { class: "btn ghost", onclick: () => wrap.remove() }, "Cancel"))));
+  const o = { focus: () => { const x = document.getElementById("cp-old"); if (x) x.focus(); } };
   document.body.appendChild(wrap); setTimeout(() => o.focus(), 0);
 }
 // Instructors: accounts for students who don't have one yet (temporary passwords; each student picks their own at first sign-in)
 VIEWS.bulkacc = function (c) {
   document.getElementById("title").textContent = "Student accounts";
   const box = h("div", { class: "card" }, h("b", {}, "🔑 Create accounts for " + c.name),
-    h("p", { class: "muted" }, "One student per line: name, then (optional) email and student ID, separated by commas. Each student gets a username and a temporary 9-digit password, and chooses their own password the first time they sign in. Students who already have an account can join with the class code instead."));
+    h("p", { class: "muted" }, "One student per line: name, then (optional) email and student ID, separated by commas. Each student gets a username and a temporary password, and chooses their own password the first time they sign in. Students who already have an account can join with the class code instead."));
   const ta = h("textarea", { class: "field", id: "ba-list", rows: "8", "aria-label": "Students, one per line", placeholder: "María Pérez, maria@school.edu, A1234\nLee Chen" });
   const out = h("div", { id: "ba-out" }), msg = h("p", { class: "muted", id: "ba-msg", role: "status" });
   box.appendChild(ta); box.appendChild(msg);
@@ -15842,7 +15863,7 @@ function ctlHome() {
    Automatic upkeep: every build embeds a fresh scan of the code (tools/inv_scan.py → INV_SCAN); opening this page sends it
    to the server, which records what changed (new services, server functions, storage, migrations, versions) and saves a
    report version. A daily server job (pg_cron cf-s-inventory) checks every service and emails renewal reminders. */
-const INV_SCAN = {"at":"2026-12-01T07:20:00Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"3fa1ae02f0c62d52","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261228000100_users_cron","migrations":61,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-s","cf-x","inventory.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
+const INV_SCAN = {"at":"2026-12-01T16:15:04Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"9861a8fa61024ab4","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261229000000_passwords","migrations":62,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-s","cf-x","inventory.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","20261228000100_users_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
 const INV_SEC = [["overview", "Complete System Overview"], ["apps", "All Connected Applications"], ["web", "All Websites and Domains"], ["accounts", "Accounts and Login Information"], ["money", "Subscriptions and Expenses"],
   ["hosting", "Hosting and Databases"], ["apis", "APIs and Integrations"], ["stores", "Application Stores"], ["dev", "Development Tools"], ["security", "Security and Credentials"], ["health", "System Health"],
   ["deps", "Dependencies and Connections"], ["report", "Complete System Report"], ["history", "Change History"]];
@@ -16799,12 +16820,18 @@ const MANUAL = [
   ["interface", "Interface style: Modern and Classic", [
     "Everyone can choose Modern (the original ChemFlip design, the default for every existing user) or Classic (a traditional academic layout: light sidebar grouped under plain headings, plain top bar, square cards and buttons, no page banners, gradients or animation).",
     "Switch in Settings → Appearance → Interface style (with a preview of each) or with one click in the profile menu (in both styles). Both places show the same choice.",
-    "Profile area: at the top of the left navigation, above the course selector and My Courses, in Modern and Classic: a round picture (or the person's initials when there is none), the name, the role (Student, Instructor, or Owner in the Control Center and for the owner account) and a My Profile button. Clicking the picture or name opens the profile menu: My Profile, Edit Profile, Modern / Classic, Account Settings and Log Out (Control Center: Modern / Classic and Lock). On phones and small tablets, where the sidebar isn't shown, the Profile button in the top bar opens the same menu; the wide-screen instructor bar's account button does too.",
+    "Profile area: at the top of the left navigation, above My Courses, in Modern and Classic. It shows only the picture, name and role; no course name appears under it (since 2026-11-30). The chemistry subject is changed from the dashboard (Change), Settings or the Courses and Class Sections pages. In detail: a round picture (or the person's initials when there is none), the name, the role (Student, Instructor, or Owner in the Control Center and for the owner account) and a My Profile button. Clicking the picture or name opens the profile menu: My Profile, Edit Profile, Modern / Classic, Account Settings and Log Out (Control Center: Modern / Classic and Lock). On phones and small tablets, where the sidebar isn't shown, the Profile button in the top bar opens the same menu; the wide-screen instructor bar's account button does too.",
     "Profile pictures: upload (file or camera), replace or remove under Edit Profile. The picture is cropped square to 240 × 240 and saved to the account on the server (accounts.photo, at most 80,000 characters, images only, checked by the database and by cf-s), so it appears on every device the person signs in to; removing it removes it everywhere.",
     "Switching only restyles the page and redraws the menus: the open page is not reloaded, so typed answers and unsaved forms stay, and nobody is signed out. The choice is saved to the account (S.ui) and follows the user to other devices. It never changes the role, subscriptions or subject access; Classic uses exactly the same pages, data and server checks.",
     "Classic navigation. Instructors: Overview (Dashboard, Chemistry Subjects, My Courses, Class Sections), Teaching (Course Materials, Homework, Quizzes, Exams, Lab Reports, Lecture Slides, Question Bank, Reference tables), Class activities (Class Marathon, Classroom Games, Announcements, Calendar, Group Discussions, Messages), Management (Students & Groups, Grading, Reports & Analytics, Canvas Sync), Account. Students: Overview, Study (Flashcards, Practice Questions, Practice Quiz, Mock Exams, Review mistakes, Bookmarks, Games), My work (Progress & Reports, Calendar, Messages), Account.",
     "UI review (2026-11-30): one name per page. Homework (was also Assignments & Homework Builder / Assignments), Quizzes, Exams and Quizzes & Exams (were Quiz / Exam / Exam & Quiz Builder), Lecture Slides (was also PowerPoint Builder), Course Materials (was also Resources), Classroom Games (was also Classroom Activities / Live Board), Grading and Reports & Analytics, Class Sections (was My Classes, titled Instructor dashboard). Removed: the duplicate Homework button in Teaching tools and the instructor Code Creator card in Settings (it no longer worked). The Control Center's Instructor approvals page no longer repeats the Overview, Business Email, Support, Instructor verification and Schools pages. No feature, data or permission was removed. Full table: project document ChemFlip-UI-Review-Classic-Mode.",
     "Tests: verify_profile (40 checks: placement above the courses, initials, roles, menu items and order, upload, replace, remove, saved to the account and shown on a second device, removal followed by a third sign-in, Log Out, Modern and Classic, tablet and phone, Control Center, accessibility in light and dark) and verify_classic (41 checks: Modern unchanged pixel-for-pixel in computed styles, switching from both places, unsaved work kept, saved and restored, role and subject access unchanged, Classic navigation for students and instructors, Control Center, accessibility in light and dark, phone width)."]],
+  ["passwords", "Sign-in and passwords", [
+    "People sign in with their email address or their username, and their password. The answer to a wrong email, a wrong username or a wrong password is always the same: 'The username, email or password is incorrect.' Too many tries from one device, one network or on one account give the same 'Too many sign-in attempts' message, so nobody can learn which accounts exist.",
+    "Passwords may contain any characters: capital and small letters, digits, spaces, punctuation, symbols, accented letters, other alphabets and emoji. They are case-sensitive and nothing is trimmed. Every new password (sign-up, change, reset, first sign-in after an instructor-made account) must be at least 12 characters and at most 256; common passwords, counting runs, repeating patterns and passwords that contain the username or email are refused. Text is compared after Unicode normalization (NFC), so the same letters typed on different keyboards match.",
+    "Storage: new passwords are hashed with Argon2id (19 MiB memory, 2 passes, a random salt each). Accounts made before this change keep their 9-digit passwords; those still work, and the stored hash is moved to Argon2id the next time the person signs in. Instructor-made temporary passwords are 14 characters (XXXX-XXXX-XXXX) and must be changed at first sign-in.",
+    "Every password field has Show / Hide; new-password fields count the characters as they are typed. Remember me (app only, off by default, not offered in the Control Center) keeps the sign-in on that device for 30 days; without it a sign-in ends when the tab or app window closes, or after 12 hours without activity. Signing out, a password change or reset, or signing in on another device ends it at once.",
+    "Forgot password: enter the email or username; the screen always says a code is on its way if an account matches (no address or delivery status is shown, so it can't be used to test accounts). The 6-digit code works for 10 minutes; the new password follows the rules above and every device is signed out. Server: cf-auth (auth.ts); migration 20261229000000_passwords (Remember me on the session). Tests: iso_passwords_test (33), verify_passwords (27), iso_auth_test (66), verify_auth (35)."]],
   ["privacy", "Privacy and security", [
     "Traffic counts store no IP addresses, names or cookies (a random visitor number kept 30 days on the device). Passwords are hashed; app sessions are one device at a time. Secrets live in Supabase secrets or a private schema readable only by the server.",
     "Owner-only data (inventory, licenses, history) has no API access for anyone else, and the server checks the emailed-code session on every request."]],
@@ -16813,6 +16840,7 @@ const MANUAL = [
     "If the site is down: check System Health in the inventory, GitHub Pages status and the DNS records at Namecheap. If the server misbehaves: Supabase → Edge Functions → Logs.",
     "Restore the database by following the project document ChemFlip-Backup-Restore (restore drill passed 2026-11-29 on the test copy). Restore code by cloning chemflip/chemflip-source."]],
   ["changes", "Change log", [
+    "2026-11-30 (late night): Sign-in and passwords: any characters, 12 to 256 characters for new passwords, case-sensitive, Argon2id (older 9-digit passwords still work and are upgraded), sign in with email or username, Show / Hide, Remember me (30 days), neutral error and reset messages. The course name under the profile area was removed (Modern and Classic); the subject is changed from the dashboard or Settings.",
     "2026-11-30 (late night): Registered Users (tabs, search, filters, exports, profiles, timeline, suspend and reactivate, edits, instructor verification, code assignment, registration notifications; migrations 20261228000000_registered_users and 20261228000100_users_cron).",
     "2026-11-30 (late night): Account-bound activation codes (individual codes for one account, group codes for a list of accounts, list changes, reissue, revoke one redemption, database guard; migration 20261227000000_bound_codes).",
     "2026-11-30 (night): Profile area at the top of the left navigation with picture or initials, name, role and the profile menu (My Profile, Edit Profile, Modern / Classic, Account Settings, Log Out); profile pictures saved to the account (migration 20261226000000_profile_photo, cf-s pfp).",
@@ -17318,7 +17346,8 @@ if (S.asgDraft) { const cut = Date.now() - 30 * 864e5; Object.keys(S.asgDraft).f
 if (window.matchMedia) try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (S.theme === "auto") applyTheme(); }); } catch (e) {}
 // 6.0 (Dr. Mo, 2026-11-29): refreshing the page keeps you signed in. The session is kept for this tab or app window only
 // (sessionStorage): closing ChemFlip, signing out, or the server ending the session (another device, password change) signs you out.
-if (authOn() && !AUTH) { try { const ss = JSON.parse(sessionStorage.getItem(KEY + "-sess") || "null"); if (ss && ss.token && ss.account && ss.account.sid) { enterAccount({ token: ss.token, account: ss.account }, false); HB_AT = 0; setTimeout(authCheck, 200); } } catch (e) { try { sessionStorage.removeItem(KEY + "-sess"); } catch (x) {} } }
+// Remember me (6.0, not in the Control Center): also kept on this device (localStorage) until the server ends it after 30 days.
+if (authOn() && !AUTH) { try { const ss = JSON.parse(sessionStorage.getItem(KEY + "-sess") || (CONTROL ? "null" : localStorage.getItem(KEY + "-sess-r")) || "null"); if (ss && ss.token && ss.account && ss.account.sid) { enterAccount({ token: ss.token, account: ss.account, remember: !!ss.remember }, false); HB_AT = 0; setTimeout(authCheck, 200); } } catch (e) { try { sessionStorage.removeItem(KEY + "-sess"); localStorage.removeItem(KEY + "-sess-r"); } catch (x) {} } }
 render();
 if (!authOn() && S.profile) warmUp();   // builds without sign-in: warm up right away (signed-in builds do it after sign-in)
 </script>
