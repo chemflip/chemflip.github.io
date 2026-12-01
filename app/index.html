@@ -15152,7 +15152,7 @@ function ctlGate() {   // signed in as the administrator and unlocked with the e
   if (!adminHint()) {
     app.appendChild(h("div", { class: "card", id: "ctl-who" }, h("b", {}, "This page is for the ChemFlip administrator"),
       h("p", { class: "muted" }, S.acct && S.acct.email ? "You're signed in as " + S.acct.email + ", which isn't the administrator account." : "Sign in with the administrator email to continue. After that, ChemFlip emails you a 6-digit code."),
-      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ctl-signin", onclick: acctSheet }, S.acct && S.acct.email ? "Use another email" : "Sign in with the administrator email"),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ctl-signin", onclick: () => { if (S.acct) { S.acct = null; S.syncV = 0; save(); } acctSheet(); const t = setInterval(() => { if (!document.querySelector(".refsheet")) { clearInterval(t); render(); } }, 700); } }, S.acct && S.acct.email ? "Use another email" : "Sign in with the administrator email"),
         h("a", { class: "btn ghost", href: "https://chemflip.org/" }, "Go to chemflip.org")))); return false; }
   if (DB && DB.live && DB.call && (!ADM.s || Date.now() > ADM.exp)) { ADM.s = null; admSave(); adminLock(); return false; }
   if (DB && DB.live && Date.now() - ADM.checked > 5 * 60e3) admCall({ action: "check" }).then(j => { ADM.checked = Date.now(); if (!j.valid) { ADM.s = null; admSave(); toast("Your Control Center session ended. Unlock again."); render(); } }).catch(() => {});
