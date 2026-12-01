@@ -126,7 +126,7 @@ dialog#lightbox img{display:block;max-width:96vw;max-height:90vh;border-radius:1
 
 .fcard2 .fmeta{font-size:14px;margin-top:10px}
 
-.cf-spin{transform-origin:center;transform-box:fill-box;animation:cfspin 8s linear infinite}@keyframes cfspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cf-spin{animation:none}}
+.cf-spin{transform-box:view-box;transform-origin:256px 256px;animation:cfspin 8s linear infinite;will-change:transform}@keyframes cfspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cf-spin{animation:none}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="logo" href="/" aria-label="ChemFlip home"><svg class="mk" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0F2742"/><g class="cf-spin"><path d="M92 196A175 175 0 0 1 394 148M420 316A175 175 0 0 1 118 364" fill="none" stroke="#F2C14E" stroke-width="30"/><path d="M419 128L369 168L428 190ZM93 384L143 344L84 322Z" fill="#F2C14E"/></g><path d="M190 286H322L350 338H162Z" fill="#36A9D3"/><path d="M226 152V220L162 338H350L286 220V152" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round"/><path d="M210 146H302" stroke="#fff" stroke-width="18" stroke-linecap="round"/><g fill="#fff"><circle cx="234" cy="302" r="8"/><circle cx="270" cy="316" r="6"/><circle cx="280" cy="294" r="4.5"/></g></svg><span>ChemFlip</span></a>
