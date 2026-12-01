@@ -694,6 +694,21 @@ body.shell.ihome{background:#F7F5FC}body.shell.ihome main.wrap{max-width:1640px;
 .ui-prev{flex:0 0 86px;height:56px;display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--hair);background:#F4F7F9}.ui-prev i{display:block;font-style:normal}
 .ui-prev .s{flex:0 0 22px;background:#0E2841}.ui-prev .b{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}.ui-prev .b i{border-radius:5px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}.ui-prev .b i:first-child{grid-column:1 / span 2;background:linear-gradient(110deg,#0E2841,#156082)}
 .ui-prev-classic{background:#fff}.ui-prev-classic .s{background:#F1F3F5;border-right:1px solid #D6DEE4}.ui-prev-classic .b{grid-template-columns:1fr;gap:3px}.ui-prev-classic .b i{border-radius:1px;box-shadow:none;border:1px solid #D6DEE4;background:#fff}.ui-prev-classic .b i:first-child{grid-column:auto;background:#fff;border-width:0 0 2px;border-color:#0E2841}
+/* ===== 6.0 profile area at the top of the left navigation ===== */
+#side .pf{display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 4px;text-align:center}
+#side .pf-top{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:8px 6px;border-radius:12px;text-align:center}
+#side .pf-top:hover{background:rgba(127,127,127,.12)}#side .pf-top:focus-visible,#side .pf-link:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.pf-pic{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;flex:0 0 auto;box-sizing:border-box}
+.pf-ini{background:#156082;color:#fff;font-weight:700;letter-spacing:.02em;font-family:var(--sans)}
+#side img.pf-pic{border:2px solid rgba(127,127,127,.35)}
+#side .pf-tx{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:100%}
+#side .pf-nm{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side .pf-rl{font-size:13px;font-weight:500}
+#side .pf-link{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600}
+#side .pf-link:hover{background:rgba(127,127,127,.12)}
+.profbtn .pf-pic{font-size:10px}
+[data-ui=classic] #side .pf-top,[data-ui=classic] #side .pf-link{border-radius:4px}[data-ui=classic] #side .pf-top:hover,[data-ui=classic] #side .pf-link:hover{background:var(--chip)}
+[data-ui=classic] .pf-ini{background:var(--navy);color:var(--card)}
 [data-ui=classic]{--serif:var(--sans)}
 [data-ui=classic] *,[data-ui=classic] *::before,[data-ui=classic] *::after{animation:none!important;transition:none!important}
 [data-ui=classic] body{font-size:15px}
@@ -1025,7 +1040,7 @@ function render() {
   document.body.classList.toggle("home", v.view === "home"); document.body.dataset.view = v.view; if (v.view !== "home") document.body.classList.remove("sh2");
   if (OFFLINE && NEED_NET.has(v.view)) offNeedNet(); else if (!licGate(v)) VIEWS[v.view](v.arg);
   if (OFFLINE) offBar();
-  renderSide(); renderAppMode(); renderProfBtn();
+  renderSide(); renderAppMode(); renderProfBtn(); if (AUTH) { pfPull(); pfPush(); }
   v.t = stripEmoji(document.getElementById("title").textContent || "").trim() || CFG.short; if (v.view === "home") v.t = "Home";   // Phase K
   ntBadge(); renderCrumbs(); document.title = (v.view === "home" ? "" : v.t + " \u00b7 ") + (CONTROL ? "ChemFlip Control Center" : CFG.short);
   { const hb = document.getElementById("helpbtn"), sb = document.getElementById("searchbtn"); const on = !!S.profile && v.view !== "onboard"; if (hb) hb.style.display = on ? "" : "none"; if (sb) { sb.style.display = on ? "" : "none"; if (!sb.firstChild) sb.appendChild(ico("search", 18)); }
@@ -1110,6 +1125,7 @@ function renderSide() {
   if (CONTROL) { ctlSide(side, v); return; }
   const reset = (view, arg) => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view, arg }); render(); window.scrollTo(0, 0); });
   const brand = h("a", { class: "brand", id: "brand-home", href: "https://chemflip.org/", target: "_blank", rel: "noopener", title: "chemflip.org (opens in a new tab)", "aria-label": "ChemFlip website, chemflip.org (opens in a new tab)" }); brand.innerHTML = LOGO_SVG + "<span>" + CFG.short + "</span>"; /* the original ChemFlip logo and name, not the mockups' version */ side.appendChild(brand);
+  side.appendChild(profileBlock(reset("profile")));
   if (CFG.courses.length > 1) { const c = course(); side.appendChild(h("button", { class: "crs", id: "side-course", onclick: courseSheet }, h("span", {}, h("small", {}, "Course"), h("b", {}, c.name)), ico("chev", 16))); }
   const g1 = h("div", { class: "grp" }); const T0 = isTeacher();
   if (uiMode() === "classic") classicNav(side, v, reset, T0);
@@ -1219,12 +1235,12 @@ function renderTopNav() {
    ["activity", "users", "Students", top("activity"), v === "activity"], ["reports", "chart", "Reports", top("grades", { tab: "stats" }), st], ["tools", "grid", "Tools", ixToolsSheet, false]].forEach(([id, ic, t, fn, cur0]) =>
     nav.appendChild(h("button", { class: "tn" + (cur0 ? " on" : ""), id: "tn-" + id, "aria-current": cur0 ? "page" : null, onclick: fn }, ico(ic, 18), h("span", {}, t))));
   const p = S.profile, nm = greetName(p.name) || "Me";
-  nav.appendChild(h("button", { class: "tn tn-me", id: "tn-me", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Account menu for " + nm, onclick: e => ixMenu(e.currentTarget, [
-    ["tnm-profile", "My profile", top("profile")], ["tnm-settings", "Settings", top("settings")], sh => uiSwitchEl(sh), ["tnm-help", "Help", top("help")], AUTH ? ["tnm-out", "Sign out", () => signOut("You signed out.")] : null]) }, h("span", { class: "tn-av" }, ico("user", 16)), h("span", {}, nm), h("span", { "aria-hidden": "true" }, " ▾")));
+  nav.appendChild(h("button", { class: "tn tn-me", id: "tn-me", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "Account menu for " + nm, onclick: e => profileMenu(e.currentTarget) }, h("span", { class: "tn-av" }, ico("user", 16)), h("span", {}, nm), h("span", { "aria-hidden": "true" }, " ▾")));
 }
 /* ===== 6.0 Interface style (Dr. Mo, 2026-11-30): Modern (the current design, default) or Classic (a traditional academic layout).
    Same views, data and permissions; Classic is a stylesheet plus a grouped sidebar. Switching only restyles the page and redraws
    the menus: the open page is not re-rendered, so forms and unsaved work stay. Saved in S.ui (synced to the account). ===== */
+window.addEventListener("resize", () => { clearTimeout(window._pbT); window._pbT = setTimeout(() => { if (typeof renderProfBtn === "function" && S.profile) renderProfBtn(); }, 150); });
 function uiMode() { return S.ui === "classic" ? "classic" : "modern"; }
 function applyUi() { document.documentElement.setAttribute("data-ui", uiMode()); }
 function setUi(v) {
@@ -1242,14 +1258,50 @@ function uiSwitchEl(done) {   // the compact Modern / Classic switch in the prof
 }
 function profileMenu(btn) {
   const top = view => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view }); render(); window.scrollTo(0, 0); });
-  ixMenu(btn, CONTROL ? [sh => uiSwitchEl(sh)] : [["pm-profile", "My profile", top("profile")], ["pm-settings", "Settings", top("settings")], sh => uiSwitchEl(sh), ["pm-help", "Help", top("help")], AUTH ? ["pm-out", "Sign out", () => signOut("You signed out.")] : null]);
+  ixMenu(btn, CONTROL ? [sh => uiSwitchEl(sh), ["pm-lock", "Lock the Control Center", async () => { try { await admCall({ action: "lock" }); } catch (e) {} ADM.s = null; admSave(); stack = [{ view: "home" }]; render(); toast("🔒 Control Center locked"); }]] :
+    [["pm-profile", "My Profile", top("profile")], ["pm-edit", "Edit Profile", () => go("onboard", true)], sh => uiSwitchEl(sh), ["pm-settings", "Account Settings", top("settings")], AUTH ? ["pm-out", "Log Out", () => signOut("You signed out.")] : null]);
 }
 function renderProfBtn() {
   const b = document.getElementById("profbtn"); if (!b) return;
-  const on = !!S.profile && cur().view !== "onboard" && !document.body.classList.contains("signedout") && !document.body.classList.contains("tnav");
+  const sideOn = (() => { const sd = document.getElementById("side"); return !!sd && getComputedStyle(sd).display !== "none"; })();
+  const on = !!S.profile && cur().view !== "onboard" && !document.body.classList.contains("signedout") && !document.body.classList.contains("tnav") && !sideOn;
   b.style.display = on ? "" : "none"; if (!on) return;
-  b.innerHTML = ""; b.appendChild(ico("user", 18)); b.appendChild(h("span", { class: "pb-t" }, "Profile"));
+  b.innerHTML = ""; b.appendChild(pfPic(24)); b.appendChild(h("span", { class: "pb-t" }, "Profile"));
   b.setAttribute("aria-expanded", "false"); b.onclick = e => profileMenu(e.currentTarget);
+}
+/* ===== 6.0 profile area (Dr. Mo, 2026-11-30): picture, name and role at the top of the left navigation, above the courses.
+   The picture is saved to the account (accounts.photo through cf-s "pfp") and shown on every device; without one, initials. ===== */
+function pfInitials() { const n = String((S.profile || {}).name || "").replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "").trim(); const w = n.split(/\s+/).filter(Boolean); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); }
+function pfPic(size) {
+  const p = S.profile || {}, ph = size > 40 ? (p.photo || p.photoS) : (p.photoS || p.photo);
+  if (ph && String(ph).startsWith("data:image")) return h("img", { class: "pf-pic", src: ph, alt: "", width: size, height: size, style: "width:" + size + "px;height:" + size + "px" });
+  return h("span", { class: "pf-pic pf-ini", "aria-hidden": "true", style: "width:" + size + "px;height:" + size + "px;font-size:" + Math.round(size * .38) + "px" }, pfInitials());
+}
+function pfRole() { if (CONTROL || ownerHint()) return "Owner"; if (isTeacher()) return "Instructor"; return (S.profile || {}).role === "instructor" ? "Instructor (verification pending)" : "Student"; }
+function profileBlock(toProfile) {
+  const p = S.profile || {}, nm = String(p.name || "").trim() || (CONTROL ? "Dr. Mo" : "My account");
+  const box = h("div", { class: "pf", id: "side-profile" });
+  box.appendChild(h("button", { class: "pf-top", id: "spf-menu", "aria-haspopup": "menu", "aria-expanded": "false", title: "Profile menu", onclick: e => profileMenu(e.currentTarget) },
+    pfPic(60), h("span", { class: "pf-tx" }, h("b", { class: "pf-nm" }, nm), h("small", { class: "pf-rl" }, pfRole()))));
+  if (toProfile) box.appendChild(h("button", { class: "pf-link", id: "spf-profile", onclick: toProfile }, ico("gear", 15), h("span", {}, "My Profile")));
+  return box;
+}
+const pfKey = ph => ph ? ph.length + ":" + ph.slice(-32) : "none";
+function pfSmall(url) { return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 64; c.getContext("2d").drawImage(img, 0, 0, 64, 64); res(c.toDataURL("image/jpeg", .7)); }; img.onerror = () => res(null); img.src = url; }); }
+let PF_SYNC = null;   // the account whose server picture was read this session (nothing is sent before that)
+async function pfPull() {
+  if (!AUTH || !DB || !DB.live || !S.profile || PF_SYNC === AUTH.sid || pfPull.busy) return; pfPull.busy = true;
+  try { const j = await xCall({ op: "pfp", action: "get" }); if (!j || !j.account) return;
+    const local = S.profile.photo || null, newer = j.at && (!S.pfpAt || Date.parse(j.at) > Date.parse(S.pfpAt));
+    if (newer && pfKey(j.photo) !== pfKey(local)) { if (j.photo) { S.profile.photo = j.photo; S.profile.photoS = await pfSmall(j.photo); } else { delete S.profile.photo; delete S.profile.photoS; } S.pfpK = pfKey(j.photo); S.pfpAt = j.at; save(); renderSide(); renderProfBtn(); }
+    else if (newer || !j.at) { S.pfpK = j.at ? pfKey(j.photo) : "unsent"; S.pfpAt = j.at || S.pfpAt; save(); }
+    PF_SYNC = AUTH.sid; pfPush();
+  } catch (e) {} finally { pfPull.busy = false; }
+}
+async function pfPush() {
+  if (!AUTH || !DB || !DB.live || !S.profile || PF_SYNC !== AUTH.sid || pfPush.busy) return;
+  const ph = S.profile.photo || null, k = pfKey(ph); if (S.pfpK === k) return; pfPush.busy = true;
+  try { const j = await xCall({ op: "pfp", action: "set", photo: ph }); S.pfpK = k; S.pfpAt = j.at; save(); } catch (e) { if (e && e.status === 400) { S.pfpK = k; save(); toast("❌ " + e.message); } } finally { pfPush.busy = false; }
 }
 function uiStyleCard() {   // Settings → Appearance → Interface style, with a small preview of each
   const prev = v => { const w = h("span", { class: "ui-prev ui-prev-" + v, "aria-hidden": "true" }); w.innerHTML = '<i class="s"></i><i class="b"><i></i><i></i><i></i></i>'; return w; };
@@ -3600,7 +3652,7 @@ const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CF
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2" || body.op === "jc" || body.op === "icx" || body.op === "lic") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2" || body.op === "jc" || body.op === "icx" || body.op === "lic" || body.op === "pfp") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
@@ -15755,7 +15807,7 @@ const CTL_TOOLS = [["ctltraffic", "chart", "Traffic", "Page views and visitors f
 const CTL_CARDS = { ctlverify: ["Instructor verification", box => iaAdminCard(box)], ctlschools: ["Schools & licenses", box => instAdminCard(box)], ctlsupport: ["Support requests", box => tkAdminCard(box)] };
 Object.entries(CTL_CARDS).forEach(([v, [t, fn]]) => { VIEWS[v] = function () { document.getElementById("title").textContent = t; if (!CONTROL) { back(); return; } if (!ctlGate()) return; const box = h("div", { id: v + "-box" }); app.appendChild(box); fn(box); }; });
 function ctlSide(side, v) {
-  const brand = h("a", { class: "brand", id: "brand-home", href: "https://chemflip.org/", title: "chemflip.org" }); brand.innerHTML = LOGO_SVG + "<span>Control Center</span>"; side.appendChild(brand);
+  const brand = h("a", { class: "brand", id: "brand-home", href: "https://chemflip.org/", title: "chemflip.org" }); brand.innerHTML = LOGO_SVG + "<span>Control Center</span>"; side.appendChild(brand); if (S.profile) side.appendChild(profileBlock(null));
   if (!ctlOk()) return;
   const g = h("div", { class: "grp" }), to = (view) => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view }); render(); window.scrollTo(0, 0); });
   g.appendChild(navItem("ctl-home", "home", "Overview", to("home"), { on: v === "home" }));
@@ -15783,7 +15835,7 @@ function ctlHome() {
    Automatic upkeep: every build embeds a fresh scan of the code (tools/inv_scan.py → INV_SCAN); opening this page sends it
    to the server, which records what changed (new services, server functions, storage, migrations, versions) and saves a
    report version. A daily server job (pg_cron cf-s-inventory) checks every service and emails renewal reminders. */
-const INV_SCAN = {"at":"2026-12-01T05:25:49Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"83d89029aaabb9ab","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261225000000_owner_sessions","migrations":57,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","cf","cf-s","cf-x","inventory.js","manual.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
+const INV_SCAN = {"at":"2026-12-01T06:09:25Z","buckets":["app-content","class-resources","hw-uploads","instructor-evidence","lab-reports","step-work"],"fp":"27913aeacd11a09b","functions":["cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay","cf-s","cf-x","chemflip-pay","lti"],"last_migration":"20261226000000_profile_photo","migrations":58,"services":["canvas","github-pages","gmail-api","googledns","gworkspace","instagram","msstore","paypal","pgcron","resend","stripe","supabase","supabase-auth","supabase-storage"],"tools":{"android-gradle":true,"docx-builder":true,"electron":true,"electron-builder":true,"msix":true,"pdf-builder":true,"pptx-builder":true,"xcode":true,"xlsx-builder":true},"used_in":{"canvas":["inventory.js","lti"],"github-pages":["20261223000000_system_inventory.sql","cf-s","inventory.js","manual.js"],"gmail-api":["cf-biz"],"googledns":["cf-biz","cf-s","inventory.js"],"gworkspace":["cf-biz"],"instagram":["inventory.js","site_build.py"],"msstore":["canvas.js","cf-s","inventory.js","lti","site_build.py","template3.html"],"paypal":["cf-pay","cf-s","inventory.js"],"pgcron":["20261202000000_notifications.sql","20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","cf","cf-s","cf-x","inventory.js","manual.js"],"resend":["cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x"],"stripe":["cf-pay","cf-s"],"supabase":["20261202000100_notifications_schedule.sql","20261204000000_keep_warm.sql","20261207000000_keep_warm_all.sql","20261208000100_keep_warm_cfx.sql","20261208000300_grades_alerts_cron.sql","20261223000100_inventory_cron.sql","cf","cf-auth","cf-biz","cf-m","cf-n","cf-pay"],"supabase-auth":["canvas.js","cf","cf-auth","cf-biz","cf-n","cf-pay","cf-s","cf-x","template3.html"],"supabase-storage":["cf","cf-m","cf-x","template3.html"]},"versions":{"android":"5.0.0","ios":"5.0.0","msix":"5.0.0.0","windows":"5.0.0"}};
 const INV_SEC = [["overview", "Complete System Overview"], ["apps", "All Connected Applications"], ["web", "All Websites and Domains"], ["accounts", "Accounts and Login Information"], ["money", "Subscriptions and Expenses"],
   ["hosting", "Hosting and Databases"], ["apis", "APIs and Integrations"], ["stores", "Application Stores"], ["dev", "Development Tools"], ["security", "Security and Credentials"], ["health", "System Health"],
   ["deps", "Dependencies and Connections"], ["report", "Complete System Report"], ["history", "Change History"]];
@@ -16676,11 +16728,13 @@ const MANUAL = [
     "Students join classes with a class code; one class per subject. Class work stays reachable even when a subject's study content is locked, so instructors can assign work to any enrolled student."]],
   ["interface", "Interface style: Modern and Classic", [
     "Everyone can choose Modern (the original ChemFlip design, the default for every existing user) or Classic (a traditional academic layout: light sidebar grouped under plain headings, plain top bar, square cards and buttons, no page banners, gradients or animation).",
-    "Switch in Settings → Appearance → Interface style (with a preview of each) or with one click in the Profile menu at the top right (in both styles, and on the wide-screen instructor bar's account menu). Both places show the same choice.",
+    "Switch in Settings → Appearance → Interface style (with a preview of each) or with one click in the profile menu (in both styles). Both places show the same choice.",
+    "Profile area: at the top of the left navigation, above the course selector and My Courses, in Modern and Classic: a round picture (or the person's initials when there is none), the name, the role (Student, Instructor, or Owner in the Control Center and for the owner account) and a My Profile button. Clicking the picture or name opens the profile menu: My Profile, Edit Profile, Modern / Classic, Account Settings and Log Out (Control Center: Modern / Classic and Lock). On phones and small tablets, where the sidebar isn't shown, the Profile button in the top bar opens the same menu; the wide-screen instructor bar's account button does too.",
+    "Profile pictures: upload (file or camera), replace or remove under Edit Profile. The picture is cropped square to 240 × 240 and saved to the account on the server (accounts.photo, at most 80,000 characters, images only, checked by the database and by cf-s), so it appears on every device the person signs in to; removing it removes it everywhere.",
     "Switching only restyles the page and redraws the menus: the open page is not reloaded, so typed answers and unsaved forms stay, and nobody is signed out. The choice is saved to the account (S.ui) and follows the user to other devices. It never changes the role, subscriptions or subject access; Classic uses exactly the same pages, data and server checks.",
     "Classic navigation. Instructors: Overview (Dashboard, Chemistry Subjects, My Courses, Class Sections), Teaching (Course Materials, Homework, Quizzes, Exams, Lab Reports, Lecture Slides, Question Bank, Reference tables), Class activities (Class Marathon, Classroom Games, Announcements, Calendar, Group Discussions, Messages), Management (Students & Groups, Grading, Reports & Analytics, Canvas Sync), Account. Students: Overview, Study (Flashcards, Practice Questions, Practice Quiz, Mock Exams, Review mistakes, Bookmarks, Games), My work (Progress & Reports, Calendar, Messages), Account.",
     "UI review (2026-11-30): one name per page. Homework (was also Assignments & Homework Builder / Assignments), Quizzes, Exams and Quizzes & Exams (were Quiz / Exam / Exam & Quiz Builder), Lecture Slides (was also PowerPoint Builder), Course Materials (was also Resources), Classroom Games (was also Classroom Activities / Live Board), Grading and Reports & Analytics, Class Sections (was My Classes, titled Instructor dashboard). Removed: the duplicate Homework button in Teaching tools and the instructor Code Creator card in Settings (it no longer worked). The Control Center's Instructor approvals page no longer repeats the Overview, Business Email, Support, Instructor verification and Schools pages. No feature, data or permission was removed. Full table: project document ChemFlip-UI-Review-Classic-Mode.",
-    "Tests: verify_classic (41 checks: Modern unchanged pixel-for-pixel in computed styles, switching from both places, unsaved work kept, saved and restored, role and subject access unchanged, Classic navigation for students and instructors, Control Center, accessibility in light and dark, phone width)."]],
+    "Tests: verify_profile (40 checks: placement above the courses, initials, roles, menu items and order, upload, replace, remove, saved to the account and shown on a second device, removal followed by a third sign-in, Log Out, Modern and Classic, tablet and phone, Control Center, accessibility in light and dark) and verify_classic (41 checks: Modern unchanged pixel-for-pixel in computed styles, switching from both places, unsaved work kept, saved and restored, role and subject access unchanged, Classic navigation for students and instructors, Control Center, accessibility in light and dark, phone width)."]],
   ["privacy", "Privacy and security", [
     "Traffic counts store no IP addresses, names or cookies (a random visitor number kept 30 days on the device). Passwords are hashed; app sessions are one device at a time. Secrets live in Supabase secrets or a private schema readable only by the server.",
     "Owner-only data (inventory, licenses, history) has no API access for anyone else, and the server checks the emailed-code session on every request."]],
@@ -16689,6 +16743,7 @@ const MANUAL = [
     "If the site is down: check System Health in the inventory, GitHub Pages status and the DNS records at Namecheap. If the server misbehaves: Supabase → Edge Functions → Logs.",
     "Restore the database by following the project document ChemFlip-Backup-Restore (restore drill passed 2026-11-29 on the test copy). Restore code by cloning chemflip/chemflip-source."]],
   ["changes", "Change log", [
+    "2026-11-30 (night): Profile area at the top of the left navigation with picture or initials, name, role and the profile menu (My Profile, Edit Profile, Modern / Classic, Account Settings, Log Out); profile pictures saved to the account (migration 20261226000000_profile_photo, cf-s pfp).",
     "2026-11-30 (evening): Interface style: Modern and Classic, switch in Settings and the Profile menu; UI review (one name per page, duplicate and broken options removed); fixes: instructor account button covered by the search button on 1440–1680 px screens, chart labels too faint in dark mode.",
     "2026-11-30: Licenses & access (owner-only codes, Subject Access Matrix, direct grants, analytics, history); subject locks for students (free chapters removed; the 7-day trial stays); My Chemistry Access; owner session switching between the app and the Control Center; System Inventory; Control Center tools open the administrator versions; Settings has no administrator cards; Chemistry Subjects → Courses → Sections; Homework Options menu."]]];
 VIEWS.ctlmanual = function () {
