@@ -9268,7 +9268,7 @@ function renderAuth() {
     u.addEventListener("input", showPk); showPk();
     box.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
     box.appendChild(h("div", { class: "authlinks" }, h("button", { class: "linkbtn", id: "auth-forgot", onclick: () => { AUTHV.screen = "forgot"; AUTHV.msg = ""; AUTHV.data = { who: u.value.trim() }; render(); } }, "Forgot your password?"),
-      h("button", { class: "linkbtn", id: "auth-new", onclick: () => { AUTHV.screen = "signup"; AUTHV.msg = ""; AUTHV.data = {}; render(); } }, "New to ChemFlip? Create an account")));
+      CONTROL ? h("p", { class: "muted", id: "auth-ctl" }, "ChemFlip Control Center: for the administrator only.") : h("button", { class: "linkbtn", id: "auth-new", onclick: () => { AUTHV.screen = "signup"; AUTHV.msg = ""; AUTHV.data = {}; render(); } }, "New to ChemFlip? Create an account")));
     if (LEG.sid && !last) box.appendChild(h("p", { class: "muted", id: "auth-keep", style: "font-size:13px" }, "Used ChemFlip on this device before? Create an account here and your progress, classes and grades stay with you."));
   } else if (sc === "signup") {
     const d = AUTHV.data;
