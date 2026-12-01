@@ -604,6 +604,30 @@ header.top{background:var(--side)}
 .sh2-sf{display:flex;gap:10px;align-items:center;padding:6px 10px}.sh2-sf+.sh2-sf{border-left:1px solid rgba(124,58,237,.15)}.sh2-si{color:#6D28D9;flex:0 0 30px}.sh2-sf b{display:block;font-size:14.5px;color:#1E1442}.sh2-sf span{font-size:12.5px;color:#3D3566}
 @media (max-width:700px){.sh2-sf+.sh2-sf{border-left:0}}
 [data-theme=dark] .sh2-strip{background:#241B40}[data-theme=dark] .sh2-sf b,[data-theme=dark] .sh2-sf span{color:#EEE8FF}[data-theme=dark] .sh2-course{color:#1A1A2E}
+/* 6.0 option menus */
+.optm{display:inline-flex;flex-direction:column;align-items:stretch;max-width:100%;position:relative}.optm-btn{display:inline-flex;align-items:center;gap:8px;font-weight:700}.optm-car{font-size:11px;transition:transform .15s}.optm-btn[aria-expanded=true] .optm-car{transform:rotate(180deg)}
+.optm-panel{margin-top:6px;width:min(440px,calc(100vw - 32px));background:var(--card);border:1px solid var(--hair);border-radius:14px;box-shadow:0 10px 28px rgba(20,10,50,.14);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:5}
+.optm-panel[hidden]{display:none}.optm-gt{font-size:12.5px;font-weight:800;color:var(--grey);padding:8px 10px 4px}.optm-it{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 10px;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}
+.optm-it:hover,.optm-it:focus{background:#F3EEFF;outline:none}.optm-it:focus-visible{outline:3px solid #7C3AED;outline-offset:-3px}.optm-ic{font-size:18px;line-height:1.2;flex:0 0 24px;text-align:center}.optm-tx{display:flex;flex-direction:column}.optm-tx b{font-size:14.5px}.optm-tx small{color:var(--grey);font-size:12.5px;line-height:1.3}
+[data-theme=dark] .optm-it:hover,[data-theme=dark] .optm-it:focus{background:rgba(255,255,255,.08)}#asg-list>div:first-child{flex-wrap:wrap;gap:8px;align-items:flex-start!important}
+/* 6.0 Chemistry Subjects -> Courses -> Sections */
+.ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}.ic-dim .ic-subj{opacity:.85}
+.ic-subj{background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.ic-sh{display:flex;align-items:center;gap:10px}.ic-sh h3{margin:0;font-size:18px;flex:1}.ic-se{font-size:26px}
+.ic-sd{margin:0;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ic-nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0}.ic-nums div{background:var(--bg);border-radius:10px;padding:6px;text-align:center}.ic-nums dt{font-size:11.5px;color:var(--grey);line-height:1.2}.ic-nums dd{margin:2px 0 0;font-weight:800;font-size:17px}
+@media (max-width:420px){.ic-nums{grid-template-columns:repeat(3,1fr)}}
+.ic-big{font-size:17px;min-height:48px;padding:0 22px}.ic-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.ic-fs{border:1px solid var(--hair);margin:0 0 14px}.ic-fs legend{font-weight:800;color:var(--navy);padding:0 6px}.ic-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}.ic-f{display:flex;flex-direction:column;gap:3px}.ic-f.wide{grid-column:1/-1}.ic-f .field{margin:0}
+.ic-fixed{padding:10px 12px;border-radius:10px;background:var(--bg);font-weight:600}.ic-togs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.ic-tog{display:flex;gap:8px;align-items:center}
+.ic-err{color:var(--bad);font-weight:600;min-height:1em}[aria-invalid=true]{border-color:var(--bad)!important}
+.ic-chero{padding:18px 22px;border-radius:18px;background:linear-gradient(105deg,#FBF9FF,#EFE7FF);border:1px solid #E6DDFB;margin:0 0 12px;color:#1E1442}.ic-chero h2{margin:2px 0;color:#1E1442}.ic-cmeta{color:#3D3566;font-weight:600}.ic-chips{display:flex;gap:6px;margin-top:8px}
+[data-theme=dark] .ic-chero{background:linear-gradient(105deg,#2A1F4D,#3A2A6B);border-color:#4B3B80}[data-theme=dark] .ic-chero h2,[data-theme=dark] .ic-cmeta{color:#F4F0FF}
+.ic-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px 0 8px;margin:0 0 10px;border-bottom:1px solid var(--hair)}.ic-tab{flex:0 0 auto;border:0;background:none;font:inherit;font-weight:600;font-size:14px;padding:8px 12px;border-radius:10px;color:var(--ink);cursor:pointer;white-space:nowrap}.ic-tab.on{background:#7C3AED;color:#fff}.ic-tab:focus-visible{outline:3px solid #7C3AED;outline-offset:1px}
+.ic-qa{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.ic-sec h3{margin:0}.ic-methods{margin:6px 0 0;padding-left:20px}.ic-methods li{margin:4px 0}
+.ic-chlist{list-style:none;padding:0;margin:8px 0}.ic-chi{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;margin:6px 0;background:var(--card)}.ic-chi.off{opacity:.7}.ic-cht{flex:1 1 260px;display:flex;align-items:center;gap:6px}.ic-chx{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px}.ic-chm{display:flex;gap:4px}
+.ic-mat h3{margin:0;font-size:17px}.ic-dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}.ic-dl dt{font-weight:700}.ic-dl dd{margin:0}.box.ic-wide{max-width:720px}
+.ix-schips{display:flex;flex-wrap:wrap;gap:8px}.ix-schip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #D8CCF6;background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer}.ix-schip:hover{background:#F5F0FF}.ix-schip small{background:#7C3AED;color:#fff;border-radius:999px;padding:0 7px;font-weight:800}.ix-schip small:empty{display:none}.ix-schip:focus-visible{outline:3px solid #7C3AED;outline-offset:2px}
+[data-theme=dark] .ix-schip{background:#211C36;color:#F4F0FF;border-color:#5B4B90}[data-theme=dark] .ix-schip:hover{background:#2E2650}
 /* 6.0 Control Center (control.chemflip.org) */
 body.ctl #musicbtn,body.ctl #sfxbtn,body.ctl #plan,body.ctl #addcoursebtn{display:none!important}
 .ctl-hero{display:flex;gap:16px;align-items:center;padding:18px 22px;border-radius:18px;background:linear-gradient(105deg,#0E2841,#156082);color:#fff;margin:0 0 14px}.ctl-hero h2{margin:0;color:#fff;font-size:26px}.ctl-hero p{margin:4px 0 0;color:#DDE8F0}.ctl-hl svg{display:block}
@@ -940,7 +964,7 @@ document.addEventListener("keydown", e => {
 });
 function cur() { return stack[stack.length - 1]; }
 function bottom(btns) { const bb = document.getElementById("bb"), bin = document.getElementById("bbin"); bin.innerHTML = ""; if (!btns || !btns.length) { bb.style.display = "none"; return; } btns.forEach(b => bin.appendChild(b)); bb.style.display = "block"; }
-const VIEW_TITLES = { iapply: "Instructor application", notices: "Notifications", activity: "Student activity", flash: "Flashcards", practice: "Practice Questions", bulkacc: "Student accounts", accom: "Student accommodations", ctestedit: "Edit class quiz", classfiles: "Student files and privacy", admin: "Administrator", gradebook: "Gradebook", labinbox: "Lab report inbox", examexport: "Print / export", labscan: "Lab report", labedit: "Lab report", canvasInt: "Canvas Integration Settings", canvasSetup: "Canvas class", canvasAdmin: "School settings", quest: "Chemistry Quest", qsubjects: "Subjects", qlevels: "Levels", qplay: "Challenge", qrace: "Reaction Race", qracing: "Reaction Race", qshop: "Lab shop", qach: "Achievements", qboard: "Leaderboard", qsettings: "Settings", qarrange: "Arrange", features: "Features", mechtut: "Tutorial", games: "Games", gjoin: "Join a game", ghostsetup: "New game", ghost: "Live game", gplay: "Game", gteam: "Pick a team", gduel: "Duel", arcade: "Arcade", owner: "Owner tools", schools: "Compare schools", privacy: "Privacy policy", teach: "Instructor dashboard", student: "Student", classes: "My class", cls: "Class", ctest: "Class quiz", newtest: "New class quiz", drills: "Drills", about: "About", chapter: "Chapter", quiz: "Practice", draw: "Structure editor", asggrade: "Grade", results: "Results", exam: "Practice quiz", premium: "Premium", ref: "Reference", settings: "Settings", profile: "My profile", mechs: "Mechanisms", mech: "Mechanism", onboard: "Welcome" };
+const VIEW_TITLES = { subjects: "Chemistry Subjects", subject: "Subject", icourses: "My Courses", icourse: "Course", icedit: "Course", ctltraffic: "Traffic", iapply: "Instructor application", notices: "Notifications", activity: "Student activity", flash: "Flashcards", practice: "Practice Questions", bulkacc: "Student accounts", accom: "Student accommodations", ctestedit: "Edit class quiz", classfiles: "Student files and privacy", admin: "Administrator", gradebook: "Gradebook", labinbox: "Lab report inbox", examexport: "Print / export", labscan: "Lab report", labedit: "Lab report", canvasInt: "Canvas Integration Settings", canvasSetup: "Canvas class", canvasAdmin: "School settings", quest: "Chemistry Quest", qsubjects: "Subjects", qlevels: "Levels", qplay: "Challenge", qrace: "Reaction Race", qracing: "Reaction Race", qshop: "Lab shop", qach: "Achievements", qboard: "Leaderboard", qsettings: "Settings", qarrange: "Arrange", features: "Features", mechtut: "Tutorial", games: "Games", gjoin: "Join a game", ghostsetup: "New game", ghost: "Live game", gplay: "Game", gteam: "Pick a team", gduel: "Duel", arcade: "Arcade", owner: "Owner tools", schools: "Compare schools", privacy: "Privacy policy", teach: "Instructor dashboard", student: "Student", classes: "My class", cls: "Class", ctest: "Class quiz", newtest: "New class quiz", drills: "Drills", about: "About", chapter: "Chapter", quiz: "Practice", draw: "Structure editor", asggrade: "Grade", results: "Results", exam: "Practice quiz", premium: "Premium", ref: "Reference", settings: "Settings", profile: "My profile", mechs: "Mechanisms", mech: "Mechanism", onboard: "Welcome" };
 let RENDER_N = 0, RENDER_AT = 0, LAST_INPUT = 0;
 ["pointerdown", "keydown"].forEach(t => document.addEventListener(t, () => { LAST_INPUT = performance.now(); }, true));
 function render() {
@@ -1045,7 +1069,9 @@ function renderSide() {
     grStart();
     // 6.0 (Dr. Mo's picture, 2026-11-30): eight main items; everything else stays one click away under "More tools"
     g1.appendChild(navItem("home", "home", "Instructor Dashboard", reset("home"), { on: v === "home" }));
-    g1.appendChild(navItem("teach", "teach", "My Courses", reset("teach"), { on: ["teach", "cls", "newtest", "ctest", "student"].includes(v) }));
+    g1.appendChild(navItem("subjects", "flask", "Chemistry Subjects", reset("subjects"), { on: v === "subjects" || v === "subject" }));
+    g1.appendChild(navItem("icourses", "book", "My Courses", reset("icourses"), { on: ["icourses", "icourse", "icedit"].includes(v) }));
+    g1.appendChild(navItem("teach", "teach", "My Classes", reset("teach"), { on: ["teach", "cls", "newtest", "ctest", "student"].includes(v) }));
     g1.appendChild(navItem("qbank", "layers", "Question Bank", reset("qbank"), { on: v === "qbank" || v === "myq" || v === "myqedit" }));
     g1.appendChild(navItem("activity", "users", "Students & Groups", reset("activity"), { on: v === "activity" }));
     g1.appendChild(navItem("grades", "chart", "Grading & Reports", () => reset("grades", { tab: VIEWS.grades.tab && VIEWS.grades.tab !== "stats" ? VIEWS.grades.tab : "review" })(), { on: ["grades", "gradebook", "asggrade"].includes(v), count: S.grBadge || "", hot: !!S.grBadge }));
@@ -1059,16 +1085,17 @@ function renderSide() {
     const g2 = h("div", { class: "grp ix-more", id: "nav-more-list", hidden: open ? null : "" });
     side.appendChild(h("button", { class: "nv ix-morebtn", id: "nav-more", "aria-expanded": String(open), "aria-controls": "nav-more-list", onclick: () => { S.navMore = !open; save(); renderSide(); const b = document.getElementById("nav-more"); if (b) b.focus(); } },
       ico("grid", 18), h("span", {}, "More tools"), !open && unread ? h("span", { class: "cnt hot" }, String(unread)) : null, h("span", { class: "ix-mchev", "aria-hidden": "true" }, open ? "▴" : "▾")));
-    g2.appendChild(navItem("acts-asg", "pen", "Homework", reset("acts", { kind: "assignment" }), { on: ak === "assignment" }));
-    g2.appendChild(navItem("acts-quiz", "exam", "Quizzes", reset("acts", { kind: "quiz" }), { on: ak === "quiz" }));
-    g2.appendChild(navItem("acts-exam", "clip", "Exams", reset("acts", { kind: "exam" }), { on: ak === "exam" || ak === "qe" }));
+    g2.appendChild(navItem("acts-asg", "pen", "Assignments & Homework Builder", reset("acts", { kind: "assignment" }), { on: ak === "assignment" }));
+    g2.appendChild(navItem("acts-quiz", "exam", "Quiz Builder", reset("acts", { kind: "quiz" }), { on: ak === "quiz" }));
+    g2.appendChild(navItem("acts-exam", "clip", "Exam Builder", reset("acts", { kind: "exam" }), { on: ak === "exam" || ak === "qe" }));
     g2.appendChild(navItem("acts-lab", "flask", "Lab Reports", reset("acts", { kind: "lab" }), { on: ak === "lab" }));
-    g2.appendChild(navItem("lb", "game", "LB — Live Board", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
+    g2.appendChild(navItem("ann", "megaphone", "Announcements", () => guardLeave(() => { stack = [{ view: "home" }]; ixNotify(); }), { on: false }));
+    g2.appendChild(navItem("lb", "game", "Classroom Games (Live Board)", reset("games"), { on: PLAY_VIEWS.has(v) && v !== "features" && v !== "onboard" }));
     g2.appendChild(navItem("calendar", "cal", "Calendar", reset("calendar"), { on: v === "calendar" }));
-    g2.appendChild(navItem("reports", "chart", "Reports", reset("grades", { tab: "stats" }), { on: v === "grades" && VIEWS.grades.tab === "stats" }));
+    g2.appendChild(navItem("reports", "chart", "Student Analytics", reset("grades", { tab: "stats" }), { on: v === "grades" && VIEWS.grades.tab === "stats" }));
     g2.appendChild(navItem("notices", "bell", "Notifications", reset("notices"), { on: v === "notices", count: ntUnread() || "", hot: !!ntUnread() }));
     g2.appendChild(navItem("mygroup", "users", "Group Discussions", reset("mygroup"), { on: v === "mygroup" }));
-    g2.appendChild(navItem("slides", "monitor", "Lecture Slides", reset("slides"), { on: v === "slides" || v === "slideedit" }));
+    g2.appendChild(navItem("slides", "monitor", "PowerPoint Builder", reset("slides"), { on: v === "slides" || v === "slideedit" }));
     g2.appendChild(navItem("msgs", "msg", "Messages", reset("msgs"), { on: v === "msgs", count: S.msgUnread || "", hot: !!S.msgUnread })); msgPoll();
     g2.appendChild(navItem("mara", "trophy", "Class Marathon", reset("mara"), { on: v === "mara" }));
     g2.appendChild(navItem("ref", "calc", "Reference tables", reset("ref"), { on: v === "ref" }));
@@ -1140,7 +1167,7 @@ function renderTopNav() {
   document.body.classList.toggle("tnav", on); if (!on) return;
   const v = cur().view, st = v === "grades" && VIEWS.grades.tab === "stats";
   const top = (view, arg) => () => guardLeave(() => { stack = [{ view: "home" }]; if (view !== "home") stack.push({ view, arg }); render(); window.scrollTo(0, 0); });
-  [["home", "home", "Home", top("home"), v === "home"], ["teach", "teach", "My Courses", top("teach"), ["teach", "cls"].includes(v)], ["qbank", "layers", "Question Bank", top("qbank"), v === "qbank"],
+  [["home", "home", "Home", top("home"), v === "home"], ["subjects", "flask", "Subjects", top("subjects"), v === "subjects" || v === "subject"], ["icourses", "book", "My Courses", top("icourses"), ["icourses", "icourse", "icedit"].includes(v)], ["qbank", "layers", "Question Bank", top("qbank"), v === "qbank"],
    ["activity", "users", "Students", top("activity"), v === "activity"], ["reports", "chart", "Reports", top("grades", { tab: "stats" }), st], ["tools", "grid", "Tools", ixToolsSheet, false]].forEach(([id, ic, t, fn, cur0]) =>
     nav.appendChild(h("button", { class: "tn" + (cur0 ? " on" : ""), id: "tn-" + id, "aria-current": cur0 ? "page" : null, onclick: fn }, ico(ic, 18), h("span", {}, t))));
   const p = S.profile, nm = greetName(p.name) || "Me";
@@ -3456,7 +3483,7 @@ const CFM_OPS = new Set(["msg", "res", "grp", "mara", "qc", "offl", "work"]), CF
 async function xCall(body) {
   if (!DB || !DB.live || !CFG.sb || !CFG.sb.url) throw new Error("This needs ChemFlip's online service.");
   await signedIn();
-  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2" || body.op === "jc") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
+  let r; try { r = await fnFetch(CFG.sb.url.replace(/\/$/, "") + "/functions/v1/" + (CFM_OPS.has(body.op) ? "cf-m" : (body.op === "shell" || body.op === "admin2" || body.op === "jc" || body.op === "icx") ? "cf-s" : CFN_OPS.has(body.op) ? "cf-n" : "cf-x"), { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.sb.key, "x-cf-sid": sid(), "x-cf-key": devKey() }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error("ChemFlip couldn't reach the internet. Check your connection and try again."); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || "Something went wrong (" + r.status + "). Nothing was changed; please try again."); e.status = r.status; throw e; }
@@ -11173,7 +11200,7 @@ function ixMenu(btn, items) {
   const out = e => { if (!m.contains(e.target) && e.target !== btn && !btn.contains(e.target)) shut(); };
   items.filter(Boolean).forEach(([id, label, fn]) => m.appendChild(h("button", { role: "menuitem", id, class: "ixmi", onclick: () => { shut(); fn(); } }, label)));
   m.onkeydown = e => { const L = [...m.querySelectorAll(".ixmi")], i = L.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); shut(true); } else if (e.key === "ArrowDown") { e.preventDefault(); L[(i + 1) % L.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); L[(i - 1 + L.length) % L.length].focus(); } else if (e.key === "Tab") shut(); };
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(true); } else if (e.key === "ArrowDown") { e.preventDefault(); L[(i + 1) % L.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); L[(i - 1 + L.length) % L.length].focus(); } else if (e.key === "Tab") shut(); };
   const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + window.scrollY + 4) + "px"; m.style.left = Math.max(8, Math.min(window.innerWidth - 220, r.left + window.scrollX)) + "px";
   document.body.appendChild(m); btn.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", out, true);
   const f = m.querySelector(".ixmi"); if (f) f.focus();
@@ -11211,13 +11238,18 @@ VIEWS.ihome = function () {
     if (v) sv[key] = v; const sub = desc ? h("span", { class: "ix-sd" }, desc) : h("span", { class: "ix-sl", id: "ih-sl-" + key }, label);
     stats.appendChild(h("button", { class: "ix-stat", id: "ix-st-" + id, style: "--bg:" + IX_TONE[tone][0] + ";--fg:" + IX_TONE[tone][1], onclick },
       h("span", { class: "ix-si", "aria-hidden": "true" }, ico(icon, 26)), h("span", { class: "ix-stx" }, h("span", { class: "ix-stt" }, title), v, sub), h("span", { class: "ix-go", "aria-hidden": "true" }, "›"))); };
-  stat("courses", "classes", "book", "violet", "My Courses", "Active Courses", () => go("teach"));
+  stat("courses", "classes", "book", "violet", "My Courses", "Active Courses", () => go("icourses"));
   stat("students", "students", "users", "blue", "My Students", "Total Enrolled", () => go("activity"));
   stat("notify", "notify", "megaphone", "peach", "Notify Students", "", ixNotify, "Send announcements, updates, and reminders (to one or multiple courses)");
   stat("avg", "avg", "chart", "green", "Class Performance", "Avg. Class Score", () => go("grades", { tab: "stats" }));
   stat("attn", "review", "alert", "rose", "Needs Attention", "Items to Review", () => { const e = document.getElementById("ih-attn"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); const b = e.querySelector("button.ihli"); if (b) b.focus({ preventScroll: true }); } });
   sv.classes.textContent = String(list.length);
   mainCol.appendChild(stats);
+  // chemistry subjects first: subject -> my courses -> sections
+  const subjStrip = h("section", { class: "ix-card", id: "ix-subjects", "aria-labelledby": "ix-subjects-t" }, h("div", { class: "ix-ph" }, h("h3", { id: "ix-subjects-t" }, ico("flask", 20), " Chemistry Subjects"), h("button", { class: "linkbtn", id: "ix-subj-all", onclick: () => go("subjects") }, "Manage subjects ›")),
+    h("div", { class: "ix-schips", id: "ix-schips" }, ...IC_SUBJECTS.filter(s => (icSubjState(s.id) || "active") === "active").map(s => h("button", { class: "ix-schip", id: "ix-sc-" + s.id, onclick: () => go("subject", s.id) }, h("span", { "aria-hidden": "true" }, s.emoji), h("span", {}, s.name), h("small", { id: "ix-scn-" + s.id }, IC.list ? (icCourses(s.id).filter(c => !c.removed_at && !icArch(c)).length || "") + "" : "")))));
+  mainCol.appendChild(subjStrip);
+  if (!IC.list && DB && DB.live && isTeacher()) icLoad().then(() => { if (cur().view === "home" && document.getElementById("ix-schips")) IC_SUBJECTS.forEach(s => { const e = document.getElementById("ix-scn-" + s.id); if (e) e.textContent = String(icCourses(s.id).filter(c => !c.removed_at && !icArch(c)).length || ""); }); }).catch(() => {});
   // nine teaching tools
   const g = h("div", { class: "dash tools ix-tools", id: "inst-dash", role: "group", "aria-label": "Teaching tools" });
   IX_TOOLS.forEach(([id, icon, title, sub, tone, fn]) => { const c = dashCard(id, icon, title, sub, fn); c.style.setProperty("--bg", IX_TONE[tone][0]); c.style.setProperty("--fg", IX_TONE[tone][1]); g.appendChild(c); });
@@ -11460,6 +11492,7 @@ VIEWS.mycourses = function () {
     if (!ks.length) { list.appendChild(h("p", { class: "muted", id: "mc-none" }, "You haven't joined a class yet. Ask your instructor for the 6-character class code.")); return; }
     ks.forEach(k => list.appendChild(shellCard(k, () => open(k), true)));
     shellsLoad(ks.map(k => k.code)).then(() => list.querySelectorAll(".cshell[data-code]").forEach(el => shellPaint(el, el.dataset.code)));
+    icStuLoad(ks.map(k => k.code)).then(() => ks.forEach(k => { const t = icStuLine(k.code), el = list.querySelector('.cshell[data-code="' + k.code + '"]'); if (!t || !el || el.querySelector(".ic-stuline")) return; (el.querySelector(".shell-body") || el).appendChild(h("span", { class: "meta ic-stuline", id: "ic-stu-" + k.code }, t)); }));
   });
   const ss = h("div", { class: "card", id: "mc-self" }, h("b", {}, "Self-study"), h("div", { class: "muted", style: "margin:4px 0 8px" }, "Chemistry subjects you study on your own. Your progress in each is kept."));
   const sg = h("div", { class: "shells", id: "mc-self-list" });
@@ -11517,7 +11550,7 @@ function subjMastery(id) {   // correct answers out of every question in the sub
 function sh2Courses(classes) {   // joined classes, then self-study subjects not already covered by a class
   const used = new Set(), out = [];
   (classes || []).forEach(k => { const sub = k.course && CFG.courses.some(c => c.id === k.course) ? k.course : stuClassSubject(k.code) || course().id; used.add(sub); const s = CFG.courses.find(c => c.id === sub);
-    out.push({ key: "c-" + k.code, cls: k, sub, title: shellOf(k.code).label || k.name, line: s ? s.name : "Class" }); });
+    const ic = ICS.info[k.code] && ICS.info[k.code].course; out.push({ key: "c-" + k.code, cls: k, sub, title: ic ? (ic.code ? ic.code + " — " : "") + ic.name : shellOf(k.code).label || k.name, line: ic ? [ICS.info[k.code].teacher, [ic.term, ic.year].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || (s ? s.name : "Class") : s ? s.name : "Class" }); });
   stuSubjects().filter(id => !used.has(id)).forEach(id => { const s = CFG.courses.find(c => c.id === id); if (s) out.push({ key: "s-" + id, cls: null, sub: id, title: s.name, line: "Self-study" }); });
   return out;
 }
@@ -11593,7 +11626,8 @@ function studentHome() {
           h("button", { class: "sh2-play", id: "continue-btn", "aria-label": (s.done ? "Continue " : "Start ") + lc.title, onclick: () => go("chapter", lc.n), html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' })))); }
   };
   draw(S.cls && S.cls.role !== "teacher" ? [{ code: S.cls.code, name: S.cls.name }] : ((S.myCls && S.myCls.list) || []));
-  if (DB && DB.live) myClasses().then(ks => { if (document.body.contains(row)) { draw(ks); shellsLoad(ks.map(k => k.code)).then(() => { if (document.body.contains(row) && ks.some(k => shellOf(k.code).label)) draw(ks); }); } }).catch(() => {});
+  if (DB && DB.live) myClasses().then(ks => { if (document.body.contains(row)) { draw(ks); shellsLoad(ks.map(k => k.code)).then(() => { if (document.body.contains(row) && ks.some(k => shellOf(k.code).label)) draw(ks); });
+    icStuLoad(ks.map(k => k.code)).then(() => { if (document.body.contains(row) && ks.some(k => ICS.info[k.code] && ICS.info[k.code].course)) draw(ks); }); } }).catch(() => {});
   if (!S.dlCache || S.dlCache.who !== "s" || Date.now() - S.dlCache.at > 60e3) loadDeadlines(true).then(() => { upRedraw(); annPopup(); }); else annPopup();
   upStart(); setTimeout(dashApply, 0);
 }
@@ -12870,8 +12904,7 @@ VIEWS.acts = function (arg) {
   if (!isTeacher()) { app.appendChild(h("div", { class: "card", id: "acts-locked" }, h("b", {}, "Instructors only"))); return; }
   if (!DB || !DB.live) { notConnected(); return; }
   app.appendChild(actChips(kind, k => { stack[stack.length - 1] = { view: "acts", arg: { kind: k } }; render(); }, "acts-kind"));
-  if (kind !== "lab") app.appendChild(h("div", { class: "card", id: "acts-up", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("div", { style: "flex:1 1 260px" }, h("b", {}, "📤 Upload homework and hybrid quizzes"), h("div", { class: "muted", style: "font-size:13px" }, "Work done on paper, handed in as photos or a PDF, graded here.")), h("button", { class: "btn sec2 small", id: "acts-up-open", onclick: () => go("uphub") }, "Open")));
-  if (!kind || kind === "assignment") app.appendChild(h("div", { class: "card", id: "acts-step", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("div", { style: "flex:1 1 260px" }, h("b", {}, "🧮 Step-by-step homework"), h("div", { class: "muted", style: "font-size:13px" }, "Show-your-work problems with different numbers for every student, checked step by step.")), h("button", { class: "btn sec2 small", id: "acts-step-open", onclick: () => go("stephub") }, "Open")));
+
   const box = h("div", { id: "acts-box" }, h("div", { class: "card muted" }, "⏳ Loading…")); app.appendChild(box);
   (async () => {
     try { await loadCourses(); } catch (e) {}
@@ -12881,8 +12914,8 @@ VIEWS.acts = function (arg) {
     box.innerHTML = "";
     if (!ks.length) { box.appendChild(h("div", { class: "card", id: "acts-noclass" }, h("b", {}, "No classes yet"), h("p", { class: "muted" }, "Create a class first; then add homework, quizzes, exams and lab reports to it."), h("button", { class: "btn", id: "acts-teach", onclick: () => go("teach") }, "Open Courses"))); return; }
     const cs = h("select", { class: "field", id: "acts-cls", "aria-label": "Class", style: "max-width:320px" }, h("option", { value: "" }, "All classes"), ...ks.map(k => h("option", { value: k.code, selected: F.cls === k.code ? "" : null }, k.name)));
-    const add = h("button", { class: "btn small", id: "acts-new", onclick: () => { const code = F.cls || (ks.length === 1 ? ks[0].code : ""); if (code) go("cls", code); else { toast("Choose the class first."); cs.focus(); } } }, "+ New in a class");
-    box.appendChild(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" }, cs, add));
+    const add = hwMenu("acts-menu", kind || "assignment", F.cls || (ks.length === 1 ? ks[0].code : ""), { list: () => { const l = document.getElementById("acts-list"); if (l) { l.scrollIntoView({ behavior: "smooth" }); const b = l.querySelector("button"); if (b) b.focus({ preventScroll: true }); } } });
+    box.appendChild(h("div", { class: "acts-bar", style: "display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-bottom:8px" }, cs, add));
     const list = h("div", { id: "acts-list" }); box.appendChild(list);
     const paint = () => { list.innerHTML = ""; const L = rows.filter(r => !F.cls || r.k.code === F.cls).sort((x, y) => (Date.parse(y.a.due_at) || 0) - (Date.parse(x.a.due_at) || 0));
       list.appendChild(h("p", { class: "muted", id: "acts-count", style: "font-size:13px" }, L.length + " " + (kind ? ACT_TITLES[kind].toLowerCase() : "activities") + (F.cls ? "" : " across " + ks.length + " class" + (ks.length > 1 ? "es" : ""))));
@@ -12907,7 +12940,7 @@ function teacherAsg(c, done) {
     tzc.appendChild(sel); tzc.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", id: "asg-tz-save", onclick: async () => { try { await asgCall({ action: "tz", class_code: c.code, tz: sel.value }); toast("Time zone saved"); render(); } catch (e) { toast("❌ " + e.message); } } }, j.tz ? "Change time zone" : "Use this time zone")));
     if (!j.tz) tzc.style.borderLeft = "5px solid var(--gold)";
     wrap.appendChild(tzc);
-    const card = h("div", { class: "card", id: "asg-list" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, h("b", {}, "Graded assignments, quizzes and tests"), h("span", { style: "display:flex;gap:6px;flex-wrap:wrap" }, h("button", { class: "btn sec2 small", id: "open-gradebook", onclick: () => go("gradebook", { code: c.code }) }, "📊 Gradebook"), h("button", { class: "btn sec2 small", id: "open-classtools", onclick: () => go("classtools", { code: c.code }) }, "🧰 Class tools"), h("button", { class: "btn sec2 small", id: "asg-new-lab", onclick: () => go("labedit", { code: c.code }) }, "+ Lab report"), h("button", { class: "btn small", id: "asg-new", onclick: () => go("asgedit", { code: c.code }) }, "+ New"))));
+    const card = h("div", { class: "card", id: "asg-list" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, h("b", {}, "Graded assignments, quizzes and tests"), hwMenu("asg-menu", "assignment", c.code, { small: true, ids: { new: "asg-new", lab: "asg-new-lab", gb: "open-gradebook", settings: "open-classtools" }, list: () => { const l = document.getElementById("asg-list"); if (l) l.scrollIntoView({ behavior: "smooth" }); } })));
     if (!j.assignments.length) card.appendChild(h("p", { class: "muted" }, "None yet. Each one has its own open, due and lock dates, time limit, attempts and late policy, and you can extend deadlines for one student, a group or the whole class."));
     const pick = new Set(), bar = h("div", { class: "bulkbar", id: "asg-bulk", style: "display:none", role: "region", "aria-label": "Bulk actions" });
     const drawBar = () => { bar.style.display = pick.size ? "" : "none"; bar.innerHTML = ""; if (!pick.size) return;
@@ -12994,7 +13027,9 @@ VIEWS.asgedit = function (arg) {
     asgCall({ action: "detail", id: arg.id }, { fresh: true }).then(j => { arg.a = j.assignment; arg.submitted = aeSubmitted(j); ASG.tz = j.assignment.tz || ASG.tz; if (cur().arg === arg) render(); })
       .catch(e => { const l = document.getElementById("ae-loading"); if (l) l.textContent = "❌ " + e.message; }); return; }
   const a = arg.a || {}, tz = ASG.tz || localTz();
-  if (!VIEWS.asgedit.f || VIEWS.asgedit.f.key !== (a.id || arg.code)) { VIEWS.asgedit.f = aeForm(a, arg.code); if (!a.id && KIND[arg.kind]) VIEWS.asgedit.f.kind = arg.kind; VIEWS.asgedit.f.orig = aeSnap(VIEWS.asgedit.f); }
+  if (!VIEWS.asgedit.f || VIEWS.asgedit.f.key !== (a.id || arg.code)) { VIEWS.asgedit.f = aeForm(a, arg.code); if (!a.id && KIND[arg.kind]) VIEWS.asgedit.f.kind = arg.kind; VIEWS.asgedit.f.orig = aeSnap(VIEWS.asgedit.f);
+    if (!a.id) { const F0 = VIEWS.asgedit.f, st = { bank: 2, own: 3, import: 3, tpl: 1 }[arg.focus]; if (st) { F0.step = st; F0.all = false; }   // 6.0 Homework Options: open at the chosen step
+      if (arg.auto) { F0.chs = CH().map(ch => ch.n); const pool = []; CH().forEach(ch => cqs(ch).forEach(q => { if (!q.mk) pool.push(q.id); })); F0.n = 10; F0.qids = shuffle(pool).slice(0, 10); F0.step = 2; F0.all = false; } } }
   const F = VIEWS.asgedit.f;
   LEAVE = () => !!VIEWS.asgedit.f && aeSnap(VIEWS.asgedit.f) !== VIEWS.asgedit.f.orig;
   document.getElementById("title").textContent = a.id ? "Edit " + (a.title || "assignment") : "New assignment";
@@ -13107,7 +13142,7 @@ VIEWS.asgedit = function (arg) {
       if (DB && DB.live) box.appendChild(h("button", { class: "btn ghost small", id: "ae-it-" + i + "-keep", onclick: () => { const e = aeCheck({ title: "x", items: [it] }, 3); if (e) { toast(e.replace("Question 1: ", "")); return; } qcSaveItem(it); } }, "📚 Save to my question collections"));
       c.appendChild(box);
     });
-    c.appendChild(h("div", { class: "btnrow", style: "flex-wrap:wrap" }, ...Object.entries(ITYPE).map(([t, lab]) => h("button", { class: "btn sec2 small", id: "ae-add-" + t, onclick: () => { F.items.push(aeNewItem(t, aeNextId(F))); render(); } }, "+ " + lab))));
+    c.appendChild(optMenu("ae-addq", "Add a question", [{ title: "Question type", items: Object.entries(ITYPE).map(([t, lab]) => { const m = lab.match(/^(\S+)\s+(.*)$/) || [0, "➕", lab]; return ["ae-add-" + t, m[1], m[2], null, () => { F.items.push(aeNewItem(t, aeNextId(F))); render(); const L = document.querySelectorAll("[id^=ae-it-][id$=-stem], .ae-item"); } ]; }) }], { small: true }));
     if (DB && DB.live) c.appendChild(qcPickPanel(F));
   });
   sec(4, "Points and partial credit", c => {
@@ -15141,6 +15176,439 @@ function adminPage() {
   }).catch(e => { box.innerHTML = ""; box.appendChild(h("div", { class: "card" }, h("b", {}, "Administrators only"), h("p", { class: "muted" }, e.status === 403 ? "This account isn't an administrator." : e.message))); });
 };
 
+/* ========== 6.0 option menus (Dr. Mo, 2026-11-30): one "Homework Options ▼" button instead of rows of buttons ==========
+   A disclosure: collapsed by default, opens below the button (pushing the page down, so it is never cut off), options listed
+   vertically in labelled groups, closes after a choice, on Escape and on a click outside; arrow keys move between options. */
+function optMenu(id, label, groups, o) {
+  o = o || {};
+  const btn = h("button", { class: "btn optm-btn" + (o.small ? " small" : ""), id, type: "button", "aria-expanded": "false", "aria-controls": id + "-panel" }, label, h("span", { class: "optm-car", "aria-hidden": "true" }, "▼"));
+  const panel = h("div", { class: "optm-panel", id: id + "-panel", hidden: "", role: "group", "aria-label": label });
+  const items = [];
+  groups.filter(g => g && g.items && g.items.some(Boolean)).forEach(g => { const gr = h("div", { class: "optm-grp" }, g.title ? h("div", { class: "optm-gt" }, g.title) : null);
+    g.items.filter(Boolean).forEach(([iid, icon, text, sub, fn]) => { const b = h("button", { type: "button", class: "optm-it", id: iid, onclick: () => { close(); fn(); } }, h("span", { class: "optm-ic", "aria-hidden": "true" }, icon), h("span", { class: "optm-tx" }, h("b", {}, text), sub ? h("small", {}, sub) : null)); items.push(b); gr.appendChild(b); });
+    panel.appendChild(gr); });
+  const wrap = h("div", { class: "optm" + (o.cls ? " " + o.cls : "") }, btn, panel);
+  const out = e => { if (!wrap.contains(e.target)) close(); };
+  function open() { panel.hidden = false; btn.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", out, true); }
+  function close(focus) { if (panel.hidden) return; panel.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", out, true); if (focus) btn.focus(); }
+  btn.onclick = () => panel.hidden ? (open(), items[0] && items[0].focus()) : close();
+  wrap.addEventListener("keydown", e => { if (panel.hidden) return; const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); } else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); } else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); } });
+  wrap._open = open; return wrap;
+}
+function optOpenFor(id) { const e = document.getElementById(id); const w = e && e.closest(".optm"); if (w && w._open) w._open(); return !!w; }   // also used by the automated checks
+// every way to make or manage homework (or a quiz, exam, lab report) in one menu; code = the class, or ask
+function hwMenu(id, kind, code, o) {
+  kind = kind || "assignment"; o = o || {};
+  const word = { assignment: "Homework", quiz: "Quiz", test: "Exam", exam: "Exam", qe: "Quiz or Exam", lab: "Lab Report" }[kind] || "Homework", lw = word.toLowerCase(), k2 = kind === "exam" || kind === "qe" ? "test" : kind;
+  const inCls = fn => () => code ? fn(code) : pickClass(k => fn(k.code)), I = (k) => (o.ids && o.ids[k]) || id + "-" + k;
+  const ed = extra => inCls(c => go("asgedit", Object.assign({ code: c, kind: k2 }, extra)));
+  const lab = kind === "lab";
+  return optMenu(id, word + " Options", [
+    { title: "Create", items: lab ? [[I("newlab"), "🧪", "Create new lab report", "Write the instructions, sections and questions", inCls(c => go("labedit", { code: c }))],
+        [I("up"), "📤", "Paper or photo lab reports", "Students hand in photos or a PDF; you grade them here", () => go("uphub")]] : [
+      [I("new"), "✏️", "Create new " + lw, "Start with a blank " + lw, ed({})],
+      [I("bank"), "📚", "Create " + lw + " from the question bank", "Choose chapters, number of questions and difficulty", ed({ focus: "bank" })],
+      [I("auto"), "⚡", "Generate " + lw + " automatically", "10 mixed questions from all chapters; change anything before publishing", ed({ auto: true })],
+      [I("chap"), "📖", "Select questions by chapter", "Tick the chapters to draw questions from", ed({ focus: "bank" })],
+      [I("topic"), "🔎", "Select questions by topic", "Browse the question bank by topic and save questions to your collections", () => go("qbank")],
+      [I("own"), "📝", "Write your own questions", "Numeric, structure, short answer, multiple choice and more", ed({ focus: "own" })],
+      [I("import"), "📥", "Import questions", "From your question collections", ed({ focus: "import" })],
+      (S.asgTpl || []).length ? [I("tpl"), "📋", "Use a saved template", "Settings and questions from a template you saved", ed({ focus: "tpl" })] : null,
+      kind === "assignment" && code ? [I("lab"), "🧪", "New lab report", "Instructions, sections, questions and a rubric", inCls(c => go("labedit", { code: c }))] : null,
+      kind === "assignment" ? [I("step"), "🧮", "Step-by-step homework", "Show-your-work problems, different numbers for each student", () => go("stephub")] : null,
+      [I("up"), "📤", "Upload paper " + lw + " (photos or PDF)", "Work done on paper, graded here", () => go("uphub")]] },
+    { title: "Manage", items: [
+      [I("edit"), "🗂️", "Edit existing " + lw, "Open the list and choose one", o.list || inCls(c => { CLSTAB = 5; go("cls", c); })],
+      [I("dup"), "📑", "Duplicate previous " + lw, "Copy one to a new date or another class", inCls(c => { CLSTAB = 5; go("cls", c); setTimeout(() => toast("Press Duplicate next to the " + lw + " to copy"), 400); })],
+      [I("assign"), "📣", "Assign " + lw + " to students", "Publish drafts, or several at once", inCls(c => { CLSTAB = 5; go("cls", c); setTimeout(() => toast("Tick the boxes, then Publish; or open one and press Publish"), 400); })],
+      [I("settings"), "⚙️", "Manage " + lw + " settings", "Time zone, late work, accommodations and class tools", inCls(c => go("classtools", { code: c }))],
+      [I("gb"), "📊", "Gradebook", "Scores for this class", inCls(c => go("gradebook", { code: c }))]] }], o);
+}
+
+/* ========== 6.0 instructor dashboard correction (Dr. Mo, 2026-11-30): Chemistry Subject -> Course -> Section ==========
+   Instructors pick one of ChemFlip's nine chemistry subjects, add their own courses under it (CHEM 120 …), add class sections
+   (each section is a ChemFlip class with its own code, roster, work and grades) and choose which official chapters to teach.
+   The official subjects, chapters, topics, questions and decks are never changed: a course only points at them. */
+const IC_SUBJECTS = [["intro", ["intro"]], ["gen", ["gen"]], ["org", ["oall", "o1", "o2"], "Organic Chemistry"], ["inorg", ["inorg"]], ["phys", ["phys"]], ["anal", ["anal"]], ["spec", ["spec"]], ["omet", ["omet"]], ["mech", ["mech"]]]
+  .map(([id, ids, nm]) => { const c = CFG.courses.find(x => x.id === ids[0]) || {}; return { id, ids, name: nm || c.name || id, desc: c.desc || "", emoji: c.emoji || "⚗️" }; }).filter(s => s.ids.some(i => CFG.courses.some(c => c.id === i)));
+const IC = { list: null, at: 0, busy: null };
+const icSubj = id => IC_SUBJECTS.find(s => s.id === id || s.ids.includes(id));
+const icArch = c => c.status === "archived" || !!c.archived_at;
+const icTerm = c => [c.term, c.year].filter(Boolean).join(" · ");
+const icTitle = c => (c.code ? c.code + " — " : "") + c.name;
+async function icCall(body) { if (!DB || !DB.live || !DB.call) throw new Error("Courses need ChemFlip's online service. Connect to the internet and try again."); return xCall(Object.assign({ op: "icx" }, body)); }
+function icLoad(force) {
+  if (!force && IC.list && Date.now() - IC.at < 30e3) return Promise.resolve(IC.list);
+  if (IC.busy) return IC.busy;
+  return IC.busy = icCall({ action: "list" }).then(j => { IC.list = j; IC.at = Date.now(); IC.busy = null; return j; }).catch(e => { IC.busy = null; throw e; });
+}
+function icSubjState(sid) { const r = ((IC.list && IC.list.subjects) || []).find(x => x.subject === sid); return r ? r.state : null; }
+function icCourses(sid) { return ((IC.list && IC.list.courses) || []).filter(c => !sid || (icSubj(c.subject) || {}).id === sid); }
+function icSecs(c) { return ((IC.list && IC.list.sections) || []).filter(k => k.course_id === c.id).sort((a, b) => String(a.section || "").localeCompare(String(b.section || ""), undefined, { numeric: true })); }
+function icNum(c) { const S = icSecs(c); return { secs: S.length, stu: S.reduce((a, k) => a + k.students, 0), asg: S.reduce((a, k) => a + k.assignments, 0), ung: S.reduce((a, k) => a + k.ungraded, 0), open: S.reduce((a, k) => a + k.open, 0) }; }
+function icChapters(c) { const crs = CFG.courses.find(x => x.id === c.subject) || CFG.courses.find(x => x.id === (icSubj(c.subject) || { ids: [] }).ids[0]); const all = crs ? crs.ch.slice() : [];
+  const sel = c.settings && Array.isArray(c.settings.chapters) && c.settings.chapters.length ? c.settings.chapters.filter(n => all.includes(n)) : all; return { all, sel, hidden: (c.settings && c.settings.hidden) || [], avail: (c.settings && c.settings.avail) || {}, crs }; }
+function icWait(box, msg) { box.replaceChildren(h("div", { class: "card muted", role: "status" }, msg || "Loading…")); }
+function icFail(box, e, retry) { box.replaceChildren(h("div", { class: "card", role: "alert" }, h("b", {}, "Couldn't load your courses"), h("p", { class: "muted" }, e.message || "Check your connection."), h("button", { class: "btn sec2 small", id: "ic-retry", onclick: retry }, "Try again"))); }
+function icGuard(box) { if (!isTeacher()) { box.appendChild(h("div", { class: "card", id: "ic-locked" }, h("b", {}, "For verified instructors"), h("p", { class: "muted" }, "Verify your college or university email as an instructor to create courses."), h("button", { class: "btn", onclick: eduSheet }, "Verify my email"))); return false; } return true; }
+// ----- Chemistry Subjects
+VIEWS.subjects = function () {
+  document.getElementById("title").textContent = "Chemistry Subjects"; cur().t = "Chemistry Subjects";
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Instructor dashboard"), h("h2", {}, "Chemistry Subjects"), h("div", { class: "muted" }, "Choose a subject, then add your own courses under it (for example CHEM 120). The official chapters, questions and lecture decks come with it.")));
+  if (!icGuard(app)) return;
+  const box = h("div", { id: "ic-subjects" }); app.appendChild(box); icWait(box);
+  icLoad().then(() => { if (!document.getElementById("ic-subjects")) return;
+    const card = s => { const C = icCourses(s.id).filter(c => !c.removed_at), live = C.filter(c => !icArch(c)), n = live.reduce((a, c) => { const x = icNum(c); a.secs += x.secs; a.stu += x.stu; return a; }, { secs: 0, stu: 0 }), state = icSubjState(s.id) || "active";
+      const chs = s.ids.reduce((a, id) => Math.max(a, ((CFG.courses.find(c => c.id === id) || {}).ch || []).length), 0), qn = typeof bankCount === "function" ? bankCount(s.ids[0]) : null;
+      return h("article", { class: "ic-subj", id: "ic-s-" + s.id, "aria-labelledby": "ic-s-" + s.id + "-t" },
+        h("div", { class: "ic-sh" }, h("span", { class: "ic-se", "aria-hidden": "true" }, s.emoji), h("h3", { id: "ic-s-" + s.id + "-t" }, s.name),
+          h("button", { class: "ix-dots", id: "ic-sm-" + s.id, "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More for " + s.name, onclick: e => ixMenu(e.currentTarget, [
+            state === "active" ? ["icm-arch-" + s.id, "Archive subject", () => icSubjSet(s, "archived")] : ["icm-rest-" + s.id, "Restore subject", () => icSubjSet(s, "active")],
+            state !== "removed" ? ["icm-rem-" + s.id, "Remove from my profile", () => icSubjRemove(s)] : null]) }, "⋯")),
+        h("p", { class: "muted ic-sd" }, s.desc),
+        h("dl", { class: "ic-nums" }, h("div", {}, h("dt", {}, "My courses"), h("dd", { id: "ic-sc-" + s.id }, String(live.length))), h("div", {}, h("dt", {}, "Active classes"), h("dd", {}, String(n.secs))), h("div", {}, h("dt", {}, "Students"), h("dd", {}, String(n.stu))),
+          h("div", {}, h("dt", {}, "Chapters & decks"), h("dd", {}, String(chs))), h("div", {}, h("dt", {}, "Questions"), h("dd", {}, qn != null ? qn.toLocaleString() : "✓"))),
+        h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "ic-open-" + s.id, onclick: () => go("subject", s.id) }, "Open subject"), h("button", { class: "btn sec2 small", id: "ic-add-" + s.id, onclick: () => go("icedit", { subject: s.id }) }, "+ Add course"))); };
+    const by = st => IC_SUBJECTS.filter(s => (icSubjState(s.id) || "active") === st);
+    const out = [h("div", { class: "ic-grid", id: "ic-active" }, ...by("active").map(card))];
+    if (by("archived").length) out.push(h("h3", { class: "dh", id: "ic-arch-h" }, "Archived subjects"), h("p", { class: "muted" }, "Hidden from your dashboard. Their courses and materials are kept."), h("div", { class: "ic-grid ic-dim", id: "ic-archived" }, ...by("archived").map(card)));
+    if (by("removed").length) out.push(h("h3", { class: "dh", id: "ic-rem-h" }, "Removed subjects"), h("div", { class: "card", id: "ic-removed" }, ...by("removed").map(s => h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, s.emoji + " " + s.name)), h("button", { class: "btn sec2 small", id: "ic-readd-" + s.id, onclick: () => icSubjSet(s, "active") }, "Add back")))));
+    box.replaceChildren(...out); }).catch(e => icFail(box, e, () => { IC.at = 0; render(); }));
+};
+async function icSubjSet(s, state) { try { await icCall({ action: "subject", subject: s.id, state }); await icLoad(true); toast(state === "archived" ? "📦 " + s.name + " archived. Find it under Archived subjects." : "✅ " + s.name + " is back on your dashboard."); render(); } catch (e) { toast("❌ " + e.message); } }
+function icSubjRemove(s) {
+  const live = icCourses(s.id).filter(c => !icArch(c) && !c.removed_at);
+  if (live.length) { confirmBox("Archive its courses first", s.name + " has " + live.length + " active course" + (live.length === 1 ? "" : "s") + " (" + live.map(c => c.code || c.name).join(", ") + "). Archive or remove them, then remove the subject.", () => go("subject", s.id), "Open " + s.name); return; }
+  confirmBox("Remove " + s.name + " from your profile?", "It disappears from your dashboard only. The official subject, its chapters, questions and lecture decks stay in ChemFlip, and other instructors aren't affected. You can add it back any time.", async () => {
+    try { await icCall({ action: "subject", subject: s.id, state: "removed", group: s.ids.concat([s.id]) }); await icLoad(true); toast("Removed from your profile"); render(); } catch (e) { toast("❌ " + e.message); } }, "Remove from my profile");
+}
+// ----- one subject: my courses under it
+VIEWS.subject = function (sid) {
+  const s = icSubj(sid); if (!s) { back(); return; }
+  document.getElementById("title").textContent = s.name; cur().t = s.name;
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Chemistry subject"), h("h2", {}, s.emoji + " " + s.name), h("div", { class: "muted" }, s.desc),
+    h("div", { class: "btnrow" }, h("button", { class: "btn ic-big", id: "ic-addcourse", onclick: () => go("icedit", { subject: s.id }) }, "+ Add Course"))));
+  if (!icGuard(app)) return;
+  const box = h("div", { id: "ic-subject" }); app.appendChild(box); icWait(box);
+  icLoad().then(() => { if (!document.getElementById("ic-subject")) return; box.replaceChildren(icCourseTable(icCourses(s.id), "My courses in " + s.name, true)); }).catch(e => icFail(box, e, () => { IC.at = 0; render(); }));
+};
+// ----- all my courses with search and filters
+VIEWS.icourses = function () {
+  document.getElementById("title").textContent = "My Courses"; cur().t = "My Courses";
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, "Instructor dashboard"), h("h2", {}, "My Courses"), h("div", { class: "muted" }, "Every course you created, in every subject. Each course holds its class sections."),
+    h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-new", onclick: () => go("subjects") }, "+ Add Course"), h("button", { class: "btn ghost", id: "ic-classes", onclick: () => go("teach") }, "My classes (sections)"))));
+  if (!icGuard(app)) return;
+  const box = h("div", { id: "ic-all" }); app.appendChild(box); icWait(box);
+  icLoad().then(() => { if (document.getElementById("ic-all")) box.replaceChildren(icCourseTable(icCourses(null), "All my courses", false)); }).catch(e => icFail(box, e, () => { IC.at = 0; render(); }));
+};
+function icCourseTable(list, title, inSubject) {
+  const F = VIEWS.icourses.F = VIEWS.icourses.F || { q: "", st: "active", subj: "", inst: "", term: "", year: "", sort: "code" };
+  const wrap = h("section", { class: "card", id: "ic-table", "aria-labelledby": "ic-table-t" });
+  const draw = () => {
+    const q = F.q.trim().toLowerCase();
+    let L = list.filter(c => F.st === "removed" ? !!c.removed_at : !c.removed_at && (F.st === "all" || (F.st === "archived" ? icArch(c) : !icArch(c) && c.status === F.st)));
+    if (!inSubject && F.subj) L = L.filter(c => (icSubj(c.subject) || {}).id === F.subj);
+    if (F.inst) L = L.filter(c => (c.institution || "") === F.inst); if (F.term) L = L.filter(c => (c.term || "") === F.term); if (F.year) L = L.filter(c => (c.year || "") === F.year);
+    if (q) L = L.filter(c => [c.code, c.name, c.institution, c.term, c.year].join(" ").toLowerCase().includes(q));
+    L.sort((a, b) => F.sort === "new" ? String(b.created_at).localeCompare(String(a.created_at)) : F.sort === "inst" ? String(a.institution || "").localeCompare(String(b.institution || "")) : String(a.code || a.name).localeCompare(String(b.code || b.name), undefined, { numeric: true }));
+    const body = wrap.querySelector("#ic-rows"); body.replaceChildren();
+    if (!L.length) { body.appendChild(h("p", { class: "muted", id: "ic-none" }, F.st === "active" && !list.some(c => !c.removed_at) ? "No courses yet. Press + Add Course to create your first one (for example CHEM 120)." : "No courses match.")); return; }
+    const tb = h("tbody", {});
+    L.forEach(c => { const n = icNum(c), st = c.removed_at ? "Removed" : icArch(c) ? "Archived" : c.status === "draft" ? "Draft" : "Active";
+      tb.appendChild(h("tr", { id: "ic-row-" + c.id }, h("th", { scope: "row" }, h("button", { class: "ix-cname", id: "ic-c-" + c.id, onclick: () => go("icourse", c.id) }, h("span", {}, c.code || "—", h("small", {}, c.name)))),
+        inSubject ? null : h("td", {}, (icSubj(c.subject) || {}).name || "—"), h("td", {}, c.institution || "—"), h("td", {}, icTerm(c) || "—"), h("td", {}, String(n.stu)), h("td", {}, String(n.secs)), h("td", {}, h("span", { class: "chip " + (st === "Active" ? "ok" : st === "Draft" ? "warn" : "") }, st)),
+        h("td", { class: "ix-acts" }, h("button", { class: "ix-dd", id: "ic-open-c-" + c.id, onclick: () => go("icourse", c.id) }, "Open"), h("button", { class: "ix-dd", id: "ic-edit-c-" + c.id, onclick: () => go("icedit", { id: c.id }) }, "Edit"),
+          h("button", { class: "ix-dots", id: "ic-more-c-" + c.id, "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More for " + (c.code || c.name), onclick: e => ixMenu(e.currentTarget, icCourseMenu(c)) }, "⋯")))); });
+    body.appendChild(h("div", { class: "ix-tw" }, h("table", { class: "ix-table", id: "ic-list" }, h("thead", {}, h("tr", {}, ...["Course", inSubject ? null : "Subject", "Institution", "Term", "Students", "Sections", "Status", "Actions"].filter(Boolean).map(x => h("th", { scope: "col" }, x)))), tb)));
+  };
+  const uniq = k => [...new Set(list.map(c => c[k]).filter(Boolean))].sort();
+  const sel = (id, label, key, opts) => { const s = h("select", { class: "ix-sel", id, "aria-label": label }, ...opts.map(([v, t]) => h("option", { value: v, selected: F[key] === v ? "" : null }, t))); s.onchange = () => { F[key] = s.value; draw(); }; return s; };
+  const qi = h("input", { class: "field", id: "ic-q", type: "search", placeholder: "Search code, name, institution…", "aria-label": "Search courses", value: F.q, style: "max-width:260px;margin:0" }); qi.oninput = () => { F.q = qi.value; draw(); };
+  const tabs = h("div", { class: "seg", role: "group", "aria-label": "Course status", id: "ic-tabs" }, ...[["active", "Active"], ["draft", "Draft"], ["archived", "Archived"], ["removed", "Removed"], ["all", "All"]].map(([v, t]) =>
+    h("button", { class: (F.st === v ? "on" : ""), id: "ic-st-" + v, "aria-pressed": String(F.st === v), onclick: e => { F.st = v; e.currentTarget.parentNode.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b === e.currentTarget); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }); draw(); } }, t + " (" + list.filter(c => v === "removed" ? !!c.removed_at : !c.removed_at && (v === "all" || (v === "archived" ? icArch(c) : !icArch(c) && c.status === v))).length + ")")));
+  wrap.append(h("div", { class: "ix-ph" }, h("h3", { id: "ic-table-t" }, title)), tabs,
+    h("div", { class: "ic-filters" }, qi, inSubject ? null : sel("ic-f-subj", "Subject", "subj", [["", "All subjects"]].concat(IC_SUBJECTS.map(s => [s.id, s.name]))),
+      sel("ic-f-inst", "Institution", "inst", [["", "All institutions"]].concat(uniq("institution").map(x => [x, x]))), sel("ic-f-term", "Semester", "term", [["", "All semesters"]].concat(uniq("term").map(x => [x, x]))),
+      sel("ic-f-year", "Academic year", "year", [["", "All years"]].concat(uniq("year").map(x => [x, x]))), sel("ic-f-sort", "Sort", "sort", [["code", "Sort: course code"], ["new", "Sort: newest"], ["inst", "Sort: institution"]])),
+    h("div", { id: "ic-rows" }));
+  draw(); return wrap;
+}
+function icCourseMenu(c) {
+  const id = c.id, arch = icArch(c);
+  return [["icm-open-" + id, "Open course", () => go("icourse", id)], ["icm-edit-" + id, "Edit course", () => go("icedit", { id })], ["icm-dup-" + id, "Duplicate course (new semester)", () => icDuplicate(c)],
+    c.removed_at ? ["icm-unrem-" + id, "Add back to my profile", () => icAct({ action: "unremove", id }, "Back on your profile")] : arch ? ["icm-rest-" + id, "Restore course", () => icAct({ action: "status", id, status: "active" }, "Course restored")] : ["icm-arch-" + id, "Archive course", () => icArchive(c)],
+    c.removed_at ? null : ["icm-rem-" + id, "Remove from my profile", () => icRemove(c)], ["icm-del-" + id, "Delete course", () => icDelete(c)]];
+}
+async function icAct(body, ok) { try { await icCall(body); await icLoad(true); toast("✅ " + ok); render(); return true; } catch (e) { toast("❌ " + e.message); return false; } }
+function icArchive(c) { const n = icNum(c); confirmBox("Archive " + (c.code || c.name) + "?", "It moves to Archived courses. Students, grades, assignments, submissions, decks and settings are all kept. While archived, students can't join or submit" + (n.open ? " (" + n.open + " open assignment" + (n.open === 1 ? " closes" : "s close") + " now)" : "") + "; restoring the course reopens everything as it was.", () => icAct({ action: "status", id: c.id, status: "archived" }, (c.code || c.name) + " archived"), "Archive course"); }
+function icRemove(c) { const n = icNum(c);
+  const why = !icArch(c) && n.stu ? "It still has " + n.stu + " enrolled student" + (n.stu === 1 ? "" : "s") + ": archive it first." : n.ung ? n.ung + " submission" + (n.ung === 1 ? " is" : "s are") + " waiting to be graded: grade them first." : null;
+  if (why) { confirmBox("Not yet", why, () => go("icourse", c.id), "Open course"); return; }
+  confirmBox("Remove " + (c.code || c.name) + " from your profile?", "It leaves your dashboard. Its records (rosters, grades, submissions) are kept, and you can add it back from My Courses → Removed.", () => icAct({ action: "remove", id: c.id }, "Removed from your profile"), "Remove from my profile"); }
+function icDelete(c) { const n = icNum(c);
+  if (n.stu || n.asg) { confirmBox("This course has student records", (c.code || c.name) + " has " + [n.stu && n.stu + " students", n.asg && n.asg + " assignments"].filter(Boolean).join(" and ") + ". To protect grades and submissions it can only be archived, not deleted.", () => icArchive(c), "Archive instead"); return; }
+  const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "icd-t" }), inp = h("input", { class: "field", id: "icd-confirm", "aria-label": "Course code", autocomplete: "off" }), msg = h("p", { class: "muted", id: "icd-msg", role: "status" });
+  m.appendChild(h("div", { class: "box" }, h("h3", { id: "icd-t", style: "margin-top:0" }, "Delete " + (c.code || c.name) + " permanently?"), h("p", { class: "muted" }, "This can't be undone. Its empty sections are deleted too. Official ChemFlip subjects, chapters and decks are not affected. Type " + (c.code || c.name) + " to confirm."), inp, msg,
+    h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: () => m.remove() }, "Cancel"), h("button", { class: "btn", id: "icd-yes", style: "background:var(--bad)", onclick: async () => {
+      try { await icCall({ action: "delete", id: c.id, confirm: inp.value.trim() }); m.remove(); await icLoad(true); toast("Course deleted"); if (cur().view === "icourse") back(); else render(); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Delete permanently"))));
+  document.body.appendChild(m); inp.focus(); }
+function icDuplicate(c) {
+  const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "icdup-t" }), y = new Date().getFullYear();
+  const term = h("select", { class: "field", id: "icdup-term", "aria-label": "Semester" }, ...["Fall", "Spring", "Summer", "Winter"].flatMap(t => [y, y + 1].map(yy => h("option", { value: t + " " + yy }, t + " " + yy))));
+  const msg = h("p", { class: "muted", role: "status" });
+  m.appendChild(h("div", { class: "box" }, h("h3", { id: "icdup-t", style: "margin-top:0" }, "Duplicate " + (c.code || c.name)), h("p", { class: "muted" }, "Copies the chapters you chose, settings, description and course details into a new draft course. Students, grades and submissions are never copied. You can copy assignment templates into its sections later."),
+    h("label", { for: "icdup-term", class: "lbl" }, "New semester"), term, msg,
+    h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: () => m.remove() }, "Cancel"), h("button", { class: "btn", id: "icdup-yes", onclick: async () => {
+      const [t, yy] = term.value.split(" "); try { const j = await icCall({ action: "duplicate", id: c.id, term: term.value, year: t === "Fall" ? yy + "–" + (+yy + 1) : (+yy - 1) + "–" + yy }); m.remove(); await icLoad(true); toast("✅ Draft copy for " + term.value + " created"); go("icourse", j.course.id); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Create copy"))));
+  document.body.appendChild(m); term.focus(); }
+// ----- course form (A. course, B. class information, C. settings)
+VIEWS.icedit = function (arg) {
+  arg = arg || {}; const V = VIEWS.icedit;
+  const c0 = arg.id ? ((IC.list && IC.list.courses) || []).find(x => x.id === arg.id) : null;
+  if (arg.id && !c0) { if (!IC.list) { app.appendChild(h("div", { class: "card muted" }, "Loading…")); icLoad().then(() => render()).catch(e => icFail(app, e, () => render())); return; } back(); return; }
+  const s = icSubj(c0 ? c0.subject : arg.subject); if (!s) { back(); return; }
+  const key = arg.id || "new:" + s.id;
+  if (!V.f || V.f.key !== key) { const P = S.profile || {}, y = new Date().getFullYear(), I = (c0 && c0.info) || {}, St = (c0 && c0.settings) || {}, Pol = St.policy || {};
+    V.f = { key, subject: c0 ? c0.subject : s.ids[0], code: c0 ? c0.code || "" : "", name: c0 ? c0.name : "", institution: c0 ? c0.institution || "" : (P.school || ""), department: c0 ? c0.department || "" : "Chemistry",
+      term: c0 ? c0.term || "" : "Fall " + y, year: c0 ? c0.year || "" : y + "–" + (y + 1), description: c0 ? c0.description || "" : "", status: c0 ? (icArch(c0) ? "archived" : c0.status) : "active",
+      info: Object.assign({ section: "01", delivery: "in_person" }, I), policy: Object.assign({ enroll_open: true, notify: true, canvas: false, visible: true, history: false }, Pol) };
+    V.f.orig = JSON.stringify(V.f); }
+  const F = V.f, title = c0 ? "Edit " + (c0.code || c0.name) : "Add Course";
+  document.getElementById("title").textContent = title; cur().t = title;
+  LEAVE = () => JSON.stringify(Object.assign({}, F, { orig: undefined })) !== JSON.stringify(Object.assign({}, JSON.parse(F.orig), { orig: undefined })) ? "Your course isn't saved yet." : null;
+  app.appendChild(h("div", { class: "hero" }, h("div", { class: "kicker" }, s.emoji + " " + s.name), h("h2", {}, title), h("div", { class: "muted" }, "Fields marked * are required. You can change everything later.")));
+  if (!icGuard(app)) return;
+  const err = h("div", { id: "ic-err", role: "alert", class: "ic-err" });
+  const fld = (id, label, val, set, o = {}) => { const inp = h(o.area ? "textarea" : "input", Object.assign({ class: "field", id, value: val || "", "aria-required": o.req ? "true" : null, autocomplete: "off" }, o.attrs || {})); if (o.area) inp.value = val || ""; inp.oninput = () => set(inp.value);
+    return h("div", { class: "ic-f" + (o.wide ? " wide" : "") }, h("label", { for: id, class: "lbl" }, label + (o.req ? " *" : "")), inp, o.hint ? h("small", { class: "muted" }, o.hint) : null); };
+  const pick = (id, label, val, opts, set) => { const sl = h("select", { class: "field", id }, ...opts.map(([v, t]) => h("option", { value: v, selected: v === val ? "" : null }, t))); sl.onchange = () => set(sl.value); return h("div", { class: "ic-f" }, h("label", { for: id, class: "lbl" }, label), sl); };
+  const tog = (id, label, key) => { const cb = h("input", { type: "checkbox", id, checked: F.policy[key] ? "" : null }); cb.onchange = () => { F.policy[key] = cb.checked; }; return h("label", { class: "ic-tog", for: id }, cb, " " + label); };
+  const y = new Date().getFullYear(), terms = ["Fall", "Spring", "Summer", "Winter"].flatMap(t => [y - 1, y, y + 1].map(yy => t + " " + yy)); if (F.term && !terms.includes(F.term)) terms.unshift(F.term);
+  const content = s.ids.length > 1 ? pick("ic-content", "Course content", F.subject, s.ids.map(i => [i, (CFG.courses.find(c => c.id === i) || {}).name || i]), v => { F.subject = v; }) : null;
+  const A = h("fieldset", { class: "card ic-fs" }, h("legend", {}, "A. Course information"), h("div", { class: "ic-row" },
+    h("div", { class: "ic-f" }, h("span", { class: "lbl" }, "Chemistry subject"), h("div", { class: "ic-fixed", id: "ic-subject-name" }, s.name)), content,
+    fld("ic-code", "Course code", F.code, v => F.code = v, { req: true, hint: "For example CHEM 120", attrs: { maxlength: "20" } }), fld("ic-name", "Course name", F.name, v => F.name = v, { req: true, hint: "For example Introductory Chemistry", attrs: { maxlength: "120" } }),
+    fld("ic-inst", "Institution", F.institution, v => F.institution = v, { attrs: { maxlength: "120" } }), fld("ic-dept", "Department", F.department, v => F.department = v, { attrs: { maxlength: "80" } }),
+    pick("ic-term", "Academic term", F.term, terms.map(t => [t, t]), v => { F.term = v; }), fld("ic-year", "Academic year", F.year, v => F.year = v, { hint: "For example 2026–2027", attrs: { maxlength: "20" } }),
+    fld("ic-desc", "Course description", F.description, v => F.description = v, { area: true, wide: true, attrs: { maxlength: "2000", rows: "3" } }),
+    h("div", { class: "ic-f" }, h("span", { class: "lbl" }, "Instructor"), h("div", { class: "ic-fixed", id: "ic-inst-name" }, (S.profile || {}).name || "—")), h("div", { class: "ic-f" }, h("span", { class: "lbl" }, "Instructor email"), h("div", { class: "ic-fixed", id: "ic-inst-email" }, (S.edu && S.edu.email) || (S.acct && S.acct.email) || "—")),
+    F.status === "archived" ? h("div", { class: "ic-f" }, h("span", { class: "lbl" }, "Course status"), h("div", { class: "ic-fixed" }, "Archived (restore it from the course page)")) : pick("ic-status", "Course status", F.status, [["active", "Active"], ["draft", "Draft (not visible to students yet)"]], v => { F.status = v; })));
+  const I = F.info, B = h("fieldset", { class: "card ic-fs" }, h("legend", {}, "B. Class information"), h("p", { class: "muted", style: "margin-top:0" }, c0 ? "Each section has its own schedule: change it under Class Sections. These are the defaults for new sections." : "These details describe your first section. You can add more sections (for example 01 Mon/Wed, 02 Tue/Thu) after the course is created."),
+    h("div", { class: "ic-row" }, fld("ic-sec", "Section number", I.section, v => I.section = v, { attrs: { maxlength: "20" } }), fld("ic-days", "Class days", I.days, v => I.days = v, { hint: "For example Mon/Wed", attrs: { maxlength: "60" } }),
+      fld("ic-start", "Start time", I.start, v => I.start = v, { attrs: { type: "time" } }), fld("ic-end", "End time", I.end, v => I.end = v, { attrs: { type: "time" } }), fld("ic-loc", "Classroom or lab", I.location, v => I.location = v, { attrs: { maxlength: "120" } }),
+      pick("ic-deliv", "Delivery format", I.delivery, [["in_person", "In person"], ["online", "Online"], ["hybrid", "Hybrid"]], v => { I.delivery = v; }), fld("ic-max", "Maximum enrollment", I.max, v => I.max = v, { attrs: { type: "number", min: "1", max: "2000" } }),
+      fld("ic-oh", "Office hours", I.office_hours, v => I.office_hours = v, { attrs: { maxlength: "120" } }), fld("ic-sd", "Course start date", I.start_date, v => I.start_date = v, { attrs: { type: "date" } }), fld("ic-ed", "Course end date", I.end_date, v => I.end_date = v, { attrs: { type: "date" } })));
+  const P = F.policy, C = h("fieldset", { class: "card ic-fs" }, h("legend", {}, "C. Course settings"),
+    h("div", { class: "ic-togs" }, tog("ic-p-enroll", "Students can join with the section's enrollment code", "enroll_open"), tog("ic-p-notify", "Send students notifications (new work, deadlines, grades)", "notify"), tog("ic-p-canvas", "Sync with Canvas (link each section under Canvas Integration)", "canvas"),
+      tog("ic-p-vis", "Course visible to enrolled students", "visible"), tog("ic-p-hist", "Students keep read-only access after the course is archived", "history")),
+    h("div", { class: "ic-row" }, ...[["grading", "Grading policy", "For example Homework 20%, Quizzes 20%, Exams 50%, Labs 10%"], ["late", "Late submission policy", "For example 10% off per day, up to 3 days"], ["homework", "Homework settings", "Attempts, showing answers…"],
+      ["exams", "Exam settings", "Time limits, proctoring, calculators…"], ["labs", "Laboratory requirements", "Safety training, notebooks, reports…"]].map(([k, l, ph]) => fld("ic-pol-" + k, l, P[k], v => P[k] = v, { area: true, attrs: { maxlength: "600", rows: "2", placeholder: ph } }))),
+    h("p", { class: "muted", style: "font-size:13px" }, "Assignment, attempt and grading options for each piece of work are set when you create it; these notes appear on the course page for you and your students."));
+  const save = async (status) => {
+    err.textContent = ""; const miss = []; if (!F.code.trim()) miss.push(["ic-code", "Course code"]); if (!F.name.trim()) miss.push(["ic-name", "Course name"]);
+    if (I.start_date && I.end_date && I.end_date < I.start_date) miss.push(["ic-ed", "Course end date (must be after the start date)"]);
+    if (miss.length) { err.textContent = "Please fill in: " + miss.map(m => m[1]).join(", ") + "."; miss.forEach(m => { const e = document.getElementById(m[0]); if (e) e.setAttribute("aria-invalid", "true"); }); document.getElementById(miss[0][0]).focus(); return; }
+    const btns = app.querySelectorAll(".ic-save"); btns.forEach(b => b.disabled = true);
+    try { const settings = Object.assign({}, c0 ? c0.settings : {}, { policy: P });
+      const j = await icCall({ action: "save", id: c0 ? c0.id : undefined, subject: F.subject, code: F.code.trim(), name: F.name.trim(), institution: F.institution, department: F.department, term: F.term, year: F.year, description: F.description, status: status || F.status, info: I, settings });
+      F.orig = JSON.stringify(Object.assign({}, F, { orig: undefined })); LEAVE = null; V.f = null; await icLoad(true);
+      toast(c0 ? "✅ Saved" : status === "draft" ? "✅ Draft saved" : "✅ " + j.course.code + " created"); stack.pop(); if (!c0) stack.push({ view: "icourse", arg: j.course.id, fresh: true }); render(); window.scrollTo(0, 0);
+    } catch (e) { err.textContent = "❌ " + e.message; btns.forEach(b => b.disabled = false); } };
+  app.append(A, B, C, err, h("div", { class: "btnrow ic-actions" },
+    c0 ? h("button", { class: "btn ic-save", id: "ic-save", onclick: () => save() }, "Save changes") : h("button", { class: "btn ic-save", id: "ic-create", onclick: () => save("active") }, "Create Course"),
+    c0 ? null : h("button", { class: "btn sec2 ic-save", id: "ic-draft", onclick: () => save("draft") }, "Save Draft"),
+    h("button", { class: "btn ghost", id: "ic-cancel", onclick: () => back() }, "Cancel")));
+};
+// ----- course dashboard
+const IC_TABS = [["ov", "Overview"], ["secs", "Class Sections"], ["stu", "Students"], ["mat", "Course Materials"], ["chap", "Chapters and Topics"], ["ppt", "PowerPoint Presentations"], ["hw", "Homework"], ["quiz", "Quizzes"], ["exam", "Exams"],
+  ["lab", "Laboratory Reports"], ["gb", "Gradebook"], ["ann", "Announcements"], ["qb", "Question Bank"], ["an", "Analytics"], ["cv", "Canvas Integration"], ["set", "Course Settings"]];
+function icSecPick(c, label, fn) { const L = icSecs(c);
+  if (!L.length) { confirmBox("Add a class section first", (c.code || c.name) + " has no class sections yet. Each section has its own enrollment code, roster, work and grades.", () => icAddSection(c), "Add a section"); return; }
+  if (L.length === 1) { fn(L[0]); return; }
+  sheet("ic-pick", label + ": choose a section", (box, close) => L.forEach(k => box.appendChild(h("button", { class: "btn sec2 wide", id: "ic-pick-" + k.code, style: "margin:4px 0", onclick: () => { close(); fn(k); } }, "Section " + (k.section || "—") + (k.info && k.info.days ? " · " + k.info.days : "") + " · " + k.students + " students")))); }
+const icHere = k => { S.cls = { code: k.code, name: k.name, role: "teacher" }; save(); };
+VIEWS.icourse = function (id) {
+  if (!IC.list) { app.appendChild(h("div", { class: "card muted", role: "status" }, "Loading…")); icLoad().then(() => { if (cur().view === "icourse") render(); }).catch(e => icFail(app, e, () => render())); return; }
+  const c = IC.list.courses.find(x => x.id === id); if (!c) { app.appendChild(h("div", { class: "card" }, "This course isn't on your profile.")); return; }
+  const s = icSubj(c.subject) || { name: "", emoji: "⚗️", id: "" }, t = icTitle(c);
+  document.getElementById("title").textContent = c.code || c.name; cur().t = c.code || c.name;
+  if (stack.length >= 2 && stack[stack.length - 2].view !== "subject" && s.id && !cur().fixed) { cur().fixed = true; stack.splice(stack.length - 1, 0, { view: "subjects", t: "Chemistry Subjects" }, { view: "subject", arg: s.id, t: s.name }); }
+  const n = icNum(c), arch = icArch(c), V = VIEWS.icourse; V.tab = V.id === id ? V.tab || "ov" : "ov"; V.id = id;
+  app.appendChild(h("section", { class: "ic-chero", id: "ic-chero" }, h("div", { class: "kicker" }, s.emoji + " " + s.name), h("h2", {}, t), h("div", { class: "ic-cmeta" }, [c.institution, icTerm(c)].filter(Boolean).join(" | ") || "Add the institution and term under Course Settings"),
+    h("div", { class: "ic-chips" }, h("span", { class: "chip " + (arch ? "" : c.status === "draft" ? "warn" : "ok"), id: "ic-status" }, arch ? "Archived" : c.status === "draft" ? "Draft" : "Active"), c.removed_at ? h("span", { class: "chip" }, "Removed from profile") : null)));
+  if (arch) app.appendChild(h("div", { class: "card", id: "ic-arch-note", role: "status" }, h("b", {}, "📦 This course is archived"), h("p", { class: "muted" }, "Students can't join or submit. Everything is kept."), h("button", { class: "btn sec2 small", id: "ic-restore", onclick: () => icAct({ action: "status", id: c.id, status: "active" }, "Course restored") }, "Restore course")));
+  const tabs = h("div", { class: "ic-tabs", role: "tablist", "aria-label": "Course sections", id: "ic-tabs-c" });
+  IC_TABS.forEach(([k, l]) => tabs.appendChild(h("button", { role: "tab", class: "ic-tab" + (V.tab === k ? " on" : ""), id: "ic-tab-" + k, "aria-selected": String(V.tab === k), "aria-controls": "ic-panel", tabindex: V.tab === k ? "0" : "-1", onclick: () => { V.tab = k; render(); const b = document.getElementById("ic-tab-" + k); if (b) b.focus(); },
+    onkeydown: e => { const i = IC_TABS.findIndex(x => x[0] === V.tab); if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); V.tab = IC_TABS[(i + (e.key === "ArrowRight" ? 1 : IC_TABS.length - 1)) % IC_TABS.length][0]; render(); const b = document.getElementById("ic-tab-" + V.tab); if (b) b.focus(); } } }, l)));
+  app.appendChild(tabs);
+  const P = h("div", { id: "ic-panel", role: "tabpanel", "aria-labelledby": "ic-tab-" + V.tab }); app.appendChild(P);
+  const secs = icSecs(c), withSec = (label, fn) => () => icSecPick(c, label, k => { icHere(k); fn(k); });
+  const qa = () => h("div", { class: "ic-qa", id: "ic-quick" }, ...[["stu", "+ Add Students", () => { V.tab = "stu"; render(); }], ["hw", "+ Create Homework", withSec("New homework", k => go("asgedit", { code: k.code, kind: "assignment" }))], ["quiz", "+ Create Quiz", withSec("New quiz", k => go("asgedit", { code: k.code, kind: "quiz" }))],
+    ["exam", "+ Create Exam", withSec("New exam", k => go("asgedit", { code: k.code, kind: "test" }))], ["ppt", "+ Create PowerPoint", () => { V.tab = "ppt"; render(); }], ["mat", "+ Add Course Material", () => { V.tab = "mat"; render(); }], ["ann", "+ Send Announcement", ixNotify]]
+    .map(([k, l, f]) => h("button", { class: "btn sec2 small", id: "ic-qa-" + k, disabled: arch && k !== "mat" && k !== "ppt" ? "" : null, onclick: f }, l)));
+  const tab = V.tab;
+  if (tab === "ov") {
+    P.appendChild(qa());
+    P.appendChild(h("div", { class: "ctl-kpis", id: "ic-kpis" }, ...[["ic-k-stu", n.stu, "enrolled students"], ["ic-k-sec", n.secs, "class sections"], ["ic-k-open", n.open, "open assignments"], ["ic-k-asg", n.asg, "assignments in all"], ["ic-k-ung", n.ung, "waiting to be graded"], ["ic-k-avg", "—", "average class grade"]].map(([id, v, l]) => h("div", { class: "ctl-k", id }, h("b", {}, String(v)), h("span", {}, l)))));
+    const more = h("div", { id: "ic-ov-more" }, h("p", { class: "muted" }, secs.length ? "Loading deadlines and submissions…" : "Add a class section to start enrolling students.")); P.appendChild(more);
+    if (secs.length && DB && DB.live) gradesLoad().then(M => { if (!document.getElementById("ic-ov-more")) return; const codes = new Set(secs.map(k => k.code)), now = srvNow(), per = M.per.filter(p => codes.has(p.k.code) && p.gb), up = [], done = [], avgs = [];
+      per.forEach(p => { (p.list.assignments || []).forEach(a => { if (a.published === false) return; const d = Date.parse(a.due_at); (d > now ? up : done).push({ a, d, k: p.k }); }); try { const G = gbCompute(p.gb, p.gb.settings); if (G.classAvg != null) avgs.push([G.classAvg, p.gb.roster.length]); } catch (e) {} });
+      const tot = avgs.reduce((a, x) => a + x[1], 0); const ak = document.querySelector("#ic-k-avg b"); if (ak && avgs.length) ak.textContent = Math.round(tot ? avgs.reduce((a, x) => a + x[0] * x[1], 0) / tot : avgs[0][0]) + "%";
+      up.sort((a, b) => a.d - b.d); done.sort((a, b) => b.d - a.d); const rec = M.rows.filter(r => codes.has(r.code)).slice(0, 6), exams = up.filter(x => x.a.kind === "test" || x.a.kind === "exam");
+      const li = (x) => h("li", {}, h("b", {}, x.a.title), " · " + (KIND[x.a.kind] || "") + " · section " + (secs.find(k => k.code === x.k.code) || {}).section + " · " + new Date(x.d).toLocaleDateString([], { month: "short", day: "numeric" }));
+      more.replaceChildren(h("div", { class: "ctl-two" },
+        h("div", { class: "card", id: "ic-up" }, h("b", {}, "Upcoming deadlines"), up.length ? h("ul", {}, ...up.slice(0, 6).map(li)) : h("p", { class: "muted" }, "Nothing due.")),
+        h("div", { class: "card", id: "ic-exams" }, h("b", {}, "Upcoming exams"), exams.length ? h("ul", {}, ...exams.slice(0, 4).map(li)) : h("p", { class: "muted" }, "No exams scheduled."))),
+        h("div", { class: "ctl-two" }, h("div", { class: "card", id: "ic-done" }, h("b", {}, "Completed assignments (" + done.length + ")"), done.length ? h("ul", {}, ...done.slice(0, 5).map(li)) : h("p", { class: "muted" }, "None yet.")),
+          h("div", { class: "card", id: "ic-recent" }, h("b", {}, "Recent submissions"), rec.length ? h("ul", {}, ...rec.map(r => h("li", {}, h("b", {}, r.name), " · " + r.title + (r.pending ? " · needs grading" : "") + " · " + ihAgo(Date.parse(r.at), now)))) : h("p", { class: "muted" }, "None yet."))),
+        h("div", { class: "card", id: "ic-anns" }, h("b", {}, "Course announcements"), h("p", { class: "muted" }, "Post to one section or all of them."), h("button", { class: "btn sec2 small", id: "ic-ann-btn", onclick: ixNotify }, "Open announcements")));
+    }).catch(e => { more.replaceChildren(h("p", { class: "muted" }, "❌ " + e.message)); });
+    if (c.description) P.appendChild(h("div", { class: "card" }, h("b", {}, "About this course"), h("p", {}, c.description)));
+  } else if (tab === "secs") {
+    P.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-addsec", disabled: arch ? "" : null, onclick: () => icAddSection(c) }, "+ Add Section")));
+    if (!secs.length) P.appendChild(h("div", { class: "card muted", id: "ic-nosec" }, "No sections yet. Add one: it gets its own enrollment code, roster, assignments, due dates and grades."));
+    secs.forEach(k => { const I = k.info || {};
+      P.appendChild(h("div", { class: "card ic-sec", id: "ic-sec-" + k.code }, h("div", { class: "ix-ph" }, h("h3", {}, "Section " + (k.section || "—")), h("span", { class: "chip" }, "Enrollment code " + k.code)),
+        h("p", { class: "muted" }, [I.days, I.start && I.end ? I.start + "–" + I.end : I.start, I.location, { in_person: "In person", online: "Online", hybrid: "Hybrid" }[I.delivery], I.max ? "max " + I.max : null].filter(Boolean).join(" · ") || "No schedule yet"),
+        h("p", {}, k.students + " students · " + k.assignments + " assignments · " + k.ungraded + " to grade"),
+        h("div", { class: "btnrow" }, h("button", { class: "btn small", id: "ic-secopen-" + k.code, onclick: () => { icHere(k); CLSTAB = 0; go("cls", k.code); } }, "Open section"), h("button", { class: "btn sec2 small", id: "ic-secedit-" + k.code, onclick: () => icSecEdit(c, k) }, "Edit schedule"),
+          secs.length > 1 ? h("button", { class: "btn ghost small", id: "ic-seccopy-" + k.code, onclick: () => icCopyAsg(c, k) }, "Copy its assignments to…") : null))); });
+    const loose = ((IC.list && IC.list.sections) || []).filter(k => !k.course_id && k.owner);
+    if (loose.length && !arch) P.appendChild(h("details", { class: "card", id: "ic-loose" }, h("summary", {}, "Add one of your existing classes as a section (" + loose.length + ")"), ...loose.map(k => h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, k.name), h("div", { class: "meta" }, "Code " + k.code + " · " + k.students + " students")),
+      h("button", { class: "btn sec2 small", id: "ic-attach-" + k.code, onclick: async () => { const sec = prompt("Section number for " + k.name + "?", String(secs.length + 1).padStart(2, "0")); if (sec == null) return; try { await courseCall({ action: "section", class_code: k.code, course_id: c.id, section: sec.trim() || null }); await icLoad(true); toast("✅ Added as section " + sec); render(); } catch (e) { toast("❌ " + e.message); } } }, "Add as section")))));
+  } else if (tab === "stu") {
+    P.appendChild(h("div", { class: "card", id: "ic-enroll" }, h("b", {}, "Add students"), h("p", { class: "muted" }, "Students join one section of this course; joining another instructor's CHEM 120 never puts them in yours."),
+      h("ol", { class: "ic-methods" }, h("li", {}, h("b", {}, "Enrollment code: "), "each section has its own code (shown below). Students enter it under My Courses → Join a class."),
+        h("li", {}, h("b", {}, "Email invitations: "), "open a section → Students → Invite by email."), h("li", {}, h("b", {}, "Add one student / CSV roster: "), "open a section → Students → Add students (one by one or a CSV file)."), h("li", {}, h("b", {}, "Canvas: "), "link the section under Canvas Integration and import the roster."))));
+    if (!secs.length) P.appendChild(h("div", { class: "card muted" }, "Add a class section first.")); 
+    secs.forEach(k => P.appendChild(h("div", { class: "ch", id: "ic-stu-" + k.code }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "Section " + (k.section || "—") + " · code " + k.code), h("div", { class: "meta" }, k.students + " students" + (arch ? " · archived: joining closed" : ""))),
+      h("button", { class: "btn sec2 small", id: "ic-roster-" + k.code, onclick: () => { icHere(k); CLSTAB = 0; go("cls", k.code); } }, "Roster & add students"))));
+  } else if (tab === "chap") icChapTab(P, c, arch);
+  else if (tab === "mat" || tab === "ppt") icMatTab(P, c, tab, arch);
+  else if (["hw", "quiz", "exam", "lab"].includes(tab)) { const kind = { hw: "assignment", quiz: "quiz", exam: "test", lab: "lab" }[tab], label = { hw: "homework", quiz: "quiz", exam: "exam", lab: "lab report" }[tab];
+    P.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-new-" + tab, disabled: arch ? "" : null, onclick: withSec("New " + label, k => go(kind === "lab" ? "labedit" : "asgedit", kind === "lab" ? { code: k.code } : { code: k.code, kind })) }, "+ New " + label),
+      h("button", { class: "btn sec2", id: "ic-list-" + tab, onclick: withSec("Your " + label, k => { (VIEWS.acts.F = VIEWS.acts.F || {}).cls = k.code; go("acts", { kind: kind === "test" ? "qe" : kind }); }) }, "See and edit " + label + (label.endsWith("z") ? "zes" : "s"))));
+    P.appendChild(h("p", { class: "muted" }, "Pick the section when you create it; to give the same " + label + " to several sections with different deadlines, use \"Also post to\" in the editor or Copy its assignments under Class Sections."));
+  } else if (tab === "gb") secs.length ? secs.forEach(k => P.appendChild(h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "Section " + (k.section || "—")), h("div", { class: "meta" }, k.students + " students · grades are kept per section")), h("button", { class: "btn sec2 small", id: "ic-gb-" + k.code, onclick: () => go("gradebook", { code: k.code }) }, "Open gradebook")))) : P.appendChild(h("div", { class: "card muted" }, "Add a class section first."));
+  else if (tab === "ann") { P.appendChild(h("div", { class: "card" }, h("p", {}, "Post an announcement to one or more sections, by app and email."), h("button", { class: "btn", id: "ic-ann", onclick: ixNotify }, "Open announcements"))); }
+  else if (tab === "qb") { P.appendChild(h("div", { class: "card" }, h("p", {}, "Every official " + s.name + " question with its answer and worked solution, plus your own questions."), h("button", { class: "btn", id: "ic-qb", onclick: () => { if (c.subject && CFG.courses.some(x => x.id === c.subject)) { S.course = c.subject; save(); } go("qbank"); } }, "Open the question bank"))); }
+  else if (tab === "an") secs.length ? secs.forEach(k => P.appendChild(h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "Section " + (k.section || "—"))), h("button", { class: "btn sec2 small", id: "ic-an-" + k.code, onclick: () => { icHere(k); go("grades", { tab: "stats" }); } }, "Student analytics")))) : P.appendChild(h("div", { class: "card muted" }, "Add a class section first."));
+  else if (tab === "cv") secs.length ? secs.forEach(k => P.appendChild(h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "Section " + (k.section || "—") + " · " + k.code)), h("button", { class: "btn sec2 small", id: "ic-cv-" + k.code, onclick: () => { icHere(k); go("canvasInt", k.code); } }, "Canvas for this section")))) : P.appendChild(h("div", { class: "card muted" }, "Add a class section first."));
+  else if (tab === "set") {
+    const Pol = (c.settings && c.settings.policy) || {};
+    P.appendChild(h("div", { class: "card", id: "ic-setsum" }, h("b", {}, "Course details"), h("dl", { class: "ic-dl" }, ...[["Course code", c.code], ["Course name", c.name], ["Institution", c.institution], ["Department", c.department], ["Term", c.term], ["Academic year", c.year], ["Grading policy", Pol.grading], ["Late policy", Pol.late]].map(([a, b]) => [h("dt", {}, a), h("dd", {}, b || "—")]).flat()),
+      h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-editc", onclick: () => go("icedit", { id: c.id }) }, "Edit course"), h("button", { class: "btn sec2", id: "ic-dup", onclick: () => icDuplicate(c) }, "Duplicate for a new semester"))));
+    P.appendChild(h("div", { class: "card", id: "ic-danger" }, h("b", {}, "Archive, remove or delete"), h("div", { class: "btnrow" },
+      arch ? h("button", { class: "btn sec2", id: "ic-restore2", onclick: () => icAct({ action: "status", id: c.id, status: "active" }, "Course restored") }, "Restore course") : h("button", { class: "btn sec2", id: "ic-archive", onclick: () => icArchive(c) }, "Archive course"),
+      c.status === "draft" && !arch ? h("button", { class: "btn sec2", id: "ic-activate", onclick: () => icAct({ action: "status", id: c.id, status: "active" }, "Course is active") }, "Make active") : null,
+      c.removed_at ? h("button", { class: "btn ghost", id: "ic-unremove", onclick: () => icAct({ action: "unremove", id: c.id }, "Back on your profile") }, "Add back to my profile") : h("button", { class: "btn ghost", id: "ic-remove", onclick: () => icRemove(c) }, "Remove from my profile"),
+      h("button", { class: "btn ghost", id: "ic-delete", style: "color:var(--bad)", onclick: () => icDelete(c) }, "Delete course"))));
+  }
+};
+function icAddSection(c) {
+  const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "ics-t" }), I = Object.assign({}, c.info || {}), n = icSecs(c).length + 1, msg = h("p", { class: "ic-err", role: "alert" });
+  const f = (id, l, v, attrs) => { const i = h("input", Object.assign({ class: "field", id, value: v || "" }, attrs || {})); return [h("label", { for: id, class: "lbl" }, l), i]; };
+  const [l1, sec] = f("ics-sec", "Section number *", String(n).padStart(2, "0"), { maxlength: "20" }), [l2, days] = f("ics-days", "Class days", n === 1 ? I.days : "", { maxlength: "60", placeholder: "Mon/Wed" }), [l3, pin] = f("ics-pin", "Instructor PIN (4–8 digits) *", "", { inputmode: "numeric", maxlength: "8", type: "password", autocomplete: "new-password" });
+  m.appendChild(h("div", { class: "box" }, h("h3", { id: "ics-t", style: "margin-top:0" }, "Add a section to " + (c.code || c.name)), h("p", { class: "muted" }, "The section gets its own enrollment code, roster, assignments and grades. The PIN lets you claim the class on another device."), l1, sec, l2, days, l3, pin, msg,
+    h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: () => m.remove() }, "Cancel"), h("button", { class: "btn", id: "ics-yes", onclick: async e => {
+      msg.textContent = ""; if (!sec.value.trim()) { msg.textContent = "Enter a section number."; sec.focus(); return; } if (!/^\d{4,8}$/.test(pin.value)) { msg.textContent = "Choose a 4–8 digit PIN."; pin.focus(); return; }
+      const b0 = e.currentTarget; b0.disabled = true; const code = randCode(), name = (c.code || c.name) + " — Section " + sec.value.trim();
+      try { await DB.ins("classes", { code, name, school: c.institution || S.profile.school, teacher: S.profile.name, teacher_sid: sid(), app: CFG.app, course: c.subject, pin_hash: sha256("pin:" + code + ":" + pin.value) });
+        await courseCall({ action: "section", class_code: code, course_id: c.id, section: sec.value.trim() });
+        await icCall({ action: "secinfo", code, info: Object.assign({}, n === 1 ? I : {}, { section: sec.value.trim(), days: days.value.trim() }) });
+        S.tclasses = (S.tclasses || []).concat([{ code, name }]); save(); m.remove(); await icLoad(true); toast("✅ Section " + sec.value.trim() + " added · enrollment code " + code); VIEWS.icourse.tab = "secs"; render();
+      } catch (x) { msg.textContent = "❌ " + (x.message || "Couldn't add the section."); b0.disabled = false; } } }, "Add section"))));
+  document.body.appendChild(m); sec.focus(); }
+function icSecEdit(c, k) {
+  const I = Object.assign({}, k.info || {}), m = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "ise-t" }), msg = h("p", { class: "ic-err", role: "alert" }), box = h("div", { class: "ic-row" });
+  [["section", "Section number", "text"], ["days", "Class days", "text"], ["start", "Start time", "time"], ["end", "End time", "time"], ["location", "Classroom or lab", "text"], ["max", "Maximum enrollment", "number"], ["office_hours", "Office hours", "text"], ["start_date", "Start date", "date"], ["end_date", "End date", "date"]]
+    .forEach(([key, l, t]) => { const i = h("input", { class: "field", id: "ise-" + key, type: t, value: I[key] || "" }); i.oninput = () => { I[key] = i.value; }; box.appendChild(h("div", { class: "ic-f" }, h("label", { for: "ise-" + key, class: "lbl" }, l), i)); });
+  const dl = h("select", { class: "field", id: "ise-delivery" }, ...[["in_person", "In person"], ["online", "Online"], ["hybrid", "Hybrid"]].map(([v, t]) => h("option", { value: v, selected: I.delivery === v ? "" : null }, t))); dl.onchange = () => { I.delivery = dl.value; };
+  box.appendChild(h("div", { class: "ic-f" }, h("label", { for: "ise-delivery", class: "lbl" }, "Delivery format"), dl));
+  m.appendChild(h("div", { class: "box ic-wide" }, h("h3", { id: "ise-t", style: "margin-top:0" }, "Section " + (k.section || "") + " schedule"), box, msg, h("div", { class: "btnrow" }, h("button", { class: "btn ghost", onclick: () => m.remove() }, "Cancel"), h("button", { class: "btn", id: "ise-save", onclick: async () => {
+    try { await icCall({ action: "secinfo", code: k.code, info: I }); if ((I.section || "") !== (k.section || "")) await courseCall({ action: "section", class_code: k.code, course_id: c.id, section: I.section || null }); m.remove(); await icLoad(true); toast("✅ Saved"); render(); } catch (e) { msg.textContent = "❌ " + e.message; } } }, "Save"))));
+  document.body.appendChild(m); m.querySelector("input").focus(); }
+function icCopyAsg(c, from) {
+  sheet("ic-copy", "Copy assignments from section " + (from.section || "") + " to…", (box, close) => { box.appendChild(h("p", { class: "muted" }, "Copies its homework, quizzes, exams and lab reports as unpublished drafts. Students, attempts and grades are not copied; set the new due dates before publishing."));
+    icSecs(c).filter(k => k.code !== from.code).forEach(k => box.appendChild(h("button", { class: "btn sec2 wide", id: "ic-copyto-" + k.code, style: "margin:4px 0", onclick: async () => { close(); try { const j = await icCall({ action: "copyasg", from: from.code, to: k.code }); await icLoad(true); toast("✅ " + j.copied + " assignment" + (j.copied === 1 ? "" : "s") + " copied to section " + k.section + " as drafts"); render(); } catch (e) { toast("❌ " + e.message); } } }, "Section " + (k.section || "—")))); }); }
+function icChapTab(P, c, arch) {
+  const X = icChapters(c); if (!X.crs) { P.appendChild(h("div", { class: "card muted" }, "This subject's chapters aren't available in this version of the app.")); return; }
+  const st = VIEWS.icourse.chap = VIEWS.icourse.chap && VIEWS.icourse.chap.id === c.id ? VIEWS.icourse.chap : { id: c.id, order: X.sel.concat(X.all.filter(n => !X.sel.includes(n))), on: new Set(X.sel), hidden: new Set(X.hidden), avail: Object.assign({}, X.avail) };
+  P.appendChild(h("p", { class: "muted" }, "These choices affect only your course. ChemFlip's official chapters, topics and questions stay as they are."));
+  P.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", id: "ic-ch-all", onclick: () => { X.all.forEach(n => st.on.add(n)); render(); } }, "Include all chapters"), h("button", { class: "btn ghost small", id: "ic-ch-none", onclick: () => { st.on.clear(); render(); } }, "Clear")));
+  const list = h("ol", { class: "ic-chlist", id: "ic-chlist" });
+  st.order.forEach((n, i) => { const ch = CHBYN[n]; if (!ch) return; const on = st.on.has(n);
+    const cb = h("input", { type: "checkbox", id: "ic-ch-" + n, checked: on ? "" : null, disabled: arch ? "" : null }); cb.onchange = () => { cb.checked ? st.on.add(n) : st.on.delete(n); render(); };
+    const hid = h("input", { type: "checkbox", id: "ic-chh-" + n, checked: st.hidden.has(n) ? "" : null, disabled: !on || arch ? "" : null }); hid.onchange = () => { hid.checked ? st.hidden.add(n) : st.hidden.delete(n); };
+    const av = h("input", { type: "date", class: "field", id: "ic-cha-" + n, value: st.avail[n] || "", disabled: !on || arch ? "" : null, "aria-label": "Available to students from (" + ch.title + ")", style: "max-width:160px;margin:0" }); av.onchange = () => { if (av.value) st.avail[n] = av.value; else delete st.avail[n]; };
+    const mv = d => () => { const j = i + d; if (j < 0 || j >= st.order.length) return; [st.order[i], st.order[j]] = [st.order[j], st.order[i]]; render(); const b = document.getElementById("ic-chu-" + n); if (b) b.focus(); };
+    list.appendChild(h("li", { class: "ic-chi" + (on ? "" : " off") }, h("label", { for: "ic-ch-" + n, class: "ic-cht" }, cb, " ", h("b", {}, ch.title), h("small", { class: "muted" }, " · " + ch.topics.length + " topics")),
+      on ? h("span", { class: "ic-chx" }, h("label", { for: "ic-chh-" + n }, hid, " Hidden from students"), h("span", {}, "Available from ", av)) : null,
+      h("span", { class: "ic-chm" }, h("button", { class: "btn ghost small", id: "ic-chu-" + n, "aria-label": "Move " + ch.title + " up", disabled: i === 0 || arch ? "" : null, onclick: mv(-1) }, "↑"), h("button", { class: "btn ghost small", id: "ic-chd-" + n, "aria-label": "Move " + ch.title + " down", disabled: i === st.order.length - 1 || arch ? "" : null, onclick: mv(1) }, "↓")))); });
+  P.appendChild(list);
+  P.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-ch-save", disabled: arch ? "" : null, onclick: async () => {
+    const chapters = st.order.filter(n => st.on.has(n)); if (!chapters.length) { toast("Include at least one chapter."); return; }
+    try { await icCall({ action: "save", id: c.id, code: c.code, name: c.name, institution: c.institution, department: c.department, term: c.term, year: c.year, description: c.description, status: c.status, info: c.info, settings: Object.assign({}, c.settings, { chapters, hidden: [...st.hidden].filter(n => st.on.has(n)), avail: Object.fromEntries(Object.entries(st.avail).filter(([k]) => st.on.has(+k))) }) });
+      VIEWS.icourse.chap = null; await icLoad(true); toast("✅ " + chapters.length + " chapter" + (chapters.length === 1 ? "" : "s") + " saved for " + (c.code || c.name)); render(); } catch (e) { toast("❌ " + e.message); } } }, "Save chapters")));
+}
+// official chapter deck: built from the topic decks (title, map, key ideas per topic, equations, examples with solutions, summary)
+function sxChapterDeck(courseId, chN) {
+  const ch = CHBYN[chN]; if (!ch) return null; const T = ch.topics.map(tp => sxTopicDeck(courseId, chN, tp)).filter(Boolean); if (!T.length) return null;
+  const pick = (d, f) => d.slides.filter(f); let slides = [];
+  const first = Object.assign({}, T[0].slides[0], { id: sxId(), title: ch.title, bullets: [((CFG.courses.find(c => c.id === courseId) || {}).name || "") + " · Chapter " + chN, "ChemFlip lecture deck · chemflip.org"] });
+  slides.push(first);
+  if (ch.topics.length >= 2) slides.push({ id: sxId(), kind: "map", title: "In this chapter", center: ch.title, bullets: ch.topics.slice(0, 6), anim: true, brand: true, v: 2 });
+  T.forEach(d => { const ki = pick(d, s => s.title === "Key ideas")[0]; if (ki) slides.push(Object.assign({}, ki, { id: sxId(), title: d.title + ": key ideas" }));
+    const eq = pick(d, s => /equations$/.test(s.title))[0]; if (eq) slides.push(Object.assign({}, eq, { id: sxId(), title: d.title + ": " + eq.title.toLowerCase() }));
+    const i = d.slides.findIndex(s => s.kind === "problem"); if (i >= 0 && d.slides[i + 1] && d.slides[i + 1].kind === "solution") slides.push(Object.assign({}, d.slides[i], { id: sxId() }), Object.assign({}, d.slides[i + 1], { id: sxId() })); });
+  const sum = T.map(d => pick(d, s => s.title === "Summary")[0]).filter(Boolean).flatMap(s => s.bullets.slice(0, 1)).slice(0, 3);
+  slides.push({ id: sxId(), kind: "bullets", style: "checks", title: "Summary", bullets: sum.concat(["More practice: ChemFlip → Practice questions → " + ch.title]), anim: true, art: "check", brand: true, v: 2 });
+  return { id: sxId(), title: ch.title, course: courseId, chs: [chN], brand: true, v: 2, slides: sxFit(slides), created: Date.now(), updated: Date.now(), versions: [] };
+}
+function icMatTab(P, c, tab, arch) {
+  const X = icChapters(c), secs = icSecs(c), pub = new Set(((c.settings || {}).materials || {}).published || []), links = ((c.settings || {}).materials || {}).links || [], mine = sxDecks().filter(d => d.icourse === c.id || (d.course === c.subject && !d.icourse));
+  const savePub = async (key, on) => { on ? pub.add(key) : pub.delete(key);
+    await icCall({ action: "save", id: c.id, code: c.code, name: c.name, institution: c.institution, department: c.department, term: c.term, year: c.year, description: c.description, status: c.status, info: c.info, settings: Object.assign({}, c.settings, { materials: { published: [...pub], links } }) }); await icLoad(true); };
+  const publish = async (d, key) => { if (!secs.length) { toast("Add a class section first."); return; }
+    try { toast("⏳ Publishing " + d.title + "…"); const b = await sxPptx(d); let bin = ""; for (let i = 0; i < b.length; i += 32768) bin += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+      for (const k of secs) await xCall({ op: "res", action: "upload", class_code: k.code, folder: "Lecture Slides", name: sxFile(d), title: d.title, data: btoa(bin), shared: true });
+      await savePub(key, true); toast("✅ Published to " + secs.length + " section" + (secs.length === 1 ? "" : "s") + ": students find it in Resources → Lecture Slides"); render(); } catch (e) { toast("❌ " + e.message); } };
+  const editCopy = d => { const cp = JSON.parse(JSON.stringify(d)); cp.id = sxId(); cp.title = d.title + " (" + (c.code || "my copy") + ")"; cp.icourse = c.id; cp.created = cp.updated = Date.now(); sxSnap(cp, "Copied from the official ChemFlip deck"); sxDecks().unshift(cp); SX.deck = cp; SX.cur = 0; sxSave(); go("slideedit", cp.id); toast("Editing your own copy; the official deck stays as it is"); };
+  const dl = async (d, btn) => { btn.disabled = true; try { const b = await sxPptx(d); labDownload(new Blob([b], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }), sxFile(d)); } catch (e) { toast("❌ " + e.message); } btn.disabled = false; };
+  if (tab === "ppt") P.appendChild(h("div", { class: "btnrow" }, h("button", { class: "btn", id: "ic-ppt-new", onclick: () => go("slides") }, "+ Create New PowerPoint"), h("button", { class: "btn sec2", id: "ic-ppt-lib", onclick: () => go("decklib") }, "Lecture deck library (every topic)")));
+  if (tab === "mat") P.appendChild(h("div", { class: "card", id: "ic-links" }, h("b", {}, "Supplementary materials"), h("p", { class: "muted" }, "Links you add here appear on this course's materials page. Upload files (PDF, Word, videos) to a section's Resources."),
+    ...links.map((l, i) => h("div", { class: "ch" }, h("a", { href: l.u, target: "_blank", rel: "noopener", style: "flex:1" }, l.t || l.u), h("button", { class: "btn ghost small", id: "ic-link-del-" + i, onclick: async () => { links.splice(i, 1); try { await savePub("", false); render(); } catch (e) { toast("❌ " + e.message); } } }, "Remove"))),
+    h("div", { class: "btnrow" }, h("button", { class: "btn sec2 small", id: "ic-link-add", disabled: arch ? "" : null, onclick: async () => { const u = prompt("Link (https://…)"); if (!u) return; if (!/^https:\/\//.test(u.trim())) { toast("Use an https:// link."); return; } const t = prompt("Title for students", u.trim()) || u.trim(); links.push({ t: t.slice(0, 120), u: u.trim().slice(0, 400) }); try { await savePub("", false); toast("✅ Link added"); render(); } catch (e) { toast("❌ " + e.message); } } }, "+ Add a link"),
+      secs.length ? h("button", { class: "btn ghost small", id: "ic-res", onclick: () => icSecPick(c, "Upload files", k => { icHere(k); go("res"); }) }, "Upload files to a section") : null)));
+  X.sel.forEach(n => { const ch = CHBYN[n]; if (!ch) return; const key = "ch" + n, on = pub.has(key), hid = X.hidden.includes(n);
+    const off = { id: "off-" + n, title: ch.title }, myd = mine.filter(d => (d.chs || []).includes(n));
+    const card = h("div", { class: "card ic-mat", id: "ic-mat-" + n }, h("div", { class: "ix-ph" }, h("h3", {}, ch.title), h("span", {}, hid ? h("span", { class: "chip" }, "Hidden from students") : null, X.avail[n] ? h("span", { class: "chip" }, "From " + X.avail[n]) : null)),
+      tab === "mat" ? h("p", { class: "muted" }, "Topics: " + ch.topics.join(" · ")) : null,
+      h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "📊 Official ChemFlip PowerPoint"), h("div", { class: "meta" }, on ? "Published to students" : "Not published")),
+        h("button", { class: "btn ghost small", id: "ic-pv-" + n, onclick: () => { const d = sxChapterDeck(c.subject, n); if (d) sxPresent(d, 0); } }, "View"),
+        h("button", { class: "btn ghost small", id: "ic-pe-" + n, onclick: () => { const d = sxChapterDeck(c.subject, n); if (d) editCopy(d); } }, "Edit (my copy)"),
+        h("button", { class: "btn ghost small", id: "ic-pd-" + n, onclick: e => { const d = sxChapterDeck(c.subject, n); if (d) dl(d, e.currentTarget); } }, "Download"),
+        on ? h("button", { class: "btn ghost small", id: "ic-ph-" + n, onclick: async () => { try { await savePub(key, false); toast("Hidden: remove the file from each section's Resources → Lecture Slides if students already downloaded it"); render(); } catch (e) { toast("❌ " + e.message); } } }, "Hide from students")
+          : h("button", { class: "btn small", id: "ic-pp-" + n, disabled: arch ? "" : null, onclick: () => { const d = sxChapterDeck(c.subject, n); if (d) publish(d, key); } }, "Publish to students")),
+      ...myd.map(d => h("div", { class: "ch" }, h("div", { style: "flex:1" }, h("div", { class: "t" }, "✏️ " + d.title), h("div", { class: "meta" }, "Your deck · " + d.slides.length + " slides" + (pub.has("my:" + d.id) ? " · published" : ""))),
+        h("button", { class: "btn ghost small", onclick: () => { SX.deck = d; SX.cur = 0; go("slideedit", d.id); } }, "Edit"), h("button", { class: "btn ghost small", onclick: () => { const cp = JSON.parse(JSON.stringify(d)); cp.id = sxId(); cp.title = d.title + " (copy)"; sxDecks().unshift(cp); sxSave(); toast("✅ Duplicated"); render(); } }, "Duplicate"),
+        h("button", { class: "btn ghost small", onclick: e => dl(d, e.currentTarget) }, "Download"), pub.has("my:" + d.id) ? h("button", { class: "btn ghost small", onclick: async () => { await savePub("my:" + d.id, false); render(); } }, "Hide from students") : h("button", { class: "btn small", disabled: arch ? "" : null, onclick: () => publish(d, "my:" + d.id) }, "Publish to students"))),
+      tab === "mat" ? h("div", { class: "btnrow" }, h("button", { class: "btn ghost small", id: "ic-prac-" + n, onclick: () => { S.course = c.subject; save(); go("qbank"); } }, "Practice questions"), h("button", { class: "btn ghost small", id: "ic-flash-" + n, onclick: () => { S.course = c.subject; save(); go("flash"); } }, "Flashcards"),
+        h("button", { class: "btn ghost small", id: "ic-hwres-" + n, onclick: () => icSecPick(c, "New homework", k => { icHere(k); go("asgedit", { code: k.code, kind: "assignment" }); }) }, "Homework from this chapter")) : null);
+    P.appendChild(card); });
+  if (!X.sel.length) P.appendChild(h("div", { class: "card muted" }, "Choose chapters under Chapters and Topics."));
+}
+// students: course details on their class (instructor course code, name, institution, term)
+const ICS = { info: {}, at: 0 };
+function icStuLoad(codes) { codes = (codes || []).filter(Boolean); if (!codes.length || !DB || !DB.live || !DB.call || (Date.now() - ICS.at < 60e3 && codes.every(k => k in ICS.info))) return Promise.resolve(ICS.info);
+  return xCall({ op: "icx", action: "stuinfo", codes }).then(j => { Object.assign(ICS.info, j.info || {}); ICS.at = Date.now(); return ICS.info; }).catch(() => ICS.info); }
+function icStuLine(code) { const x = ICS.info[code]; if (!x || !x.course) return null; const c = x.course;
+  return [(c.code ? c.code + " — " : "") + c.name, x.teacher ? "Instructor: " + x.teacher : null, c.institution, [c.term, c.year].filter(Boolean).join(" · "), x.section ? "Section " + x.section : null, c.archived ? "Archived (read-only)" : null].filter(Boolean).join(" · "); }
+const BANKN = {};
+function bankCount(id) { if (id in BANKN) return BANKN[id]; const c = CFG.courses.find(x => x.id === id); if (!c || typeof sxCourseQs !== "function") return null; let n = 0; try { c.ch.forEach(k => { const ch = CHBYN[k]; if (ch) n += sxCourseQs(c, ch).length; }); } catch (e) { return null; } return BANKN[id] = n; }
+
 /* ========== 6.0 Control Center (Dr. Mo, 2026-11-30): control.chemflip.org, separate from the app and the website ==========
    The same ChemFlip build in "control" mode: administrator sign-in and the emailed code, then the owner and platform numbers,
    website and app traffic, and every administrator tool. Nothing here is reachable from the student or instructor menus. */
@@ -15449,15 +15917,13 @@ VIEWS.settings = function () {
   { const nc = noticesCard(); if (nc) app.appendChild(nc); }
   // 6.0: School administration only for people the owner named as a school administrator (or the owner)
   if (S.acct && S.acct.email && DB && DB.live && (!S.iaMine || S.iaMine.email !== S.acct.email || Date.now() - S.iaMine.at > 6 * 36e5)) iaCall({ action: "mine" }).then(j => { const was = S.iaMine && S.iaMine.on; S.iaMine = { email: S.acct.email, at: Date.now(), on: !!(j.licenses && j.licenses.length) }; save(); if (was !== S.iaMine.on && cur().view === "settings") render(); }).catch(() => {});
-  if (S.acct && S.acct.email && ((S.iaMine && S.iaMine.email === S.acct.email && S.iaMine.on) || adminHint())) app.appendChild(h("div", { class: "card", id: "schooladmin-card" }, h("b", {}, "🏫 School administration"), h("p", { class: "muted" }, "For people who manage their college's or university's ChemFlip license."), h("button", { class: "btn sec2 small", id: "go-schooladmin", onclick: () => go("schooladmin") }, "Open")));
+  if (S.acct && S.acct.email && S.iaMine && S.iaMine.email === S.acct.email && S.iaMine.on) app.appendChild(h("div", { class: "card", id: "schooladmin-card" }, h("b", {}, "🏫 School administration"), h("p", { class: "muted" }, "For people who manage their college's or university's ChemFlip license."), h("button", { class: "btn sec2 small", id: "go-schooladmin", onclick: () => go("schooladmin") }, "Open")));
   app.appendChild(h("div", { class: "card", id: "sync-card" }, h("b", {}, "☁️ Sync across devices"), h("p", { class: "muted" }, S.acct && S.acct.email ? "Signed in as " + S.acct.email + (S.syncAt ? " · last synced " + new Date(S.syncAt).toLocaleString() : "") : "Sign in with your e-mail to continue on any device (Windows, Mac, iPhone, Android, web)."), h("button", { class: "btn small", id: "sync-btn", onclick: acctSheet }, S.acct && S.acct.email ? "Manage sync" : "☁️ Turn on sync")));
   { const wc = h("div", { class: "card", id: "work-card" }, h("b", {}, "📄 Photos of my work"), h("p", { class: "muted", id: "work-count" }, "Photos you take of your handwritten work are kept on this device, with their question."));
     app.appendChild(wc); workList().then(l => { const kb = l.reduce((a, r) => a + (r.kb || 0), 0); document.getElementById("work-count") && (document.getElementById("work-count").textContent = l.length ? l.length + " photo" + (l.length > 1 ? "s" : "") + " stored on this device (" + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") + "). Open a question to see its photos." : "No photos yet. Use 📷 Photo of my work on any question to save your handwritten calculation with it.");
       if (l.length) wc.appendChild(h("button", { class: "btn ghost small", id: "work-clear", style: "color:var(--bad)", onclick: () => confirmBox("Delete all photos of my work?", "This removes every saved work photo from this device. It can't be undone.", async () => { await workClear(); render(); toast("Photos deleted"); }, "Delete all") }, "Delete all photos")); }); }
   { const pc = privacyCard(); if (pc) app.appendChild(pc); }
-  if (adminHint() && DB && DB.live) app.appendChild(h("div", { class: "card", id: "admin-card" }, h("b", {}, "🛡️ Administrator"), h("p", { class: "muted" }, "Platform totals, storage, health, the history of changes, instructor requests and institution rules."), h("button", { class: "btn sec2 small", id: "admin-btn", onclick: () => go("admin") }, "Open administrator dashboard")));
-  if (OWNER && adminHint() && !CONTROL) app.appendChild(h("div", { class: "card", id: "owner-card" }, h("b", {}, "🛠️ Control Center"), h("p", { class: "muted" }, "Traffic, accounts, sales, approvals, owner tools and every administrator tool now live on their own page, separate from the app: control.chemflip.org. Only you can see this card."),
-    h("div", { class: "btnrow" }, h("a", { class: "btn", id: "ctl-open", href: CTL_URL, target: "_blank", rel: "noopener" }, "Open the Control Center"), h("button", { class: "btn ghost small", id: "owner-btn", onclick: () => go("owner") }, "Owner tools here"))));
+  // 6.0 (Dr. Mo, 2026-11-30): no Administrator or Control Center cards in Settings for anyone; the owner uses control.chemflip.org
   const cmpSeg = h("div", { class: "seg" }); [[true, "✅ Include my results"], [false, "🚫 Don't include"]].forEach(([v2, t]) => cmpSeg.appendChild(h("button", { class: ((S.profile || {}).compare !== false) === v2 ? "on" : "", id: "cmp-" + v2, onclick: async () => { S.profile.compare = v2; save(); if (!v2 && DB) { try { await DB.del("school_scores", "sid=eq." + sid()); } catch (e) {} } render(); } }, t)));
   app.appendChild(h("div", { class: "card" }, h("b", {}, "🏫 School comparisons"), h("p", { class: "muted" }, "Your accuracy and number of questions count toward your school's average (no name is shown)."), cmpSeg));
   { const ins = S.profile && S.profile.role === "instructor";
