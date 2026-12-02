@@ -10,6 +10,22 @@
 (function () {
   var t = new URLSearchParams(location.search).get("t") || "", go = document.getElementById("go"), msg = document.getElementById("msg");
   var local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  // 6.0: promotional emails (teaching tips, partnership offers, product news) use ?m=<token> and the cf-e service
+  var m = new URLSearchParams(location.search).get("m") || "";
+  if (/^[0-9a-f]{48}$/.test(m)) {
+    document.querySelector("h1").textContent = "Stop ChemFlip news and tips"; document.title = "Stop ChemFlip news and tips";
+    document.getElementById("ask").textContent = "This stops ChemFlip's promotional emails to your address: weekly teaching tips, partnership offers, and feature and product news. Account, security, receipt and class emails still arrive.";
+    go.textContent = "Unsubscribe";
+    go.onclick = function () {
+      go.disabled = true; msg.textContent = "Unsubscribing…";
+      fetch((local ? location.origin + "/functions/v1/cf-e" : "https://doqqizlydkeigebskfng.supabase.co/functions/v1/cf-e") + "?u=" + m + "&one=1", { method: "POST" })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+        .then(function (x) { if (x.ok) { document.getElementById("ask").hidden = true; go.hidden = true; msg.textContent = "Done. You won't get ChemFlip news and tips any more. You can choose them again in ChemFlip > Settings > ChemFlip emails."; }
+          else { go.disabled = false; msg.textContent = "This link isn't valid any more. Choose your emails in ChemFlip > Settings > ChemFlip emails."; } })
+        .catch(function () { go.disabled = false; msg.textContent = "ChemFlip couldn't be reached. Check your connection and try again."; });
+    };
+    return;
+  }
   var fn = local ? location.origin + "/functions/v1/cf" : "https://doqqizlydkeigebskfng.supabase.co/functions/v1/cf";
   if (!/^[0-9a-f]{48}$/.test(t)) { go.disabled = true; msg.textContent = "This link is incomplete. Copy the whole link from the email, or switch emails off in ChemFlip > Settings > Email notices."; return; }
   go.onclick = function () {
