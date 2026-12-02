@@ -1,7 +1,11 @@
 {
  "updated": "2026-12-02",
- "web_version": "5.0",
- "desktop_version": "4.2.1",
+ "web_version": "6.0",
+ "platforms": [
+  "web",
+  "ios",
+  "android"
+ ],
  "questions": 17296,
  "courses": 10,
  "features": [
@@ -12,10 +16,7 @@
    "since": "4.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "17,296 original questions across 10 college chemistry courses, organized by chapter, topic and difficulty, each with a worked solution.",
    "shots": [
@@ -33,10 +34,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Flip, shuffle, mark difficult cards and study by chapter and topic.",
    "shots": [
@@ -54,10 +52,7 @@
    "since": "4.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "300 mechanisms where students place every curved and fishhook arrow and ChemFlip checks each step.",
    "shots": [
@@ -75,10 +70,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Without internet: flashcards, practice and saved untimed homework. Work is sent at the next online sign-in; the server checks deadlines when it arrives.",
    "shots": [],
@@ -92,10 +84,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Upcoming homework, quizzes and exams, average grade, streak and where you left off.",
    "shots": [
@@ -113,10 +102,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Classes, students, open activities, class averages, work to review and recent activity.",
    "shots": [
@@ -134,10 +120,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Online homework from the question bank or your own questions: due and lock dates, attempts, late rules, extensions and automatic grading.",
    "shots": [
@@ -155,10 +138,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Students enter each step (balanced equation, conversions, units, significant figures). Every student gets their own numbers; learning and assessment modes.",
    "shots": [
@@ -176,10 +156,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Timed online quizzes and exams, shuffled questions and answers, and printable PDF or Word versions with answer keys.",
    "shots": [
@@ -197,10 +174,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Students photograph or upload their report as a PDF; instructors grade with a rubric and return feedback.",
    "shots": [
@@ -218,10 +192,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Every graded activity in one table: weighted categories, extra credit, curves, excused work, grade history and CSV, Excel or PDF export.",
    "shots": [
@@ -239,10 +210,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Grade distribution, activity averages and a per-student performance report with weak topics.",
    "shots": [
@@ -262,10 +230,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Live Chemistry Challenge, Chemistry Battle (teams) and Timed Chemistry Marathon with a projector screen, live leaderboard and instructor-approved extra credit.",
    "shots": [
@@ -283,10 +248,7 @@
    "since": "5.0",
    "status": "available",
    "platforms": [
-    "web",
-    "windows",
-    "mac",
-    "linux"
+    "web"
    ],
    "desc": "Every due date in one calendar, with email reminders students can turn on.",
    "shots": [
