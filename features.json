@@ -7,7 +7,7 @@
   "android"
  ],
  "questions": 20267,
- "courses": 10,
+ "courses": 9,
  "features": [
   {
    "id": "practice",
@@ -18,7 +18,7 @@
    "platforms": [
     "web"
    ],
-   "desc": "More than 20,000 original questions across 10 college chemistry courses, organized by chapter, topic and difficulty, each with a worked solution.",
+   "desc": "More than 20,000 original questions across 9 college chemistry courses, organized by chapter, topic and difficulty, each with a worked solution.",
    "shots": [
     "practice-phone-answer"
    ],
