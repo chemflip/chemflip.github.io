@@ -274,6 +274,216 @@
    "video": "/media/chemflip-demo.mp4"
   },
   {
+   "id": "ai-tutor",
+   "name": "AI Tutor",
+   "page": "students",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Step-by-step help with chemistry questions and explanations of mistakes after grading. It is off during every graded assignment, quiz, exam and Class Marathon, and instructors choose when review opens.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "chemflip-ta",
+   "name": "ChemFlip TA",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "An AI teaching assistant for instructors that drafts homework, quizzes and messages inside ChemFlip. Drafts stay unpublished until the instructor confirms them. Part of Instructor Professional.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "smartbooks",
+   "name": "ChemFlip Smartbooks",
+   "page": "bookstore",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Original chemistry textbooks you read inside ChemFlip, with SmartBrief review books and SmartSnap study guides.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "make-my-book",
+   "name": "Make My Book and the Bookstore",
+   "page": "bookstore",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Choose the chapters you need and order a printed copy in full color or black and white, priced by its page count, with a free personalized cover.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "live-classes",
+   "name": "Live classes and whiteboard",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Teach live online classes in ChemFlip with a shared chemistry whiteboard, and move sessions between courses.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "marathon",
+   "name": "Class Marathon",
+   "page": "live-board",
+   "since": "5.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "A class-wide practice challenge with a start and end time, a live ranking, optional question sets and instructor-approved extra credit.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "question-bank",
+   "name": "Question Bank",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Search the whole bank by course, chapter, topic, format and type, write your own questions, and reuse them in homework, quizzes and exams.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "integrity",
+   "name": "Exam integrity",
+   "page": "quizzes-exams",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Start codes, honor statements and one question at a time, enforced by the server. Timing and answer-pattern flags go to the instructor as signals, never accusations.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "planning",
+   "name": "Syllabus and Planning Center",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Build a syllabus and course schedule from your course's own data and publish it to students when you are ready. Part of Instructor Professional.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "slides",
+   "name": "Lecture slides",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Build lecture slides from your course's chapters and keep them in a deck library. Part of Instructor Professional.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "lab-videos",
+   "name": "Lab animation videos",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Narrated lab animations with subtitles in six languages. Part of Instructor Professional.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "learning-analytics",
+   "name": "Learning Analytics Center",
+   "page": "gradebook",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "See which topics each class and student struggle with, and how they change over the term.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "curriculum",
+   "name": "Custom curriculum",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Reorder, hide or add chapters so ChemFlip follows the way you teach your course.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "faculty-hub",
+   "name": "Faculty Hub",
+   "page": "instructors",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "Faculty groups for departments and committees: messages, meetings with Zoom, Google Meet or Teams links, votes, forms, shared documents, a teaching-resource exchange, projects and a calendar.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
+   "id": "languages",
+   "name": "Six languages",
+   "page": "students",
+   "since": "6.0",
+   "status": "available",
+   "platforms": [
+    "web"
+   ],
+   "desc": "English, Spanish, German, French, Persian and Arabic, with chemical formulas kept left to right in every language.",
+   "shots": [],
+   "screenshots": [],
+   "video": "/media/chemflip-demo.mp4"
+  },
+  {
    "id": "android",
    "name": "Android app",
    "page": "download",
