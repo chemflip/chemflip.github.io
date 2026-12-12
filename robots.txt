@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /staging-50/
-Sitemap: https://chemflip.org/sitemap.xml
+Sitemap: https://sciflip.com/sitemap.xml
