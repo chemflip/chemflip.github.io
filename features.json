@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11",
+ "updated": "2026-12-12",
  "web_version": "6.0",
  "platforms": [
   "web",
@@ -54,7 +54,7 @@
    "platforms": [
     "web"
    ],
-   "desc": "300 mechanisms where students place every curved and fishhook arrow and SciFlip checks each step.",
+   "desc": "300 mechanisms where students place every curved and fishhook arrow and ChemFlip checks each step.",
    "shots": [
     "mech-phone"
    ],
@@ -268,7 +268,7 @@
    "platforms": [
     "web"
    ],
-   "desc": "Students can open SciFlip from Canvas and grades can go back to Canvas, once your school's Canvas administrator adds SciFlip.",
+   "desc": "Students can open ChemFlip from Canvas and grades can go back to Canvas, once your school's Canvas administrator adds ChemFlip.",
    "shots": [],
    "screenshots": [],
    "video": "/media/chemflip-demo.mp4"
@@ -289,28 +289,28 @@
   },
   {
    "id": "chemflip-ta",
-   "name": "SciFlip TA",
+   "name": "ChemFlip TA",
    "page": "instructors",
    "since": "6.0",
    "status": "available",
    "platforms": [
     "web"
    ],
-   "desc": "An AI teaching assistant for instructors that drafts homework, quizzes and messages inside SciFlip. Drafts stay unpublished until the instructor confirms them. Part of Instructor Professional.",
+   "desc": "An AI teaching assistant for instructors that drafts homework, quizzes and messages inside ChemFlip. Drafts stay unpublished until the instructor confirms them. Part of Instructor Professional.",
    "shots": [],
    "screenshots": [],
    "video": "/media/chemflip-demo.mp4"
   },
   {
    "id": "smartbooks",
-   "name": "SciFlip Smartbooks",
+   "name": "ChemFlip Smartbooks",
    "page": "bookstore",
    "since": "6.0",
    "status": "available",
    "platforms": [
     "web"
    ],
-   "desc": "Original chemistry textbooks you read inside SciFlip, with SmartBrief review books and SmartSnap study guides.",
+   "desc": "Original chemistry textbooks you read inside ChemFlip, with SmartBrief review books and SmartSnap study guides.",
    "shots": [],
    "screenshots": [],
    "video": "/media/chemflip-demo.mp4"
@@ -338,7 +338,7 @@
    "platforms": [
     "web"
    ],
-   "desc": "Teach live online classes in SciFlip with a shared chemistry whiteboard, and move sessions between courses.",
+   "desc": "Teach live online classes in ChemFlip with a shared chemistry whiteboard, and move sessions between courses.",
    "shots": [],
    "screenshots": [],
    "video": "/media/chemflip-demo.mp4"
@@ -450,7 +450,7 @@
    "platforms": [
     "web"
    ],
-   "desc": "Reorder, hide or add chapters so SciFlip follows the way you teach your course.",
+   "desc": "Reorder, hide or add chapters so ChemFlip follows the way you teach your course.",
    "shots": [],
    "screenshots": [],
    "video": "/media/chemflip-demo.mp4"
