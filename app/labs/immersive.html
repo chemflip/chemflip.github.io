@@ -653,7 +653,7 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
   //   w0·exp(−t/τ), τ seeded 1.6–2.2 min, so three 5-minute heatings reach constant mass (within 0.002 g) as in a real lab.
   //   A crucible weighed while still hot reads low (convection currents): 0.003–0.006 g, seeded. Decomposition from overheating
   //   (CuSO₄ above about 650 °C) is not modelled: the burner heats the covered crucible gently, as the procedure says.
-  const VP_AW = { H: 1.008, N: 14.007, O: 15.999, Mg: 24.305, S: 32.06, Cl: 35.45, Cu: 63.546, Ba: 137.327 };
+  const VP_AW = { H: 1.008, C: 12.011, N: 14.007, O: 15.999, Na: 22.990, Ca: 40.078, Mg: 24.305, S: 32.06, Cl: 35.45, Cu: 63.546, Ba: 137.327 };
   const vpMol = f => { let m = 0; f.replace(/([A-Z][a-z]?)(\d*)/g, (_, el, n) => { m += VP_AW[el] * (n ? +n : 1); return ""; }); return m; };
   const VP_HYD = { cuso4: { name: "Copper(II) sulfate", anh: "CuSO₄", f: "CuSO4", x: 5, col: [0x2f7fd4, 0xeeeeea] }, mgso4: { name: "Magnesium sulfate", anh: "MgSO₄", f: "MgSO4", x: 7, col: [0xf4f4f0, 0xf4f4f0] },
     bacl2: { name: "Barium chloride", anh: "BaCl₂", f: "BaCl2", x: 2, col: [0xf6f6f2, 0xf6f6f2] } };
@@ -702,7 +702,25 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
     return { ok: err <= 0.02, own: vlRound(own, 3), constant, formulaOk: d.formula === "MgO", accuracy: vlRound(Math.abs(own - 1), 4),
       reason: err <= 0.02 ? "Your O : Mg ratio follows from your own masses." : "Your ratio doesn't follow from your own masses (expected " + own.toFixed(3) + " from your readings)." };
   }
-  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV, VP_HYD, VP_H2O, vpMol, vpHydSetup, vpHydWater, vpHydMass, vpHydGrade, vpMgoSetup, vpMgoState, vpMgoHeat, vpMgoWater, vpMgoMass, vpMgoGrade };
+  // ---------- 12. limiting reactant and percent yield: CaCl₂·2H₂O(aq) + Na₂CO₃(aq) → CaCO₃(s) + 2 NaCl(aq) + 2 H₂O
+  //   Masses seeded so either reactant can be limiting. Recovered CaCO₃ = theoretical × seeded 0.94–0.99 (transfer and filtration losses);
+  //   a paper that isn't dried keeps a seeded 0.35–0.60 g of water (percent yield over 100 %, as in a real lab). Supernatant tests show
+  //   which ion is left over: a drop of Na₂CO₃ clouds it when Ca²⁺ is in excess, a drop of CaCl₂ when CO₃²⁻ is.
+  function vpLRSetup(seed) {
+    const r = vlRng("lr|" + seed), M = { cacl2: vpMol("CaCl2") + 2 * vpMol("H2O"), na2co3: vpMol("Na2CO3"), caco3: vpMol("CaCO3") };
+    const a = vlRound(1.20 + 0.60 * r(), 4), b = vlRound(0.80 + 0.55 * r(), 4), paper = vlRound(0.85 + 0.15 * r(), 4);
+    const nA = a / M.cacl2, nB = b / M.na2co3, lim = nA < nB ? "cacl2" : "na2co3", theo = Math.min(nA, nB) * M.caco3;
+    return { seed, M, a, b, paper, nA, nB, lim, theo, rec: 0.94 + 0.05 * r(), wet: 0.35 + 0.25 * r() };
+  }
+  function vpLRPpt(S, dry) { return S.theo * S.rec + (dry ? 0 : S.wet); }
+  function vpLRGrade(S, d) {   // d: { a, b (g weighed), p (paper g), pp (paper + solid g), lim, theo, pct }
+    if (!(d.a > 0 && d.b > 0 && d.p > 0 && d.pp > d.p)) return { ok: false, reason: "Record both reactant masses, the filter paper and the paper with the dried product first." };
+    const nA = d.a / S.M.cacl2, nB = d.b / S.M.na2co3, lim = nA < nB ? "cacl2" : "na2co3", theo = Math.min(nA, nB) * S.M.caco3, pct = 100 * (d.pp - d.p) / theo;
+    const okT = Math.abs(d.theo - theo) / theo <= 0.01, okP = Math.abs(d.pct - pct) <= Math.max(0.5, 0.01 * pct), okL = d.lim === lim;
+    return { ok: okT && okP && okL, lim, theo: vlRound(theo, 4), pct: vlRound(pct, 1), okT, okP, okL,
+      reason: !okL ? "Check the limiting reactant: compare the moles of each from your own masses (1 : 1 ratio)." : !okT ? "Your theoretical yield doesn't follow from your limiting reactant (expected " + theo.toFixed(4) + " g of CaCO₃)." : !okP ? "Your percent yield doesn't follow from your masses (expected " + pct.toFixed(1) + " %)." : "Your limiting reactant, theoretical yield and percent yield all follow from your own data." };
+  }
+  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV, VP_HYD, VP_H2O, vpMol, vpHydSetup, vpHydWater, vpHydMass, vpHydGrade, vpMgoSetup, vpMgoState, vpMgoHeat, vpMgoWater, vpMgoMass, vpMgoGrade, vpLRSetup, vpLRPpt, vpLRGrade };
   if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
 </script>
@@ -713,7 +731,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -2161,6 +2179,124 @@ return {
     <label for="ans">Moles of O per mole of Mg</label> <input id="ans" inputmode="decimal" style="width:90px"> <label for="formula">Empirical formula</label> <select id="formula">${["MgO", "MgO₂", "Mg₂O", "Mg₂O₃", "Mg₃O₂"].map(f => `<option value="${f}">${f}</option>`).join("")}</select>
     <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame(dt, adt, t) { if (flame.visible) { const s = 1 + .06 * Math.sin(t * 23) + .04 * Math.sin(t * 37); flame.scale.set(1, s, 1); } },
+};
+};
+
+// ---------- Experiment 12: limiting reactant and percent yield (vbpilot2.js: balance, two beakers, supernatant tests, filtration, drying oven)
+EXPS.limiting = function () {
+const CFG0 = { title: "Limiting Reactant and Percent Yield", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_limiting") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|limiting", S = vpLRSetup(SEED);
+const st = { onPan: null, tare: 0, disp: "0.0000", n: 0, inA: 0, inB: 0, waterA: false, waterB: false, mixed: false, tested: { na2co3: null, cacl2: null },
+  paperOn: false, filtered: false, dried: false, rec: { a: "", b: "", p: "", pp: "" } };
+const STEPS0 = [
+  ["a", "Tare beaker A on the balance, add about 1.5 g of calcium chloride dihydrate and record the mass."],
+  ["b", "Tare beaker B, add about 1.0 g of sodium carbonate and record the mass."],
+  ["dis", "Dissolve each solid in about 25 mL of distilled water."],
+  ["mix", "Pour beaker B into beaker A and stir: white calcium carbonate forms."],
+  ["test", "Test two small portions of the clear liquid: one with a drop of Na₂CO₃, one with a drop of CaCl₂."],
+  ["p", "Weigh a dry filter paper and record its mass."],
+  ["filt", "Filter the mixture and rinse the solid with distilled water."],
+  ["dry", "Dry the paper and solid in the oven, let it cool, then weigh and record."],
+  ["calc", "Identify the limiting reactant and calculate the theoretical and percent yield."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.12, "balance");
+function jarG(x, z, nm, col, l1, l2) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = nm; const k = lathe([[0, 0], [.026, 0], [.027, .002], [.027, .06], [.03, .064]], M.glass); k.castShadow = false; g.add(k);
+  cyl(.024, .025, .03, new THREE.MeshStandardMaterial({ color: col, roughness: .8 }), 0, .016, 0, g);
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(.055, .022), new THREE.MeshBasicMaterial({ map: label([[l1, 48, true], [l2, 44]], .055, .022, "#fff") })); l.position.set(0, .04, .029); g.add(l); return g; }
+const jarA = jarG(-.62, .3, "jarA", 0xf4f4f0, "CaCl₂·2H₂O", "calcium chloride"), jarB = jarG(-.5, .34, "jarB", 0xf8f8f8, "Na₂CO₃", "sodium carbonate");
+const BP = [[0, 0], [.03, 0], [.031, .002], [.031, .07], [.034, .074]];
+function beaker(x, z, nm, tag) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = nm; const k = lathe(BP, M.glass); k.castShadow = false; g.add(k);
+  const liq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xeaf4ff, .45)); liq.renderOrder = 1; g.add(liq); g.userData.liq = liq; g.userData.v = -1;
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(.022, .014), new THREE.MeshBasicMaterial({ map: label([[tag, 70, true]], .022, .014, "#fff") })); l.position.set(0, .05, .032); g.add(l); return g; }
+const bA = beaker(-.22, .2, "beakerA", "A"), bB = beaker(-.12, .24, "beakerB", "B");
+const ppt = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .006, 24), new THREE.MeshStandardMaterial({ color: 0xfbfbf8, roughness: .95 })); ppt.position.y = .004; ppt.visible = false; bA.add(ppt);
+const tubes = new THREE.Group(); tubes.position.set(.06, TOP, .26); scene.add(tubes); tubes.name = "tubes";
+box(.1, .02, .04, M.white, 0, .01, 0, tubes); const tt = [0, 1].map(i => { const t = cyl(.007, .007, .09, M.glass, -.025 + .05 * i, .055, 0, tubes, 16, true); t.castShadow = false; const f = cyl(.0065, .0065, .03, liqMat(0xeaf4ff, .5), -.025 + .05 * i, .03, 0, tubes); f.visible = false; return f; });
+const fun = new THREE.Group(); fun.position.set(.2, TOP, -.12); scene.add(fun); fun.name = "funnel";
+cyl(.004, .004, .2, M.steel, -.05, .1, 0, fun); box(.08, .006, .006, M.steel, -.01, .17, 0, fun);
+const cone = lathe([[.004, .11], [.004, .135], [.04, .19], [.042, .192]], M.glass); cone.castShadow = false; fun.add(cone);
+const paperM = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: .95, side: THREE.DoubleSide }); const paper = lathe([[.004, .137], [.036, .186]], paperM); paper.visible = false; fun.add(paper);
+const flask = lathe([[0, 0], [.035, 0], [.036, .004], [.034, .05], [.012, .1], [.012, .12]], M.glass); flask.castShadow = false; fun.add(flask);
+const oven = new THREE.Group(); oven.position.set(.44, TOP, -.14); scene.add(oven); oven.name = "oven";
+box(.2, .16, .16, new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: .5 }), 0, .08, 0, oven); box(.16, .12, .005, glassLow, 0, .08, .081, oven); const od = display(.05, .018, oven, .06, .145, .082, 0); od.set("105 °C", "");
+// ---------- instruments
+const PAN = { beakerA: () => st.inA, beakerB: () => st.inB, paper: () => S.paper + (st.filtered ? vpLRPpt(S, st.dried) : 0) };
+const BEAK = { beakerA: 48.1 + 4 * vlRng(SEED + "|ba")(), beakerB: 47.3 + 4 * vlRng(SEED + "|bb")() };
+function panTrue() { if (!st.onPan) return 0; if (st.onPan === "paper") return PAN.paper(); return BEAK[st.onPan] + PAN[st.onPan](); }
+function showBal(zero) { st.disp = zero ? "0.0000" : vpBalance(panTrue() - st.tare, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+function placeAll() { const home = { beakerA: [-.22, TOP, .2], beakerB: [-.12, TOP, .24] };
+  [["beakerA", bA], ["beakerB", bB]].forEach(([k, g]) => { if (st.onPan === k) g.position.set(-.42, bal.panY, -.14); else g.position.set(...home[k]); });
+  paper.visible = st.paperOn; }
+// ---------- actions
+function toPan(k) { if (!PPE.on) return need(); if (st.onPan && st.onPan !== k) return toast("Take the other item off the balance first.", "bad");
+  handTo(handR, wp(bal.pan, .05), { dur: .4, hold: .3, done: () => { st.onPan = st.onPan === k ? null : k; placeAll(); showBal(); log(st.onPan ? "Put " + NAMES[k].toLowerCase() + " on the balance." : "Took it off the balance."); } }); }
+function doTare() { if (!PPE.on) return need(); handTo(handR, wp(bal.d.mesh), { dur: .3, hold: .2, done: () => { st.tare = panTrue(); showBal(true); log("Pressed Tare" + (st.onPan ? " with " + NAMES[st.onPan].toLowerCase() + " on the pan." : ".")); } }); }
+function addSolid(which) { if (!PPE.on) return need(); const bk = which === "a" ? "beakerA" : "beakerB"; if (st.onPan !== bk) return toast("Put beaker " + (which === "a" ? "A" : "B") + " on the balance and tare it first.", "bad");
+  if ((which === "a" ? st.inA : st.inB) > 0) return toast("This beaker already has its solid.", "bad");
+  handTo(handR, wp(which === "a" ? jarA : jarB, .06), { dur: .4, hold: .7, done: () => { if (which === "a") st.inA = S.a; else st.inB = S.b; showBal(); log("Scooped " + (which === "a" ? "calcium chloride dihydrate into beaker A" : "sodium carbonate into beaker B") + "."); toast("Read the mass yourself."); } }); }
+function readBal() { const k = st.onPan === "beakerA" ? "a" : st.onPan === "beakerB" ? "b" : st.onPan === "paper" ? (st.filtered ? "pp" : "p") : null;
+  openReading({ title: "Read the balance", note: "Analytical balance, 0.0001 g." + (k ? "" : " Nothing is on the pan."), label: "Mass (g)", example: "1.4826", dec: 4, decMsg: "Record four decimal places.",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.onPan ? NAMES[st.onPan] + " on the pan" + (st.tare ? " (tared)" : "") : "Pan empty"),
+    record: v => { if (!k) return toast("Put something on the balance first.", "bad"); st.rec[k] = v.toFixed(4); if (k === "a" || k === "b" || k === "p") mark(k); if (k === "pp") { if (st.dried) mark("dry"); else log("Note: the paper and solid were weighed before drying."); }
+      log("Recorded " + { a: "mass of CaCl₂·2H₂O", b: "mass of Na₂CO₃", p: "mass of the filter paper", pp: "mass of the paper and product" }[k] + ": " + v.toFixed(4) + " g (student reading)."); drawTable(); } }); }
+function dissolve(which) { if (!PPE.on) return need(); const bk = which === "a" ? bA : bB; if (!(which === "a" ? st.inA : st.inB)) return toast("Add the solid first.", "bad"); if (st.onPan) return toast("Take the beaker off the balance first.", "bad");
+  handTo(handR, wp(bk, .1), { dur: .4, hold: .8, during: k => { wash.rotation.z = Math.sin(k * Math.PI) * .8; }, done: () => { wash.rotation.z = 0; if (which === "a") st.waterA = true; else st.waterB = true; if (st.waterA && st.waterB) mark("dis"); log("Added about 25 mL of distilled water to beaker " + which.toUpperCase() + " and stirred until the solid dissolved."); } }); }
+function mix() { if (!PPE.on) return need(); if (!(st.waterA && st.waterB)) return toast("Dissolve both solids first.", "bad"); if (st.mixed) return toast("Already mixed.", "bad");
+  if (!st.rec.a || !st.rec.b) log("Note: a reactant mass wasn't recorded before mixing.");
+  handTo(handR, wp(bA, .12), { dur: .45, hold: .9, during: k => { bB.rotation.z = -Math.sin(k * Math.PI) * 1.4; }, done: () => { bB.rotation.z = 0; st.mixed = true; ppt.visible = true; bA.userData.liq.material.color.setHex(0xf6f6f3); mark("mix"); log("Poured beaker B into beaker A and stirred: a white precipitate of calcium carbonate formed at once. Let it settle."); } }); }
+function test(reag) { if (!PPE.on) return need(); if (!st.mixed) return toast("Mix the two solutions first.", "bad");
+  const cloudy = reag === "na2co3" ? S.lim === "na2co3" : S.lim === "cacl2", i = reag === "na2co3" ? 0 : 1;
+  handTo(handR, wp(tubes, .08), { dur: .4, hold: .7, done: () => { st.tested[reag] = cloudy; tt[i].visible = true; tt[i].material.color.setHex(cloudy ? 0xf3f3f0 : 0xeaf4ff); tt[i].material.opacity = cloudy ? .9 : .45;
+    log("Added a drop of " + (reag === "na2co3" ? "Na₂CO₃" : "CaCl₂") + " solution to a portion of the clear liquid: " + (cloudy ? "it turned cloudy (a white precipitate formed)." : "it stayed clear.")); if (st.tested.na2co3 !== null && st.tested.cacl2 !== null) mark("test"); drawTable(); } }); }
+function paperOn() { if (!PPE.on) return need(); if (st.filtered) return toast("The paper is already in use.", "bad"); if (st.onPan === "paper") return toast("Take the paper off the balance first.", "bad");
+  if (!st.rec.p) log("Note: the filter paper wasn't weighed before it went into the funnel."); st.paperOn = true; placeAll(); log("Folded the filter paper and set it in the funnel, wetted with distilled water."); }
+function filter() { if (!PPE.on) return need(); if (!st.mixed) return toast("Mix the solutions first.", "bad"); if (!st.paperOn) return toast("Put the filter paper in the funnel first.", "bad");
+  handTo(handR, wp(fun, .2), { dur: .5, hold: 1.0, during: k => { bA.rotation.z = -Math.sin(k * Math.PI) * 1.3; }, done: () => { bA.rotation.z = 0; st.filtered = true; ppt.visible = false; paperM.color.setHex(0xfdfdfb); mark("filt");
+    log("Poured the mixture through the filter, rinsed the beaker and the solid with small portions of distilled water, and let it drain."); } }); }
+function dry() { if (!PPE.on) return need(); if (!st.filtered) return toast("Filter the mixture first.", "bad"); if (st.dried) return toast("Already dried.", "bad");
+  handTo(handR, wp(oven, .1), { dur: .45, hold: .6, done: () => { st.dried = true; log("Dried the paper and solid in the oven at 105 °C and let it cool in air (about 30 minutes in a real lab; the simulation does not make you wait)."); toast("Weigh the dried paper and product."); } }); }
+function paperToPan() { if (!st.paperOn && !st.filtered) { if (st.onPan && st.onPan !== "paper") return toast("Take the beaker off the balance first.", "bad"); return toPan("paper"); } if (st.filtered) { st.paperOn = false; return toPan("paper"); } toast("The paper is in the funnel.", "bad"); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec; const row = (k, t) => `<tr><th scope="row">${t}</th><td><input data-k="${k}" aria-label="${t}" value="${R[k]}"></td></tr>`;
+  const obs = (r, t) => `<tr><th scope="row">${t}</th><td>${st.tested[r] === null ? "not tested" : st.tested[r] ? "cloudy (precipitate)" : "stays clear"}</td></tr>`;
+  tb.innerHTML = row("a", "Mass of CaCl₂·2H₂O (g)") + row("b", "Mass of Na₂CO₃ (g)") + obs("na2co3", "Liquid + drop of Na₂CO₃") + obs("cacl2", "Liquid + drop of CaCl₂") + row("p", "Filter paper (g)") + row("pp", "Paper + dried CaCO₃ (g)");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const R = st.rec; const gr = vpLRGrade(S, { a: Number(R.a), b: Number(R.b), p: Number(R.p), pp: Number(R.pp), lim: $("#lim").value, theo: Number(num($("#theo").value)), pct: Number(num($("#pct").value)) });
+  $("#calc-msg").innerHTML = (gr.ok ? "✅ " : "❌ ") + gr.reason + (gr.ok && gr.pct > 100 ? " A yield over 100 % usually means the product wasn't completely dry." : "") + (gr.ok ? " Do your supernatant tests agree with your limiting reactant?" : "");
+  if (gr.ok && st.dried) mark("calc"); }
+showBal(true);
+const NAMES = { balance: "Analytical balance", jarA: "Calcium chloride dihydrate", jarB: "Sodium carbonate", beakerA: "Beaker A", beakerB: "Beaker B", tubes: "Test tubes", funnel: "Funnel and filter flask", oven: "Drying oven", paper: "Filter paper" };
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, balance: { p: [-.38, 1.28, .4], t: [-.42, 1.0, -.12] }, funnel: { p: [.26, 1.3, .3], t: [.2, 1.1, -.12] } },
+  ACTIONS: {
+    balance: () => [["Tare (zero)", doTare], ["Read the display", readBal], ["Put the filter paper on / off", paperToPan], ["Look closely", () => focus("balance")]],
+    jarA: () => [["Add about 1.5 g to beaker A", () => addSolid("a")], ["Information", () => info("Calcium chloride dihydrate, CaCl₂·2H₂O (147.01 g/mol). Irritant to eyes.")]],
+    jarB: () => [["Add about 1.0 g to beaker B", () => addSolid("b")], ["Information", () => info("Sodium carbonate, Na₂CO₃ (105.99 g/mol). Irritant to eyes.")]],
+    beakerA: () => [[st.onPan === "beakerA" ? "Take it off the balance" : "Put it on the balance", () => toPan("beakerA")], ["Dissolve in about 25 mL water", () => dissolve("a")], ["Pour beaker B into it and stir", mix], ["Filter the mixture", filter]],
+    beakerB: () => [[st.onPan === "beakerB" ? "Take it off the balance" : "Put it on the balance", () => toPan("beakerB")], ["Dissolve in about 25 mL water", () => dissolve("b")], ["Pour into beaker A and stir", mix]],
+    tubes: () => [["Test the liquid with a drop of Na₂CO₃", () => test("na2co3")], ["Test the liquid with a drop of CaCl₂", () => test("cacl2")]],
+    funnel: () => [["Put the filter paper in", paperOn], ["Filter the mixture", filter], ["Look closely", () => focus("funnel")]],
+    oven: () => [["Dry the paper and product", dry]],
+    wash: () => [["Information", () => info("Distilled water for dissolving and rinsing.")]],
+  },
+  NAMES, PICK: { balance: bal.g, jarA, jarB, beakerA: bA, beakerB: bB, tubes, funnel: fun, oven },
+  NEXT: { a: "beakerA", b: "beakerB", dis: "beakerA", mix: "beakerA", test: "tubes", p: "balance", filt: "funnel", dry: "oven" },
+  ORDER: ["balance", "jarA", "jarB", "beakerA", "beakerB", "tubes", "funnel", "oven"],
+  WORDS: { balance: "balance mass weigh tare", jarA: "calcium chloride cacl2", jarB: "sodium carbonate na2co3", beakerA: "beaker a", beakerB: "beaker b", tubes: "test tubes supernatant", funnel: "funnel filter paper flask", oven: "drying oven dry" },
+  SEARCH_HINT: "balance, beaker, funnel",
+  sub(k) { if (k === "balance") return "Display: " + st.disp + " g."; if (k === "beakerA") return st.mixed ? (st.filtered ? "Empty." : "White precipitate settling.") : st.waterA ? "Clear solution." : st.inA ? "Dry solid." : "Empty."; return ""; },
+  FIELDS: [], validate() { return ""; },
+  inv() { return { chem: [["jarA", "#f4f4f0", "Calcium chloride dihydrate", "CaCl₂·2H₂O"], ["jarB", "#f8f8f8", "Sodium carbonate", "Na₂CO₃"], ["wash", "#f5f5f5", "Distilled water", "wash bottle"]],
+    equip: [["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["beakerA", "#cfe6ff", "Beakers A and B", "100 mL"], ["tubes", "#cfe6ff", "Test tubes", "supernatant tests"], ["funnel", "#cfe6ff", "Funnel, filter paper, flask", ""], ["oven", "#d9dde0", "Drying oven", "105 °C"]],
+    safety: "Goggles are required. Both solids irritate the eyes. The oven and the dried paper are hot: use tongs. The filtrate (sodium chloride solution) can go down the sink with water." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">CaCl₂·2H₂O(aq) + Na₂CO₃(aq) → CaCO₃(s) + 2 NaCl(aq) + 2 H₂O(l). You read and type every mass yourself. <span class="tag">Simulated</span></p><table class="dt" id="dt" style="min-width:0"><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Moles = mass ÷ molar mass (CaCl₂·2H₂O 147.01, Na₂CO₃ 105.99, CaCO₃ 100.09 g/mol). The reactants combine 1 : 1, so the one with fewer moles is limiting. Theoretical yield = moles of the limiting reactant × 100.09 g/mol. Percent yield = (paper + product − paper) ÷ theoretical × 100.</p>
+    <label for="lim">Limiting reactant</label> <select id="lim"><option value="cacl2">CaCl₂·2H₂O</option><option value="na2co3">Na₂CO₃</option></select>
+    <label for="theo">Theoretical yield of CaCO₃ (g)</label> <input id="theo" inputmode="decimal" style="width:90px"> <label for="pct">Percent yield (%)</label> <input id="pct" inputmode="decimal" style="width:80px">
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { [bA, bB].forEach((g, i) => { const v = i ? (st.waterB && !st.mixed ? 25 : 0) : (st.filtered ? 0 : st.mixed ? 50 : st.waterA ? 25 : 0); if (g.userData.v !== v) { const L = liquidIn(BP, v, .002); g.userData.liq.geometry.dispose(); g.userData.liq.geometry = L.g; g.userData.liq.visible = v > 0; g.userData.v = v; } }); },
 };
 };
 
