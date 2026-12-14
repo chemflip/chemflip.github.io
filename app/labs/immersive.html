@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SciFlip Immersive Labs</title>
+<style>
+:root{--navy:#0E2841;--teal:#156082;--ink:#1A1A1A;--grey:#5B6B75;--line:#C9D6DE;--bg:#0b1622;--panel:rgba(14,40,65,.92);--txt:#EAF2F7;--ok:#2E8B57;--warn:#C27C0E;--bad:#B3261E}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto}
+#top{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--navy);border-bottom:1px solid #1d3c5a;z-index:5}
+#top h1{font-size:15px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2b5578;border-radius:999px;padding:4px 10px;font-size:13px;background:#123352}
+.btn{white-space:nowrap;border:1px solid #2b5578;background:#123352;color:var(--txt);border-radius:10px;padding:7px 12px;cursor:pointer;min-height:36px}
+.btn:hover{background:#18456d}.btn:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #7cc6ff;outline-offset:2px}
+.btn.pri{background:var(--teal);border-color:#2a87b3}.btn.pri:hover{background:#1b759f}
+.btn.sm{padding:4px 9px;min-height:30px;font-size:13px}
+select,input{background:#0f2b45;color:var(--txt);border:1px solid #2b5578;border-radius:8px;padding:6px 8px;font:inherit}
+#prog{width:140px;height:8px;background:#0a2034;border-radius:99px;overflow:hidden}#prog i{display:block;height:100%;background:#35b37e;width:0;transition:width .4s}
+.side{width:280px;background:var(--panel);overflow:auto;z-index:4;border-right:1px solid #1d3c5a;transition:width .25s}
+#right{border-right:0;border-left:1px solid #1d3c5a;width:320px}
+.side.closed{width:0;overflow:hidden;border:0}
+.side h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9ec3dc;margin:14px 14px 6px}
+.inv{list-style:none;margin:0;padding:0 8px 10px}
+.inv li button{width:100%;text-align:left;display:flex;gap:10px;align-items:center;background:none;border:1px solid transparent;color:var(--txt);border-radius:10px;padding:7px 8px;cursor:pointer}
+.inv li button:hover,.inv li button[aria-pressed=true]{background:#17405f;border-color:#2b5578}
+.sw{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid #9ab}
+.haz{font-size:11.5px;color:#ffcf8a}
+#stage{position:relative;overflow:hidden;min-width:0}
+#gl{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#ctx{position:absolute;display:none;min-width:220px;background:rgba(10,30,50,.96);border:1px solid #2b5578;border-radius:12px;padding:8px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#ctx h3{margin:2px 6px 6px;font-size:14px}
+#ctx .row{display:flex;flex-wrap:wrap;gap:6px}
+#ctx .sub{font-size:12.5px;color:#a9c3d6;margin:2px 6px 8px}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(10,30,50,.88);border:1px solid #2b5578;padding:8px 14px;border-radius:999px;font-size:13.5px;z-index:5;max-width:92%;text-align:center}
+#sim{position:absolute;right:12px;top:12px;z-index:5}
+#cross{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:4;display:none}
+#steps{margin:0;padding:0 14px 0 34px}
+#steps li{margin:6px 0;color:#b7cbd9}#steps li.now{color:#fff;font-weight:600}#steps li.done{color:#7fd1a8;text-decoration:line-through;text-decoration-thickness:1px}
+.safety{margin:8px 14px;padding:8px 10px;border-left:3px solid #ffb547;background:#2a2412;border-radius:6px;font-size:13px}
+#bottom{grid-column:1/4;background:var(--panel);border-top:1px solid #1d3c5a;z-index:4;max-height:42vh;overflow:auto}
+#bottom.closed .body{display:none}
+#bottom .bar{display:flex;gap:8px;align-items:center;padding:6px 12px;position:sticky;top:0;background:#0f2e4b}
+#bottom .tab{background:none;border:0;color:#a9c3d6;padding:6px 10px;border-radius:8px;cursor:pointer}#bottom .tab[aria-selected=true]{color:#fff;background:#18456d}
+#bottom .body{padding:10px 14px}
+table.dt{border-collapse:collapse;min-width:520px}table.dt th,table.dt td{border:1px solid #2b5578;padding:5px 8px;text-align:left}table.dt th{background:#123352;font-size:13px}
+table.dt input{width:110px}
+.tag{display:inline-block;font-size:11.5px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#3b2f63;color:#d8ccff;border:1px solid #6b5bb0}
+#read{position:absolute;inset:0;background:rgba(5,15,25,.8);display:none;align-items:center;justify-content:center;z-index:7}
+#read .box{background:#0f2b45;border:1px solid #2b5578;border-radius:14px;padding:14px;max-width:420px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#123352;border:1px solid #2b5578;border-radius:10px;padding:8px 14px;z-index:8;display:none;max-width:90%}
+#fallback{display:none;padding:20px}
+.kbd{border:1px solid #567;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:12px}
+@media (max-width:900px){.side{position:absolute;top:50px;bottom:0;z-index:6}#left{left:0}#right{right:0}#bottom{max-height:50vh}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="btn sm" id="tg-left" aria-expanded="true" aria-controls="left" title="Inventory">☰ Inventory</button>
+    <h1 id="h1">Immersive Labs <span class="tag">Practice</span></h1>
+    <label class="pill" for="exp">Experiment <select id="exp" aria-label="Experiment"></select></label>
+    <div id="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <div id="find" role="search" style="position:relative"><input id="q" type="search" placeholder="Find in the lab…" aria-label="Find equipment, chemicals or stations in the lab" autocomplete="off" style="width:200px"><ul id="qres" role="listbox" aria-label="Matches" style="position:absolute;top:110%;left:0;right:0;list-style:none;margin:0;padding:4px;background:#0f2b45;border:1px solid #2b5578;border-radius:10px;display:none;z-index:20"></ul></div>
+    <button class="btn sm" id="build" title="Instructor: customize this experiment">🛠 Customize</button>
+    <button class="btn sm pri" id="guide" title="Show me what to do next">💡 Next step</button>
+    <span class="sp"></span>
+    <label class="pill" for="mode">View <select id="mode" aria-label="View mode"><option value="focus">Focused experiment</option><option value="explore">Explore the lab</option></select></label>
+    <label class="pill" for="quality">Graphics <select id="quality" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <label class="pill" for="hands"><input type="checkbox" id="hands" checked> Hands</label>
+    <button class="btn sm" id="fs" title="Full screen" aria-label="Full screen">⛶</button>
+    <button class="btn sm" id="tg-right" aria-expanded="true" aria-controls="right">Procedure ☰</button>
+  </div>
+  <aside class="side" id="left" aria-label="Inventory">
+    <h2>Chemicals (this experiment)</h2>
+    <ul class="inv" id="chem"></ul>
+    <h2>Equipment</h2>
+    <ul class="inv" id="equip"></ul>
+    <h2>Safety</h2>
+    <div class="safety" id="safety-txt"></div>
+    <p style="font-size:12.5px;color:#9ab;margin:8px 14px">Everything you can click in the lab is also here, so you never have to hunt through cabinets. Keyboard: <span class="kbd">Tab</span> to an item, <span class="kbd">Enter</span> for its actions.</p>
+  </aside>
+  <main id="stage">
+    <canvas id="gl" aria-label="First-person view of the lab workstation. Use the inventory and procedure panels or Tab and Enter to act on equipment." tabindex="0"></canvas>
+    <div id="cross"></div>
+    <div id="tip" style="position:absolute;pointer-events:none;display:none;background:rgba(10,30,50,.92);border:1px solid #2b5578;border-radius:8px;padding:3px 9px;font-size:13px;z-index:6"></div>
+    <div id="help" class="pill" style="position:absolute;left:12px;top:12px;z-index:5;flex-direction:column;align-items:flex-start;border-radius:12px;padding:8px 12px;gap:2px;font-size:12.5px">
+      <b>Mouse</b><span>Drag: look around · Scroll: zoom</span><span>Click: use an object · Double-click: go to it</span><span>Keys: W A S D walk · Tab / Enter choose</span>
+      <button class="btn sm" id="help-x" style="margin-top:4px">Got it</button></div>
+    <span id="sim" class="pill" title="Every number in this lab comes from SciFlip's deterministic simulation engine">🧪 Simulated data</span>
+    <div id="ctx" role="dialog" aria-modal="false" aria-labelledby="ctx-t"><h3 id="ctx-t"></h3><div class="sub" id="ctx-sub"></div><div class="row" id="ctx-a"></div></div>
+    <div id="hint" role="status" aria-live="polite"></div>
+    <div id="toast" role="alert"></div>
+    <div id="read" role="dialog" aria-modal="true" aria-labelledby="read-t"><div class="box"><h3 id="read-t" style="margin-top:0">Read the instrument</h3>
+      <p id="read-note" style="font-size:13px;color:#b8cbd8;margin-top:0"></p>
+      <canvas id="zoom" width="380" height="300" style="width:100%;border-radius:10px;background:#dfe9ef" aria-label="Close-up of the instrument"></canvas>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><label for="read-v" id="read-lbl">Your reading</label><input id="read-v" inputmode="decimal" style="width:110px"><button class="btn pri" id="read-ok">Record</button><span id="read-more"></span><button class="btn" id="read-x">Close</button></div>
+      <div id="read-msg" style="font-size:13px;color:#ffcf8a;margin-top:6px"></div></div></div>
+    <div id="bld" role="dialog" aria-modal="true" aria-labelledby="bld-t" style="position:absolute;inset:0;background:rgba(5,15,25,.82);display:none;align-items:flex-start;justify-content:center;z-index:9;overflow:auto;padding:20px">
+      <div class="box" style="background:#0f2b45;border:1px solid #2b5578;border-radius:14px;padding:16px;max-width:760px;width:100%">
+        <h3 id="bld-t" style="margin-top:0">🛠 Experiment builder <span class="tag">Instructor</span></h3>
+        <p style="font-size:13px;color:#b8cbd8;margin-top:0">Your choices set up the 3D bench, the bottles and labels, the procedure, the data table and the grading. Only experiments SciFlip can simulate scientifically are offered; anything else stays a written step without simulated results.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="b-grid">
+          <label>Title<br><input id="b-title" style="width:100%"></label>
+          <label>Student help<br><select id="b-guide" style="width:100%"><option value="guided">Guided practice (Next step and highlights)</option><option value="independent">Independent practice (no Next step)</option><option value="assessment">Practical assessment (no hints)</option></select></label>
+        </div>
+        <h4 style="margin:14px 0 4px">Procedure</h4>
+        <p style="font-size:12.5px;color:#9ab;margin:0 0 6px">Reword any step. Use "+ Add a step" for steps of your own (students check them off; they don't change the simulation).</p>
+        <ol id="b-steps" style="padding-left:20px;margin:0"></ol>
+        <div id="b-warn" style="font-size:13px;color:#ffcf8a;margin-top:8px"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="b-reset">Restore defaults</button><button class="btn" id="b-cancel">Cancel</button><button class="btn pri" id="b-apply">Apply and preview as a student</button></div>
+      </div></div>
+    <div id="fallback" role="status">3D graphics aren't available on this device. Use the accessible list mode: every action is in the Inventory and Procedure panels.</div>
+  </main>
+  <aside class="side" id="right" aria-label="Procedure">
+    <h2>Procedure</h2>
+    <ol id="steps"></ol>
+    <h2>Current instruction</h2>
+    <p id="now" style="margin:0 14px 10px"></p>
+    <div class="safety" style="border-color:#59b8ff;background:#10283d">Simulated measurements never replace physical lab data, and completing a virtual lab isn't proof of hands-on competence.</div>
+  </aside>
+  <section id="bottom" aria-label="Notebook">
+    <div class="bar" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" id="tb-data" data-p="p-data">Data table</button>
+      <button class="tab" role="tab" aria-selected="false" id="tb-calc" data-p="p-calc">Calculations</button>
+      <button class="tab" role="tab" aria-selected="false" id="tb-obs" data-p="p-obs">Observations</button>
+      <button class="tab" role="tab" aria-selected="false" id="tb-log" data-p="p-log">Lab log</button>
+      <span style="flex:1"></span>
+      <span id="saved" style="font-size:12.5px;color:#9ab">Saved</span>
+      <button class="btn sm" id="tg-bottom" aria-expanded="true">Hide notebook</button>
+    </div>
+    <div class="body">
+      <div id="p-data" role="tabpanel" aria-labelledby="tb-data"></div>
+      <div id="p-calc" role="tabpanel" aria-labelledby="tb-calc" hidden></div>
+      <div id="p-obs" role="tabpanel" aria-labelledby="tb-obs" hidden><textarea id="obs" rows="4" style="width:100%;background:#0f2b45;color:var(--txt);border:1px solid #2b5578;border-radius:8px;padding:8px" aria-label="Observations" placeholder="What did you see? Colours, bubbles, temperature changes…"></textarea></div>
+      <div id="p-log" role="tabpanel" aria-labelledby="tb-log" hidden><ol id="log" style="font-size:13px;margin:0;padding-left:20px"></ol></div>
+    </div>
+  </section>
+</div>
+<script>/* ----- SciFlip Virtual Laboratory: simulation engine (Part 151, Dr. Mo 2026-12-09/10) -----
+   Deterministic chemistry, never AI. Every result comes from equations below and from the student's own actions; variation comes from a
+   reproducible seed (student + experiment + attempt), so an instructor can recreate any student's numbers. Conditions: 25 °C, 1 atm, dilute
+   aqueous solutions with activity coefficients taken as 1 (stated to students in each experiment's "Assumptions"). Runs in the browser and in
+   node (tools/verify_vlab_engine.js). */
+const VL_KW = 1.0e-14;   // ion product of water at 25 °C
+// ---------- reproducible randomness
+function vlHash(s) { let h = 2166136261 >>> 0; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+function vlRng(seed) { let a = vlHash(seed) || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function vlGauss(rng, sd) { const u = Math.max(1e-12, rng()), v = rng(); return sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function vlRound(x, dec) { const f = Math.pow(10, dec); return Math.round(x * f) / f; }
+// ---------- chemicals (reference values at 25 °C)
+const VL_CHEM = {
+  HCl:      { name: "hydrochloric acid", type: "strong_acid", M: 36.458 },
+  HNO3:     { name: "nitric acid", type: "strong_acid", M: 63.012 },
+  CH3COOH:  { name: "acetic acid", type: "weak_acid", Ka: 1.75e-5, M: 60.052 },
+  HCOOH:    { name: "formic acid", type: "weak_acid", Ka: 1.8e-4, M: 46.025 },
+  KHP:      { name: "potassium hydrogen phthalate", type: "weak_acid", Ka: 3.9e-6, M: 204.22 },   // second dissociation of phthalic acid (pKa 5.41)
+  NaOH:     { name: "sodium hydroxide", type: "strong_base", M: 39.997 },
+  NH3:      { name: "ammonia", type: "weak_base", Kb: 1.8e-5, M: 17.031 },
+};
+// indicators: acid colour, base colour, transition pH range (pKin at the midpoint)
+const VL_IND = {
+  phenolphthalein: { name: "phenolphthalein", acid: [255, 255, 255, 0], base: [214, 51, 132, 0.85], lo: 8.2, hi: 10.0 },
+  bromothymol_blue: { name: "bromothymol blue", acid: [233, 196, 40, 0.75], base: [37, 99, 235, 0.8], lo: 6.0, hi: 7.6 },
+  methyl_orange: { name: "methyl orange", acid: [220, 38, 38, 0.8], base: [245, 179, 33, 0.8], lo: 3.1, hi: 4.4 },
+};
+// ---------- acid–base equilibrium: exact [H+] from the charge balance (monoprotic acid and/or base, plus strong ions)
+// sol: { V (L), acid: { kind, n (mol), Ka }, base: { kind, n, Kb }, Na: mol strong cation (from NaOH), Cl: mol strong anion (from strong acid) }
+function vlPH(sol) {
+  const V = Math.max(sol.V, 1e-9), Na = (sol.Na || 0) / V, X = (sol.X || 0) / V;   // X: anion of a strong acid
+  const wa = sol.wa ? { C: sol.wa.n / V, Ka: sol.wa.Ka } : null, wb = sol.wb ? { C: sol.wb.n / V, Kb: sol.wb.Kb } : null;
+  // f(h) = h + Na + [BH+] − Kw/h − X − [A−]; increasing h makes f larger → bisection on log h
+  const f = h => { const oh = VL_KW / h; let v = h + Na - oh - X; if (wa) v -= wa.C * wa.Ka / (wa.Ka + h); if (wb) { const Ka = VL_KW / wb.Kb; v += wb.C * h / (Ka + h); } return v; };
+  let lo = -15, hi = 1;
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (f(Math.pow(10, mid)) > 0) hi = mid; else lo = mid; }
+  return -((lo + hi) / 2);
+}
+// fraction of an indicator in its base form, and the colour (rgba) it gives at that pH
+function vlIndColor(ind, pH, drops) {
+  const I = VL_IND[ind]; if (!I || !drops) return null; const pK = (I.lo + I.hi) / 2, fb = 1 / (1 + Math.pow(10, pK - pH));
+  const mix = I.acid.map((a, k) => a + (I.base[k] - a) * fb), strength = Math.min(1, 0.55 + 0.15 * drops);
+  return { fb, rgba: [Math.round(mix[0]), Math.round(mix[1]), Math.round(mix[2]), Math.round(mix[3] * strength * 100) / 100] };
+}
+// ---------- the titration experiment (strong base titrant into an acid analyte; reusable for strong/weak acids and bases)
+// cfg: { analyte: "CH3COOH" | "HCl" | …, conc range, titrant conc, pipette, seed }
+function vlTitrationSetup(seed, cfg) {
+  cfg = Object.assign({ analyte: "CH3COOH", cLo: 0.0800, cHi: 0.1300, titrant: "NaOH", cTitrant: [0.0950, 0.1050], vPip: 25.00, pipTol: 0.03, buretteCap: 50.00 }, cfg || {});
+  const rng = vlRng("titration|" + seed), A = VL_CHEM[cfg.analyte];
+  const cA = vlRound(cfg.cLo + (cfg.cHi - cfg.cLo) * rng(), 4);                       // the unknown (hidden from the student)
+  const cB = vlRound(cfg.cTitrant[0] + (cfg.cTitrant[1] - cfg.cTitrant[0]) * rng(), 4); // standardized titrant, printed on its label
+  return { seed: String(seed), analyte: cfg.analyte, analyteName: A.name, type: A.type, Ka: A.Ka || null, cA, titrant: cfg.titrant, cB, vPip: cfg.vPip, pipTol: cfg.pipTol, buretteCap: cfg.buretteCap, rngState: 0 };
+}
+// the state of one trial: pipetted analyte volume (true value differs slightly from nominal, within the pipette tolerance), base added so far
+function vlTrialNew(setup, k) {
+  const rng = vlRng("trial|" + setup.seed + "|" + k), vTrue = setup.vPip + Math.max(-setup.pipTol, Math.min(setup.pipTol, vlGauss(rng, setup.pipTol / 2)));
+  const start = vlRound(0.30 + 1.6 * rng(), 2);   // where the student filled the burette (mL reading)
+  return { k, vA: vTrue / 1000, nA: setup.cA * vTrue / 1000, vB: 0, ind: null, indDrops: 0, start, read: [], log: [] };
+}
+function vlTrialSol(setup, t) {
+  const V = t.vA + t.vB / 1000 + (t.water || 0) / 1000, nOH = setup.cB * t.vB / 1000, s = { V, Na: nOH };
+  if (setup.type === "strong_acid") s.X = t.nA; else s.wa = { n: t.nA, Ka: setup.Ka };
+  return s;
+}
+function vlTrialPH(setup, t) { return vlPH(vlTrialSol(setup, t)); }
+// equivalence volume of base for this trial (mL) — used for grading against the student's own pipetted sample
+function vlTrialVeq(setup, t) { return t.nA / setup.cB * 1000; }
+// burette readings are read to ±0.01 mL; the student types what they see, the engine keeps the true level
+function vlBurettereading(t) { return vlRound(t.start + t.vB, 2); }
+// pH meter reading (±0.01 pH after calibration)
+function vlMeter(setup, t) { return vlRound(vlTrialPH(setup, t), 2); }
+// curve for the instructor key and for plots: [[mL base, pH], …]
+function vlCurve(setup, vMax, step) { const t = vlTrialNew(setup, 0); t.vA = setup.vPip / 1000; t.nA = setup.cA * t.vA; const out = []; for (let v = 0; v <= vMax + 1e-9; v += step) { t.vB = v; out.push([vlRound(v, 3), vlTrialPH(setup, t)]); } return out; }
+// grading the student's own result: concentration from their recorded volumes (they may use any trial set they choose)
+function vlTitrationGrade(setup, record) {
+  // record: { trials: [{ initial, final }], vPip (mL, nominal), cB (label), answer (mol/L) }
+  const vols = (record.trials || []).map(r => (Number(r.final) - Number(r.initial))).filter(v => isFinite(v) && v > 0);
+  if (!vols.length) return { ok: false, reason: "No complete trial recorded." };
+  const mean = vols.reduce((a, b) => a + b, 0) / vols.length, own = setup.cB * mean / setup.vPip;
+  const rel = Math.abs(Number(record.answer) - own) / own;
+  const truth = Math.abs(own - setup.cA) / setup.cA;
+  return { ok: rel <= 0.005, own: vlRound(own, 4), mean: vlRound(mean, 2), rel, accuracy: truth,
+    reason: rel <= 0.005 ? "Your calculation matches your own data." : "Your concentration doesn't follow from your recorded volumes; check the mole ratio and units." };
+}
+// ---------- other experiments in the pilot library (engine functions; their workspaces follow)
+// density: mass on an analytical balance (±0.0001 g) and volume by displacement in a graduated cylinder (read to ±0.1 mL)
+const VL_METALS = { aluminum: 2.70, zinc: 7.14, iron: 7.87, copper: 8.96, lead: 11.34, brass: 8.50 };
+function vlDensitySample(seed) { const r = vlRng("density|" + seed), names = Object.keys(VL_METALS), m = names[Math.floor(r() * names.length)], mass = vlRound(15 + 25 * r(), 4); return { metal: m, rho: VL_METALS[m], mass, vol: mass / VL_METALS[m] }; }
+// dilution: C1V1 = C2V2
+function vlDilute(c1, v1, vFinal) { return c1 * v1 / vFinal; }
+// Beer–Lambert: A = εbc, with a blank and stray-light limit (A ≤ 2.5 readable), meter noise ±0.002
+function vlAbsorbance(eps, b, c, rng) { const A = eps * b * c; const noise = rng ? vlGauss(rng, 0.001) : 0; return vlRound(Math.min(2.5, A) + noise, 3); }
+// coffee-cup calorimetry: q = m c ΔT (solution treated as water, 4.184 J g⁻¹ °C⁻¹; calorimeter constant optional)
+function vlCalorimetry(nLimiting, dH_kJ, mSoln, Ccal, T0) { const q = -nLimiting * dH_kJ * 1000; return T0 + q / (mSoln * 4.184 + (Ccal || 0)); }
+// ideal gas: PV = nRT (R = 0.082057 L atm mol⁻¹ K⁻¹), water vapour correction for gas collected over water
+const VL_PH2O = { 15: 12.8, 18: 15.5, 20: 17.5, 22: 19.8, 24: 22.4, 25: 23.8, 26: 25.2, 28: 28.3, 30: 31.8 };   // torr
+function vlGasVolume(n, T_C, P_torr, overWater) { const P = (P_torr - (overWater ? (VL_PH2O[Math.round(T_C)] || 23.8) : 0)) / 760; return n * 0.082057 * (T_C + 273.15) / P; }
+// kinetics: first-order decay [A] = [A]0 e^(−kt); Arrhenius k = A e^(−Ea/RT)
+function vlFirstOrder(c0, k, t) { return c0 * Math.exp(-k * t); }
+function vlArrhenius(Apre, Ea_J, T_K) { return Apre * Math.exp(-Ea_J / (8.314462618 * T_K)); }
+// stoichiometry / percent yield with seeded product loss (2–8 %)
+function vlYield(nTheo, Mprod, seed) { const r = vlRng("yield|" + seed), loss = 0.02 + 0.06 * r(); return { theo: nTheo * Mprod, actual: vlRound(nTheo * Mprod * (1 - loss), 4) }; }
+if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vlRound, VL_CHEM, VL_IND, vlPH, vlIndColor, vlTitrationSetup, vlTrialNew, vlTrialSol, vlTrialPH, vlTrialVeq, vlBurettereading, vlMeter, vlCurve,
+  vlTitrationGrade, VL_METALS, vlDensitySample, vlDilute, vlAbsorbance, vlCalorimetry, VL_PH2O, vlGasVolume, vlFirstOrder, vlArrhenius, vlYield };
+
+/* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
+   the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
+   Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
+   heat-of-neutralization temperature changes, indicators and a pH meter. Everything here is deterministic: the actual amount a tool delivers
+   comes from a seeded generator (student + experiment + attempt + step number), so an instructor can recreate every number. Never AI.
+   Phase 1 chemistry: aqueous acid–base (strong/weak monoprotic acids and bases, any mixture), dilution, indicators, temperature. 25 °C,
+   1 atm, density of dilute solutions 1.00 g/mL, c = 4.184 J/(g·°C), activity coefficients 1, ΔH(neutralization) = −55.8 kJ/mol. */
+(function (G, E0) {
+  const E = E0 || require("./vlabengine.js");
+  const { vlRng, vlGauss, vlRound, VL_CHEM, VL_IND, VL_KW } = E;
+  const KW = VL_KW || 1e-14, DH_NEUT = 55800, CP = 4.184;
+  // ---------- equipment: containers (hold liquid) and measuring tools (move liquid). tol = ± mL (class A where it applies)
+  const VB_EQ = {
+    beaker50: { name: "Beaker, 50 mL", kind: "beaker", cap: 50, grad: 10, tolPct: 5 },
+    beaker100: { name: "Beaker, 100 mL", kind: "beaker", cap: 100, grad: 10, tolPct: 5 },
+    beaker250: { name: "Beaker, 250 mL", kind: "beaker", cap: 250, grad: 25, tolPct: 5 },
+    flask125: { name: "Erlenmeyer flask, 125 mL", kind: "erlenmeyer", cap: 125, grad: 25, tolPct: 5 },
+    flask250: { name: "Erlenmeyer flask, 250 mL", kind: "erlenmeyer", cap: 250, grad: 50, tolPct: 5 },
+    vol100: { name: "Volumetric flask, 100.00 mL", kind: "volumetric", cap: 100, mark: 100.00, tol: 0.08 },
+    vol250: { name: "Volumetric flask, 250.0 mL", kind: "volumetric", cap: 250, mark: 250.0, tol: 0.12 },
+    tube: { name: "Test tube, 15 mL", kind: "tube", cap: 15, tolPct: 10 },
+    cup: { name: "Coffee-cup calorimeter, 150 mL", kind: "calorimeter", cap: 150, grad: 25, tolPct: 5, insulated: true },
+    burette: { name: "Burette, 50.00 mL", kind: "burette", cap: 50, tol: 0.02 },
+  };
+  const VB_TOOLS = {
+    pour: { name: "Pour (estimate by eye)", tolPct: 8, any: true },
+    cyl10: { name: "Graduated cylinder, 10 mL", max: 10, tol: 0.1, read: 1 },
+    cyl25: { name: "Graduated cylinder, 25 mL", max: 25, tol: 0.2, read: 1 },
+    cyl50: { name: "Graduated cylinder, 50 mL", max: 50, tol: 0.3, read: 1 },
+    cyl100: { name: "Graduated cylinder, 100 mL", max: 100, tol: 0.5, read: 1 },
+    pip10: { name: "Volumetric pipette, 10.00 mL", fixed: 10.00, tol: 0.02, read: 2 },
+    pip25: { name: "Volumetric pipette, 25.00 mL", fixed: 25.00, tol: 0.03, read: 2 },
+    pip50: { name: "Volumetric pipette, 50.00 mL", fixed: 50.00, tol: 0.05, read: 2 },
+    dropper: { name: "Dropper (1 drop ≈ 0.05 mL)", drop: 0.05, tolPct: 15, max: 2 },
+  };
+  const VB_INSTR = { goggles: "Safety goggles", thermo: "Thermometer (±0.1 °C)", phmeter: "pH meter (±0.01)", stir: "Stirring rod" };
+  // ---------- stockroom: solutions on the shelf. c in mol/L. hazard text shown on the label.
+  function vbStock(seed, preset) {
+    const r = vlRng("stock|" + seed), S = {
+      water: { name: "Distilled water", sp: {}, c: 0, hazard: "" },
+      HCl_01: { name: "Hydrochloric acid", formula: "HCl", sp: { HCl: 1 }, c: 0.1000, hazard: "Irritant" },
+      HCl_1: { name: "Hydrochloric acid", formula: "HCl", sp: { HCl: 1 }, c: 1.00, hazard: "Corrosive" },
+      NaOH_01: { name: "Sodium hydroxide", formula: "NaOH", sp: { NaOH: 1 }, c: vlRound(0.0950 + 0.0100 * r(), 4), hazard: "Irritant", std: true },
+      NaOH_1: { name: "Sodium hydroxide", formula: "NaOH", sp: { NaOH: 1 }, c: 1.00, hazard: "Corrosive" },
+      AcOH_01: { name: "Acetic acid", formula: "CH₃COOH", sp: { CH3COOH: 1 }, c: 0.100, hazard: "Irritant" },
+      NH3_01: { name: "Aqueous ammonia", formula: "NH₃", sp: { NH3: 1 }, c: 0.100, hazard: "Irritant" },
+      unkA: { name: "Unknown acid A", formula: "", sp: { CH3COOH: 1 }, c: vlRound(0.0800 + 0.0500 * r(), 4), hazard: "Irritant", unknown: true },
+      unkB: { name: "Unknown acid B", formula: "", sp: { HCl: 1 }, c: vlRound(0.0600 + 0.0600 * r(), 4), hazard: "Irritant", unknown: true },
+    };
+    return S;
+  }
+  const VB_INDS = ["phenolphthalein", "bromothymol_blue", "methyl_orange"];
+  // ---------- bench state
+  function vbNew(seed, preset) {
+    return { seed: String(seed), preset: preset || "free", step: 0, goggles: false, items: [], log: [], nextId: 1, waste: 0 };
+  }
+  function vbAdd(B, eq) {
+    const E0 = VB_EQ[eq]; if (!E0) return { ok: false, msg: "Unknown equipment." };
+    if (B.items.length >= 8) return { ok: false, msg: "The bench is full (8 items). Clear something first." };
+    const it = { id: "c" + (B.nextId++), eq, V: 0, sp: {}, ind: {}, T: 22.0, filled: 0 };
+    if (E0.kind === "burette") it.start = null;
+    B.items.push(it); vbLog(B, "Took " + E0.name + " (" + it.id + ")"); return { ok: true, item: it };
+  }
+  function vbGet(B, id) { return B.items.find(x => x.id === id) || null; }
+  function vbLog(B, t, data) { B.log.push(Object.assign({ n: B.log.length + 1, t }, data || {})); }
+  function vbRemove(B, id) { const i = B.items.findIndex(x => x.id === id); if (i < 0) return { ok: false }; const it = B.items[i]; B.waste += it.V; B.items.splice(i, 1); vbLog(B, "Emptied " + VB_EQ[it.eq].name + " (" + id + ") into the waste and returned it"); return { ok: true }; }
+  function vbEmpty(B, id) { const it = vbGet(B, id); if (!it) return { ok: false }; B.waste += it.V; it.V = 0; it.sp = {}; it.ind = {}; it.T = 22.0; if (it.start != null) it.start = null; vbLog(B, "Emptied and rinsed " + it.id); return { ok: true }; }
+  // ---------- chemistry of one container
+  function vbEquiv(it) {   // acid and base equivalents (mol)
+    let a = 0, b = 0; for (const [k, n] of Object.entries(it.sp)) { const t = VL_CHEM[k].type; if (/acid/.test(t)) a += n; else if (/base/.test(t)) b += n; } return { a, b };
+  }
+  function vbPH(it) {
+    if (it.V <= 1e-7) return null;
+    const V = it.V / 1000; let X = 0, Na = 0; const wa = [], wb = [];
+    for (const [k, n] of Object.entries(it.sp)) { const C = VL_CHEM[k]; if (C.type === "strong_acid") X += n; else if (C.type === "strong_base") Na += n; else if (C.type === "weak_acid") wa.push([n / V, C.Ka]); else if (C.type === "weak_base") wb.push([n / V, KW / C.Kb]); }
+    X /= V; Na /= V;
+    const f = h => { let v = h + Na - KW / h - X; for (const [c, Ka] of wa) v -= c * Ka / (Ka + h); for (const [c, Ka] of wb) v += c * h / (Ka + h); return v; };
+    let lo = -15.5, hi = 1.5; for (let i = 0; i < 120; i++) { const m = (lo + hi) / 2; if (f(Math.pow(10, m)) > 0) hi = m; else lo = m; }
+    return -((lo + hi) / 2);
+  }
+  function vbColor(it) {   // what the student sees: indicator colours blended by drops; clear (light blue tint) otherwise
+    const pH = vbPH(it); let r = 0, g = 0, b = 0, a = 0, w = 0;
+    for (const [ind, drops] of Object.entries(it.ind || {})) { if (!drops || pH == null) continue; const I = VL_IND[ind], pK = (I.lo + I.hi) / 2, fb = 1 / (1 + Math.pow(10, pK - pH));
+      const c = I.acid.map((x, k) => x + (I.base[k] - x) * fb), conc = Math.min(1, 0.45 + 0.12 * drops) * Math.min(1, 40 / Math.max(it.V, 1) * 0.6 + 0.4);
+      r += c[0] * c[3]; g += c[1] * c[3]; b += c[2] * c[3]; a = Math.max(a, c[3] * conc); w += c[3]; }
+    if (!w || a < 0.02) return { rgba: [186, 220, 245, 0.45], name: "colourless" };
+    const col = [Math.round(r / w), Math.round(g / w), Math.round(b / w)];
+    return { rgba: [...col, vlRound(Math.max(0.15, a), 2)], name: vbColorName(col, a) };
+  }
+  function vbColorName(c, a) { if (a < 0.08) return "colourless"; const [r, g, b] = c; if (r > 180 && b > 100 && g < 110) return a > 0.6 ? "deep pink" : "pale pink";
+    if (b > r && b > g) return "blue"; if (r > 200 && g > 150 && b < 90) return r > 235 && g < 190 ? "orange" : "yellow"; if (r > 190 && g < 80) return "red"; if (g > r && b > r) return "green"; return "tinted"; }
+  function vbTemp(it) { return it.T; }
+  // ---------- transfers. A measuring tool delivers a seeded actual volume within its tolerance; the student sees only what the tool shows.
+  function vbAmountCheck(tool, req) {
+    const T = VB_TOOLS[tool]; if (!T) return "Choose how to measure it.";
+    if (T.fixed) return null; if (T.drop) { if (!(req >= 1 && req <= 40 && Number.isInteger(req))) return "Add 1–40 drops."; return null; }
+    if (!(req > 0)) return "Type an amount in mL."; if (T.max && req > T.max) return "A " + T.name.toLowerCase() + " holds at most " + T.max + " mL."; return null;
+  }
+  function vbDeliver(B, tool, req) {
+    const T = VB_TOOLS[tool], rng = vlRng("tx|" + B.seed + "|" + (++B.step));
+    if (T.fixed) { const act = T.fixed + Math.max(-T.tol, Math.min(T.tol, vlGauss(rng, T.tol / 2))); return { act, shown: T.fixed.toFixed(2) + " mL" }; }
+    if (T.drop) { let v = 0; for (let i = 0; i < req; i++) v += T.drop * (1 + Math.max(-0.3, Math.min(0.3, vlGauss(rng, T.tolPct / 100)))); return { act: v, shown: req + " drop" + (req > 1 ? "s" : "") }; }
+    if (T.tolPct) { const act = req * (1 + Math.max(-0.2, Math.min(0.2, vlGauss(rng, T.tolPct / 200)))); return { act, shown: "about " + Math.round(req) + " mL" }; }
+    const act = req + Math.max(-T.tol, Math.min(T.tol, vlGauss(rng, T.tol / 2))); return { act, shown: vlRound(act, T.read).toFixed(T.read) + " mL (cylinder reading)" };
+  }
+  function vbMix(dst, add) {   // add = { V mL, sp mol per species, ind drops, T }
+    const before = vbEquiv(dst), m1 = dst.V, m2 = add.V;
+    dst.T = m1 + m2 > 0 ? (dst.T * m1 + add.T * m2) / (m1 + m2) : dst.T;
+    for (const [k, n] of Object.entries(add.sp || {})) dst.sp[k] = (dst.sp[k] || 0) + n;
+    for (const [k, n] of Object.entries(add.ind || {})) dst.ind[k] = (dst.ind[k] || 0) + n;
+    dst.V += add.V;
+    const after = vbEquiv(dst), aIn = before.a + (add.eqA || 0), bIn = before.b + (add.eqB || 0);
+    const neutBefore = Math.min(before.a, before.b) + Math.min(add.eqA || 0, add.eqB || 0), neutAfter = Math.min(after.a, after.b);
+    const dn = Math.max(0, neutAfter - neutBefore);
+    if (dn > 0 && dst.V > 0) dst.T += dn * DH_NEUT / (dst.V * 1.00 * CP) * (VB_EQ[dst.eq].insulated ? 1 : 0.92);   // an open beaker loses a little heat
+    return dn;
+  }
+  // move liquid: from = stock key ("stock:HCl_01") or container id; to = container id
+  function vbTransfer(B, from, to, tool, req, stock) {
+    if (!B.goggles) return { ok: false, msg: "Put on your safety goggles first." };
+    const D = vbGet(B, to); if (!D) return { ok: false, msg: "Choose where to put it." };
+    const DE = VB_EQ[D.eq]; if (DE.kind === "burette" && tool !== "pour") return { ok: false, msg: "Fill a burette by pouring through a funnel." };
+    const bad = DE.kind === "burette" ? null : vbAmountCheck(tool, req); if (bad) return { ok: false, msg: bad };
+    const isStock = String(from).startsWith("stock:"); let src = null, S = null;
+    if (isStock) { S = stock[from.slice(6)]; if (!S) return { ok: false, msg: "Unknown bottle." }; } else { src = vbGet(B, from); if (!src) return { ok: false, msg: "Choose where to take it from." }; if (src.id === D.id) return { ok: false, msg: "Choose two different containers." }; if (VB_EQ[src.eq].kind === "burette") return { ok: false, msg: "Use the burette's stopcock to dispense from it." }; }
+    if (VB_TOOLS[tool].drop && isStock && from.slice(6) !== "water") {} // drops of any solution are fine
+    if (DE.kind === "burette") {   // fill: rinse, fill above zero, drain to a starting reading just below 0.00 (the student reads it)
+      if (D.V > 0.01) return { ok: false, msg: "Empty the burette before refilling it." };
+      const start = vlRound(0.20 + 1.8 * vlRng("bur|" + B.seed + "|" + (++B.step))(), 2), need = DE.cap - start;
+      if (!isStock && src.V < need) return { ok: false, msg: "There isn't enough in " + VB_EQ[src.eq].name.toLowerCase() + " to fill the burette." };
+      let add; if (isStock) { const sp = {}; let eqA = 0, eqB = 0; for (const k of Object.keys(S.sp)) { sp[k] = S.c * need / 1000; if (/acid/.test(VL_CHEM[k].type)) eqA += sp[k]; else eqB += sp[k]; } add = { V: need, sp, ind: {}, T: 22.0, eqA, eqB }; }
+      else { const f = need / src.V, sp = {}; for (const [k, n] of Object.entries(src.sp)) { sp[k] = n * f; src.sp[k] = n * (1 - f); } src.V -= need; add = { V: need, sp, ind: {}, T: src.T }; }
+      D.start = start; D.out = 0; vbMix(D, add);
+      vbLog(B, "Filled burette " + D.id + " with " + (isStock ? S.name + (S.unknown ? "" : ", " + S.c + " M") : "the contents of " + src.id), { from, to, fill: true });
+      return { ok: true, shown: "filled", act: need };
+    }
+    const all = !isStock && tool === "pour" && req >= src.V - 1e-9;
+    const { act, shown } = all ? { act: src.V, shown: "all of it" } : vbDeliver(B, tool, req);
+    if (!isStock && act > src.V + 1e-9) return { ok: false, msg: "There isn't that much in " + VB_EQ[src.eq].name.toLowerCase() + "." };
+    if (D.V + act > DE.cap + 1e-9) return { ok: false, msg: "That would overflow the " + DE.name.toLowerCase() + " (" + DE.cap + " mL)." };
+    let add;
+    if (isStock) { const sp = {}; let eqA = 0, eqB = 0; for (const k of Object.keys(S.sp)) { const n = S.c * act / 1000; sp[k] = n; if (/acid/.test(VL_CHEM[k].type)) eqA += n; else eqB += n; } add = { V: act, sp, ind: {}, T: 22.0, eqA, eqB }; }
+    else { const f = act / src.V, sp = {}, ind = {}; let eqA = 0, eqB = 0; for (const [k, n] of Object.entries(src.sp)) { sp[k] = n * f; src.sp[k] = n * (1 - f); if (/acid/.test(VL_CHEM[k].type)) eqA += n * f; else eqB += n * f; }
+      for (const [k, n] of Object.entries(src.ind)) { ind[k] = n * f; src.ind[k] = n * (1 - f); }
+      // the portion carries its own acid and base; already-neutralized pairs inside it don't release heat again
+      add = { V: act, sp, ind, T: src.T, eqA, eqB }; src.V -= act; }
+    const dn = vbMix(D, add);
+    vbLog(B, (isStock ? S.name + (S.formula ? " (" + S.formula + ")" : "") + (S.unknown ? "" : ", " + S.c + " M") : VB_EQ[src.eq].name + " " + src.id) + " → " + DE.name + " " + D.id + ": " + shown + " via " + VB_TOOLS[tool].name.toLowerCase(), { from, to, tool, req, act: vlRound(act, 4) });
+    const warn = D.T > 35 ? "The " + DE.name.toLowerCase() + " is getting hot (" + D.T.toFixed(1) + " °C)." : "";
+    return { ok: true, shown, act, dn, warn };
+  }
+  function vbIndicator(B, to, ind, drops) {
+    if (!B.goggles) return { ok: false, msg: "Put on your safety goggles first." };
+    const D = vbGet(B, to); if (!D) return { ok: false, msg: "Choose a container." }; if (!VL_IND[ind]) return { ok: false, msg: "Choose an indicator." };
+    if (!(drops >= 1 && drops <= 10)) return { ok: false, msg: "Add 1–10 drops of indicator." };
+    if (D.V + 0.05 * drops > VB_EQ[D.eq].cap) return { ok: false, msg: "No room." };
+    D.ind[ind] = (D.ind[ind] || 0) + drops; D.V += 0.05 * drops; vbLog(B, drops + " drop" + (drops > 1 ? "s" : "") + " of " + VL_IND[ind].name + " → " + D.id, { ind, drops }); return { ok: true };
+  }
+  // burette: dispense mL into a container; returns the true reading after (the student reads it from the scale)
+  function vbBurette(B, bid, to, ml) {
+    if (!B.goggles) return { ok: false, msg: "Put on your safety goggles first." };
+    const Bu = vbGet(B, bid), D = vbGet(B, to); if (!Bu || VB_EQ[Bu.eq].kind !== "burette") return { ok: false, msg: "Choose a burette." };
+    if (!D || D.id === Bu.id) return { ok: false, msg: "Place a flask or beaker under the burette." };
+    const avail = Bu.V; if (avail <= 1e-9) return { ok: false, msg: "The burette is empty." };
+    const v = Math.min(ml, avail); if (D.V + v > VB_EQ[D.eq].cap) return { ok: false, msg: "That would overflow." };
+    const f = v / Bu.V, sp = {}, ind = {}; let eqA = 0, eqB = 0;
+    for (const [k, n] of Object.entries(Bu.sp)) { sp[k] = n * f; Bu.sp[k] = n * (1 - f); if (/acid/.test(VL_CHEM[k].type)) eqA += n * f; else eqB += n * f; }
+    Bu.V -= v; Bu.out = (Bu.out || 0) + v; const dn = vbMix(D, { V: v, sp, ind, T: Bu.T, eqA, eqB });
+    B.lastBur = { id: Bu.id, to: D.id }; return { ok: true, v, reading: vbBuretteReading(Bu) };
+  }
+  function vbBuretteReading(Bu) { return Bu.start == null ? null : vlRound(Bu.start + (Bu.out || 0), 2); }   // the scale reads downward from 0.00
+  function vbBuretteFill(B, bid) { const Bu = vbGet(B, bid); if (Bu) { Bu.out = 0; } }
+  function vbMeter(B, id) { const it = vbGet(B, id); if (!it || it.V < 3) return null; const p = vbPH(it); return vlRound(p + vlGauss(vlRng("ph|" + B.seed + "|" + B.step + "|" + id), 0.005), 2); }
+  function vbThermo(B, id) { const it = vbGet(B, id); if (!it || it.V < 3) return null; return vlRound(it.T + vlGauss(vlRng("T|" + B.seed + "|" + B.step + "|" + id), 0.03), 1); }
+  function vbLevel(it) {   // what the graduations show: beakers ±5 %, volumetric flask: below / at / above the mark
+    const E0 = VB_EQ[it.eq]; if (E0.kind === "volumetric") { const d = it.V - E0.mark; return Math.abs(d) <= E0.tol ? "at the mark" : d < 0 ? "below the mark" : "above the mark"; }
+    if (E0.kind === "burette") return null; if (it.V < 0.5) return "empty"; return "about " + (Math.round(it.V / (E0.grad || 5) * 2) / 2 * (E0.grad || 5)) + " mL";
+  }
+  // ---------- the online titration experiment on the open bench: graded from the student's own recorded readings and the burette's own log
+  function vbTitrationKey(seed, unk) { const S = vbStock(seed); return { c: S[unk || "unkA"].c, titrant: S.NaOH_01.c }; }
+  function vbGradeTitration(seed, d) {
+    // d: { vAliquot (mL, nominal), trials: [{ i, f }], answer (M), unk }
+    const S = vbStock(seed), cB = S.NaOH_01.c, vol = d.trials.map(t => t.f - t.i).filter(v => v > 0);
+    if (!vol.length || !(d.vAliquot > 0)) return { ok: false, reason: "Record at least one trial and the volume of acid you titrated." };
+    const used = vol.slice().sort((a, b) => a - b), conc = used.filter(v => used.some(w => w !== v && Math.abs(w - v) <= 0.10)), V = (conc.length >= 2 ? conc : used).reduce((a, b) => a + b, 0) / (conc.length >= 2 ? conc.length : used.length);
+    const own = cB * V / d.vAliquot, err = Math.abs(d.answer - own) / own, acc = Math.abs(own - S[d.unk || "unkA"].c) / S[d.unk || "unkA"].c;
+    return { ok: err <= 0.005, own: vlRound(own, 4), mean: vlRound(V, 2), accuracy: vlRound(acc, 4), concordant: conc.length,
+      reason: err <= 0.005 ? "Your calculation matches your own data." : "Your answer doesn't follow from your recorded volumes (expected " + own.toFixed(4) + " M from your data)." };
+  }
+  const API = { VB_EQ, VB_TOOLS, VB_INSTR, VB_INDS, vbStock, vbNew, vbAdd, vbGet, vbRemove, vbEmpty, vbPH, vbColor, vbTemp, vbTransfer, vbIndicator, vbBurette, vbBuretteReading, vbBuretteFill, vbMeter, vbThermo, vbLevel, vbEquiv, vbTitrationKey, vbGradeTitration, vbLog };
+  if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound, VL_CHEM, VL_IND, VL_KW } : null);
+
+/* ----- SciFlip Immersive Labs pilot experiments (Part 173 §32, Dr. Mo 2026-12-11): density, solution preparation, calorimetry and
+   spectrophotometry, on the same deterministic engine as the titration (vlabengine.js + vbengine.js). Never AI. Every number comes from a
+   seeded generator (student + experiment + attempt + action number) so an instructor can recreate it; students read every value themselves.
+   Constants:
+   - Metal densities (g/cm³, 20 °C): VL_METALS in vlabengine.js.
+   - CuSO₄·5H₂O molar mass 249.68 g/mol (Cu 63.546, S 32.06, O 15.999 × 9, H 1.008 × 10).
+   - Brilliant Blue FCF (FD&C Blue 1): λmax 629 nm; absorptivity 164 L g⁻¹ cm⁻¹ (FAO JECFA specification) × 792.85 g/mol
+     = 1.30 × 10⁵ L mol⁻¹ cm⁻¹. Only 629 nm is modelled; other wavelengths are reported as unsupported, never invented.
+   - Neutralization ΔH = −55.8 kJ/mol, c = 4.184 J g⁻¹ °C⁻¹, dilute solutions 1.00 g/mL (vbengine.js). The coffee cup is treated as ideal
+     (no heat loss, no calorimeter heat capacity): the student-facing text says so. */
+(function (G, E0) {
+  const E = E0 || require("./vlabengine.js");
+  const { vlRng, vlGauss, vlRound, VL_METALS } = E;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const g = (seed, k, sd, lim) => clamp(vlGauss(vlRng(seed + "|" + k), sd), -lim, lim);
+  // ---------- measuring tools shared by the pilots
+  // graduated cylinder: what is in it (true mL) and what a careful reading shows (nearest 0.1 mL; the student reads it from the close-up)
+  const VP_CYL = { cyl50: { name: "Graduated cylinder, 50 mL", max: 50, grad: 1, read: 1, tol: 0.3 }, cyl100: { name: "Graduated cylinder, 100 mL", max: 100, grad: 1, read: 1, tol: 0.5 } };
+  // analytical balance: readability 0.0001 g, repeatability ±0.0002 g
+  function vpBalance(trueG, seed, n) { return vlRound(trueG + g(seed, "bal|" + n, 0.0001, 0.0002), 4); }
+  // ---------- 1. density of an unknown metal (mass on the balance, volume by water displacement in a 50 mL cylinder)
+  const VP_METAL_NAMES = { aluminum: "Aluminum", zinc: "Zinc", iron: "Iron", copper: "Copper", lead: "Lead", brass: "Brass" };
+  function vpDensitySetup(seed, opts) {
+    const o = opts || {}, r = vlRng("density|" + seed), names = o.metals && o.metals.length ? o.metals.filter(m => VL_METALS[m]) : Object.keys(VL_METALS);
+    const metal = names[Math.floor(r() * names.length)] || "zinc", rho = VL_METALS[metal];
+    // enough metal to displace 5–12 mL (a 0.1 mL reading then gives ±1–2 %), at most 140 g (analytical balance capacity 200 g)
+    const vol0 = 5 + 7 * r(), mass = vlRound(Math.min(140, vol0 * rho), 4);
+    const water0 = vlRound(20 + 5 * r(), 2);   // true volume of water the student pours in (they read it)
+    return { seed: String(seed), metal, rho, mass, vol: mass / rho, water0 };
+  }
+  function vpDensityGrade(S, d) {   // d: { m (g), vi (mL), vf (mL), answer (g/mL), id (metal key) }
+    if (!(d.m > 0) || !(d.vf > d.vi)) return { ok: false, reason: "Record the mass and both cylinder readings first." };
+    const own = d.m / (d.vf - d.vi), err = Math.abs(d.answer - own) / own;
+    const nearest = Object.keys(VL_METALS).sort((a, b) => Math.abs(VL_METALS[a] - own) - Math.abs(VL_METALS[b] - own))[0];
+    return { ok: err <= 0.005, own: vlRound(own, 3), accuracy: vlRound(Math.abs(own - S.rho) / S.rho, 4), idOk: d.id === S.metal, nearest,
+      reason: err <= 0.005 ? "Your density follows from your own data." : "Your answer doesn't follow from your recorded mass and volumes (expected " + own.toFixed(3) + " g/mL from your data)." };
+  }
+  // ---------- 2. preparing a standard solution: CuSO₄·5H₂O weighed on the balance, transferred to a volumetric flask, diluted to the mark
+  const VP_CUSO4 = { name: "Copper(II) sulfate pentahydrate", formula: "CuSO₄·5H₂O", M: 249.68 };
+  const VP_VOLFLASK = { vol100: { name: "Volumetric flask, 100.00 mL", mark: 100.00, tol: 0.08 }, vol250: { name: "Volumetric flask, 250.0 mL", mark: 250.0, tol: 0.12 } };
+  function vpSolSetup(seed, opts) { const o = opts || {}, c = [0.0500, 0.1000, 0.2000].includes(o.c) ? o.c : 0.1000, flask = VP_VOLFLASK[o.flask] ? o.flask : "vol100";
+    return { seed: String(seed), c, flask, V: VP_VOLFLASK[flask].mark, target: vlRound(c * VP_VOLFLASK[flask].mark / 1000 * VP_CUSO4.M, 4), n: 0 }; }
+  // solid moved by a spatula: a scoop, a tap, or a little taken back (amounts vary like real hands do; seeded)
+  function vpScoop(S, kind) { const r = vlRng("scoop|" + S.seed + "|" + (++S.n))(); return kind === "scoop" ? vlRound(0.35 + 0.4 * r, 4) : kind === "tap" ? vlRound(0.008 + 0.03 * r, 4) : -vlRound(0.01 + 0.04 * r, 4); }
+  // transfer to the flask: rinsing the weighing boat three times moves everything; without rinsing 0.5–1.5 % stays behind
+  function vpTransferLoss(S, rinsed) { return rinsed ? 0 : vlRound(0.005 + 0.01 * vlRng("loss|" + S.seed)(), 4); }
+  function vpMarkState(V, flask) { const F = VP_VOLFLASK[flask], d = V - F.mark; return Math.abs(d) <= F.tol ? "at" : d < 0 ? "below" : "above"; }
+  function vpSolGrade(S, d) {   // d: { m (g recorded), answer (M) }; truth: { mIn (g that reached the flask), V (mL) }
+    if (!(d.m > 0)) return { ok: false, reason: "Record the mass you weighed first." };
+    const own = d.m / VP_CUSO4.M / (S.V / 1000), err = Math.abs(d.answer - own) / own;
+    return { ok: err <= 0.003, own: vlRound(own, 5), reason: err <= 0.003 ? "Your concentration follows from your recorded mass." : "Your answer doesn't follow from your recorded mass (expected " + own.toFixed(5) + " M)." };
+  }
+  // true concentration the student actually made (for accuracy feedback only, graded separately)
+  function vpSolTrue(mIn, Vml) { return mIn / VP_CUSO4.M / (Vml / 1000); }
+  // ---------- 3. coffee-cup calorimetry: HCl + NaOH, both 1.00 M (vbengine stock HCl_1 and NaOH_1), ΔT from the engine's vbMix
+  // thermometer approach after mixing: the reading climbs to the engine's temperature (mixing time constant 3 s; ideal cup, no heat loss)
+  function vpCalTemp(T0, Tend, tSec) { return tSec <= 0 ? T0 : T0 + (Tend - T0) * (1 - Math.exp(-tSec / 3)); }
+  function vpCalGrade(d) {   // d: { va, vb (mL read), ti, tf (°C read), answer (kJ/mol), cA, cB (M) }
+    if (!(d.va > 0 && d.vb > 0) || !(d.tf > d.ti)) return { ok: false, reason: "Record both volumes and the starting and highest temperatures first." };
+    const m = (d.va + d.vb) * 1.00, q = m * 4.184 * (d.tf - d.ti), n = Math.min(d.cA * d.va, d.cB * d.vb) / 1000, own = -q / n / 1000, err = Math.abs(d.answer - own) / Math.abs(own);
+    return { ok: err <= 0.01, own: vlRound(own, 1), accuracy: vlRound(Math.abs(own + 55.8) / 55.8, 4),
+      reason: err <= 0.01 ? "Your ΔH follows from your own data." : "Your answer doesn't follow from your recorded data (expected " + own.toFixed(1) + " kJ/mol)." };
+  }
+  // ---------- 4. spectrophotometry: Beer's law with FD&C Blue 1 standards and an unknown drink sample, 1.00 cm cuvettes, 629 nm
+  const VP_BLUE = { name: "Brilliant Blue FCF (FD&C Blue 1)", lmax: 629, eps: 1.30e5 };
+  function vpSpecSetup(seed, opts) { const o = opts || {}, std = (o.std && o.std.length ? o.std : [2, 4, 6, 8]).map(Number).filter(x => x > 0 && x <= 15).slice(0, 6);
+    const r = vlRng("spec|" + seed); return { seed: String(seed), std, unk: vlRound(2.5 + 5 * r(), 3), n: 0, zeroed: false }; }   // µM
+  // the meter: needs a blank first; absorbance to 0.001 with ±0.002 noise; above 1.5 the reading is no longer linear (stray light) and says so
+  function vpAbs(S, cuM, lambda) {
+    if (lambda !== VP_BLUE.lmax) return { ok: false, msg: "This preview simulates " + VP_BLUE.name + " at " + VP_BLUE.lmax + " nm only. Set the wavelength to " + VP_BLUE.lmax + " nm." };
+    if (!S.zeroed) return { ok: false, msg: "Zero the spectrophotometer with the blank first." };
+    const A = VP_BLUE.eps * 1.00 * cuM * 1e-6, noise = g(S.seed, "A|" + (++S.n), 0.001, 0.002), shown = vlRound(A + noise, 3);
+    return { ok: true, A: shown, high: A > 1.5 };
+  }
+  function vpFit(pts) { const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0; pts.forEach(([x, y]) => { sx += x; sy += y; sxx += x * x; sxy += x * y; });
+    const den = n * sxx - sx * sx; if (Math.abs(den) < 1e-12) return null; const m = (n * sxy - sx * sy) / den, b = (sy - m * sx) / n;
+    const my = sy / n, ssT = pts.reduce((a, [, y]) => a + (y - my) ** 2, 0), ssR = pts.reduce((a, [x, y]) => a + (y - m * x - b) ** 2, 0); return { m, b, r2: ssT > 0 ? 1 - ssR / ssT : 1 }; }
+  function vpSpecGrade(S, d) {   // d: { pts: [[µM, A]], aUnk, answer (µM) }
+    const f = vpFit(d.pts || []); if (!f || !(d.aUnk > 0)) return { ok: false, reason: "Record at least two standards and the unknown's absorbance first." };
+    const own = (d.aUnk - f.b) / f.m, err = Math.abs(d.answer - own) / own;
+    return { ok: err <= 0.01, own: vlRound(own, 3), slope: vlRound(f.m, 4), icpt: vlRound(f.b, 4), r2: vlRound(f.r2, 4), accuracy: vlRound(Math.abs(own - S.unk) / S.unk, 4),
+      reason: err <= 0.01 ? "Your concentration follows from your own calibration line." : "Your answer doesn't follow from your own calibration line (expected " + own.toFixed(3) + " µM)." };
+  }
+  const API = { VP_CYL, vpBalance, VP_METAL_NAMES, vpDensitySetup, vpDensityGrade, VP_CUSO4, VP_VOLFLASK, vpSolSetup, vpScoop, vpTransferLoss, vpMarkState, vpSolGrade, vpSolTrue,
+    vpCalTemp, vpCalGrade, VP_BLUE, vpSpecSetup, vpAbs, vpFit, vpSpecGrade };
+  if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound, VL_METALS } : null);
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+const $ = s => document.querySelector(s);
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"]];
+let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
+if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
+EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
+$("#exp").onchange = e => { try { localStorage.setItem("cfImmExp", e.target.value); } catch (er) {} const u = new URL(location.href); u.searchParams.set("exp", e.target.value); location.href = u.toString(); };
+const EXPS = {};
+const _QP = new URLSearchParams(location.search); const SEEDBASE = (_QP.get("seed") || "practice") + "|attempt1";
+function say(t) { $("#hint").textContent = t; }
+function toast(t, kind) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; e.style.borderColor = kind === "bad" ? "#b3261e" : "#2b5578"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 3800); }
+function log(t) { const li = document.createElement("li"); li.textContent = t; $("#log").prepend(li); saved(); }
+function saved() { $("#saved").textContent = "Saving…"; clearTimeout(saved.t); saved.t = setTimeout(() => $("#saved").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), 400); }
+// numeric input in any of the three digit systems (Western, Persian ۰–۹, Arabic ٠–٩); decimal comma or point
+function num(s) { return String(s == null ? "" : s).trim().replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, "."); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+// ------------------------------------------------------------ procedure (each experiment supplies its steps; instructors may reword or add)
+let STEPS0 = [], STEPS = [], CFG = {}, done = new Set();
+function stepNow() { return STEPS.find(s => !done.has(s[0])) || null; }
+function mark(k) { if (done.has(k)) return; done.add(k); drawSteps(); if (typeof ring !== "undefined") ring.visible = false; }
+function unmark(...ks) { ks.forEach(k => done.delete(k)); drawSteps(); }
+function drawSteps() { const ol = $("#steps"); ol.innerHTML = ""; const now = stepNow();
+  STEPS.forEach(s => { const li = document.createElement("li"); li.textContent = s[1];
+    if (s[2] && !done.has(s[0])) { const b = document.createElement("button"); b.className = "btn sm"; b.style.marginLeft = "6px"; b.textContent = "Done"; b.onclick = () => { mark(s[0]); log("Checked off: " + s[1]); }; li.appendChild(b); } li.className = done.has(s[0]) ? "done" : now && now[0] === s[0] ? "now" : ""; ol.appendChild(li); });
+  $("#now").textContent = now ? now[1] : "Experiment complete. Check your calculation, then submit the report.";
+  const p = Math.round(done.size / Math.max(1, STEPS.length) * 100); $("#prog i").style.width = p + "%"; $("#prog").setAttribute("aria-valuenow", p); say(now ? "Next: " + now[1] : "All steps done."); }
+// ------------------------------------------------------------ renderer
+const canvas = $("#gl");
+let R;
+try { R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); } catch (e) { $("#fallback").style.display = "block"; canvas.style.display = "none"; }
+R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe7ec); scene.fog = new THREE.Fog(0xdfe7ec, 7, 16);
+const cam = new THREE.PerspectiveCamera(55, 1, 0.02, 40); scene.add(cam);
+const pmrem = new THREE.PMREMGenerator(R); const ENV = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = ENV;   // soft studio reflections on glass and steel
+function tex(draw, w, h, rep) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; return t; }
+function noise(g, w, h, a, base) { g.fillStyle = base; g.fillRect(0, 0, w, h); const im = g.getImageData(0, 0, w, h), d = im.data; let s = 7; for (let i = 0; i < d.length; i += 4) { s = (s * 16807) % 2147483647; const n = (s / 2147483647 - .5) * a; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0); }
+scene.add(new THREE.HemisphereLight(0xffffff, 0xa9b6c0, .9)); const fill = new THREE.DirectionalLight(0xfff6ea, .7); fill.position.set(-2, 2.5, 3); scene.add(fill);
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 4, 2.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 10 }); key.shadow.bias = -0.0005; scene.add(key);
+// ------------------------------------------------------------ materials
+const M = {
+  floor: new THREE.MeshStandardMaterial({ roughness: .7, map: tex((g, w, h) => { noise(g, w, h, 26, "#b9c3ca"); g.strokeStyle = "rgba(90,105,115,.35)"; g.lineWidth = 3; g.strokeRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect((i * 97) % w, (i * 57) % h, 6, 3); } }, 256, 256, [14, 14]) }),
+  wall: new THREE.MeshStandardMaterial({ roughness: .9, map: tex((g, w, h) => { noise(g, w, h, 10, "#eef2f4"); g.fillStyle = "rgba(120,140,150,.18)"; g.fillRect(0, h - 26, w, 26); g.fillStyle = "rgba(14,96,130,.35)"; g.fillRect(0, h - 30, w, 4); }, 256, 256, [6, 1]) }),
+  epoxy: new THREE.MeshStandardMaterial({ roughness: .28, metalness: .05, envMapIntensity: .8, map: tex((g, w, h) => noise(g, w, h, 18, "#353c43"), 256, 256, [4, 2]) }),
+  cab: new THREE.MeshStandardMaterial({ roughness: .5, map: tex((g, w, h) => { noise(g, w, h, 8, "#a9bfcd"); g.strokeStyle = "rgba(40,60,75,.55)"; g.lineWidth = 4; for (let x = 0; x < w; x += 64) g.strokeRect(x + 4, 6, 56, h - 12); g.fillStyle = "#c9d3da"; for (let x = 0; x < w; x += 64) g.fillRect(x + 28, 22, 8, 22); }, 256, 128, [3, 1]) }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xd4d9dd, roughness: .22, metalness: 1, envMapIntensity: 1.2 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c3338, roughness: .5, metalness: .3 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, metalness: 0, transmission: 1, thickness: .003, ior: 1.47, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6, specularIntensity: 1, clearcoat: .6 }),
+  glove: new THREE.MeshPhysicalMaterial({ color: 0x4f86d6, roughness: .45, sheen: .6, sheenColor: new THREE.Color(0x9cc4ff), sheenRoughness: .5, clearcoat: .25, clearcoatRoughness: .5 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: .7 }),
+  plastic: new THREE.MeshStandardMaterial({ color: 0xeef1f3, roughness: .35 }),
+  foam: new THREE.MeshStandardMaterial({ color: 0xfbfbf8, roughness: .95 }),
+  orange: new THREE.MeshStandardMaterial({ color: 0xe8792b, roughness: .5 }),
+  yellow: new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .6 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: .6 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xb8322a, roughness: .5 }),
+  blueCap: new THREE.MeshStandardMaterial({ color: 0x2f6fb7, roughness: .4 }),
+  amber: new THREE.MeshPhysicalMaterial({ color: 0x8a4b12, roughness: .15, transmission: .6, thickness: .01, transparent: true }),
+};
+const glassLow = new THREE.MeshStandardMaterial({ color: 0xd9eef7, roughness: .1, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
+function box(w, h, d, m, x, y, z, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (parent || scene).add(o); return o; }
+function cyl(rt, rb, h, m, x, y, z, parent, seg, open) { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 32, 1, !!open), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (parent || scene).add(o); return o; }
+function label(lines, w, h, bg, fg) { const c = document.createElement("canvas"); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext("2d");
+  g.fillStyle = bg || "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg || "#111"; let y = 12;
+  lines.forEach(([t, size, bold, col]) => { g.font = (bold ? "700 " : "500 ") + size + "px Inter, Arial"; g.fillStyle = col || fg || "#111"; y += size + 6; g.fillText(t, 16, y); });
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx; }
+function liqMat(color, op) { return new THREE.MeshStandardMaterial({ color: color || 0xdff0ff, transparent: true, opacity: op || .6, roughness: .15, side: THREE.DoubleSide, depthWrite: false }); }
+// ------------------------------------------------------------ room
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), M.floor); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+box(14, 3.2, .1, M.wall, 0, 1.6, -2.4); box(.1, 3.2, 14, M.wall, -5, 1.6, 0); box(.1, 3.2, 14, M.wall, 5, 1.6, 0);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: 1 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 3.2; scene.add(ceil);
+const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.2), new THREE.MeshBasicMaterial({ color: 0xdff1ff })); win.position.set(-4.94, 1.85, .6); win.rotation.y = Math.PI / 2; scene.add(win);
+for (let k = -1; k <= 1; k++) box(.04, 1.24, .05, M.white, -4.93, 1.85, .6 + k * .87);
+for (let i = -2; i <= 2; i++) { const p = box(1.1, .03, .5, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .9 }), i * 2, 3.15, 0); p.castShadow = false; }
+box(8, .9, .65, M.cab, 0, .45, -2.0); box(8, .04, .7, M.epoxy, 0, .92, -2.0);
+for (let i = -3.5; i <= 3.5; i += .5) box(.02, .7, .01, M.dark, i, .48, -1.66);
+box(4, .03, .3, M.steel, -1, 1.55, -2.22);   // shelf
+const hood = new THREE.Group(); hood.position.set(3.2, 0, -1.9); scene.add(hood);
+box(1.6, 2.1, .8, M.white, 0, 1.05, -.05, hood).material = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: .6 });
+const sash = box(1.4, .8, .02, glassLow, 0, 1.45, .36, hood); sash.castShadow = false;
+const hoodSign = new THREE.Mesh(new THREE.PlaneGeometry(.6, .15), new THREE.MeshBasicMaterial({ map: label([["FUME HOOD · sash at 18 in", 44, true, "#0E2841"]], .6, .15, "#fff") })); hoodSign.position.set(0, 1.95, .37); hood.add(hoodSign);
+box(.6, .12, .45, M.steel, -2.8, .9, -1.95); cyl(.012, .012, .35, M.steel, -2.8, 1.1, -2.15);
+const waste = cyl(.16, .14, .5, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .7 }), 1.9, .25, -1.25);
+let wasteLbl = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.MeshBasicMaterial({ map: label([["AQUEOUS", 56, true], ["WASTE", 56, true], ["see label for contents", 30]], .26, .16, "#ffe680") })); wasteLbl.position.set(1.9, .3, -1.088); scene.add(wasteLbl);
+const safety = new THREE.Group(); safety.position.set(-4.2, 0, -1.2); scene.add(safety);
+box(.5, 1.2, .3, M.green, 0, 1.2, 0, safety);
+const sl = new THREE.Mesh(new THREE.PlaneGeometry(.45, .3), new THREE.MeshBasicMaterial({ map: label([["SAFETY", 60, true, "#fff"], ["goggles · gloves", 36, false, "#fff"], ["eyewash · shower", 36, false, "#fff"]], .45, .3, "#2e8b57") })); sl.position.set(0, 1.35, .16); safety.add(sl);
+// main bench (the student's workstation)
+box(2.4, .9, .9, M.cab, 0, .45, 0); box(2.5, .04, 1.0, M.epoxy, 0, .92, 0);
+const TOP = .94;
+// ------------------------------------------------------------ shared lab objects and builders
+function lathe(pts, m, seg) { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 48); const o = new THREE.Mesh(g, m); o.castShadow = true; return o; }
+function radiusAt(prof, y) { for (let i = 1; i < prof.length; i++) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; if (y <= y1) return r0 + (r1 - r0) * (y - y0) / Math.max(1e-6, y1 - y0); } return prof[prof.length - 1][0]; }
+// the height that holds vol mL inside a lathe profile (numerical integral), and a lathe of liquid up to that height
+function heightFor(prof, vol, inset) { let y = 0, v = 0; const dy = .0002, target = vol * 1e-6, top = prof[prof.length - 1][1]; while (v < target && y < top) { const r = Math.max(0, radiusAt(prof, y + dy / 2) - (inset || .002)); v += Math.PI * r * r * dy; y += dy; } return y; }
+function liquidIn(prof, vol, inset) { const y = heightFor(prof, vol, inset), pts = []; for (let k = 0; k <= 28; k++) { const yy = y * k / 28; pts.push(new THREE.Vector2(Math.max(0, radiusAt(prof, yy) - (inset || .002) - .0005), yy)); } pts.push(new THREE.Vector2(0, y)); return { g: new THREE.LatheGeometry(pts, 40), h: y }; }
+function bottle(x, z, name, lines, capM, bodyM, h) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = name;
+  const body = cyl(.032, .034, h || .13, bodyM || M.glass, 0, (h || .13) / 2, 0, g); body.castShadow = true;
+  cyl(.014, .02, .02, bodyM || M.glass, 0, (h || .13) + .01, 0, g); const cap = cyl(.016, .016, .022, capM, 0, (h || .13) + .03, 0, g); g.userData.cap = cap;
+  const lb = new THREE.Mesh(new THREE.CylinderGeometry(.0345, .0345, .06, 32, 1, true, -.9, 1.8), new THREE.MeshBasicMaterial({ map: label(lines, .11, .06, "#fff"), side: THREE.DoubleSide })); lb.position.y = (h || .13) * .45; g.add(lb);
+  return g; }
+// a small live display (balance, thermometer, spectrophotometer): a canvas texture redrawn when the value changes
+function display(w, h, parent, x, y, z, rx) { const c = document.createElement("canvas"); c.width = 320; c.height = Math.round(320 * h / w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.x = rx || 0; parent.add(m); let last = null;
+  return { mesh: m, set(text, sub) { const k = text + "|" + (sub || ""); if (k === last) return; last = k; const g = c.getContext("2d"); g.fillStyle = "#13261b"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#9cf7b8"; g.font = "700 " + Math.round(c.height * .55) + "px 'DejaVu Sans Mono', monospace"; g.textAlign = "right"; g.fillText(text, c.width - 12, c.height * .68); if (sub) { g.font = "600 " + Math.round(c.height * .22) + "px Inter, Arial"; g.textAlign = "left"; g.fillText(sub, 10, c.height * .28); } t.needsUpdate = true; } }; }
+// analytical balance with a draft shield (readability 0.0001 g)
+function makeBalance(x, z, name) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = name || "balance";
+  box(.22, .07, .28, new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: .4 }), 0, .035, 0, g); box(.22, .02, .06, M.dark, 0, .06, .13, g);
+  const pan = cyl(.045, .045, .004, M.steel, 0, .074, -.02, g); const sh = box(.2, .17, .2, glassLow.clone(), 0, .16, -.02, g); sh.castShadow = false; sh.material.opacity = .16; sh.userData.keep = true;
+  const d = display(.1, .028, g, 0, .072, .161, -.6); d.set("0.0000 g"); return { g, pan, d, panY: TOP + .078 }; }
+// graduated cylinder: glass tube on a hexagonal foot, printed scale, liquid that follows the true volume
+function makeCylinder(x, z, max, name) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = name || "cylinder";
+  const rin = max <= 50 ? .011 : .0145, hmax = max * 1e-6 / (Math.PI * rin * rin), y0 = .012, L = hmax + .04;
+  cyl(.034, .034, .008, M.plastic, 0, .004, 0, g, 6); const tube = cyl(rin + .0012, rin + .0012, L, M.glass, 0, y0 + L / 2, 0, g, 32, true); tube.castShadow = false;
+  const c = document.createElement("canvas"); c.width = 128; c.height = 2048; const sg = c.getContext("2d"); sg.fillStyle = "#0b1f33";
+  for (let v = 0; v <= max; v++) { const yy = c.height * (1 - (v / max) * hmax / L); const Lw = v % 5 === 0 ? 46 : 24; sg.fillRect(0, yy - 2, Lw, 4); if (v % 5 === 0 && v > 0) { sg.font = "600 40px Inter, Arial"; sg.fillText(String(v), 52, yy + 14); } }
+  const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Mesh(new THREE.CylinderGeometry(rin + .0014, rin + .0014, L, 24, 1, true, -Math.PI / 4, Math.PI / 2), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sc.position.y = y0 + L / 2; g.add(sc);
+  const liq = cyl(rin - .0006, rin - .0006, 1, liqMat(0xcfe6ff, .55), 0, y0, 0, g, 24); liq.scale.y = .0001; liq.renderOrder = 1; tube.renderOrder = 2;
+  return { g, max, rin, y0, hmax, L, liq, setV(V, col) { const h = Math.max(.0001, V * 1e-6 / (Math.PI * rin * rin)); liq.scale.y = h; liq.position.y = y0 + h / 2; liq.visible = V > .05; if (col) liq.material.color.set(col); } }; }
+// ------------------------------------------------------------ shared bench items: goggles, wash bottle
+const wash = new THREE.Group(); wash.position.set(.55, TOP, -.05); scene.add(wash); wash.name = "wash";
+cyl(.03, .034, .14, new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: .4, transparent: true, opacity: .85 }), 0, .07, 0, wash); cyl(.003, .003, .06, M.white, .01, .17, 0, wash).rotation.z = -.9;
+const gog = new THREE.Group(); gog.position.set(-.95, TOP + .02, -.25); scene.add(gog); gog.name = "goggles";
+const gogM = new THREE.MeshPhysicalMaterial({ color: 0xbfe3ff, transmission: .5, roughness: .1, transparent: true });
+box(.08, .04, .02, gogM, -.045, 0, 0, gog); box(.08, .04, .02, gogM, .045, 0, 0, gog); box(.2, .008, .006, new THREE.MeshStandardMaterial({ color: 0x1b4d7a }), 0, 0, -.012, gog);
+const PPE = { on: false };
+// ------------------------------------------------------------ gloved hands (procedural, attached to the camera)
+function finger(len, rad) { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len * .5, 4, 10), M.glove); a.position.y = len * .35; a.castShadow = true; g.add(a);
+  const j = new THREE.Group(); j.position.y = len * .62; g.add(j); const b = new THREE.Mesh(new THREE.CapsuleGeometry(rad * .92, len * .38, 4, 10), M.glove); b.position.y = len * .25; j.add(b); g.userData.j = j; return g; }
+function makeHand(side) { const H = new THREE.Group(), s = side === "R" ? 1 : -1;
+  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(.03, .04, 6, 16), M.glove); palm.scale.set(1.25, 1, .48); palm.castShadow = true; H.add(palm);
+  const cuff = cyl(.03, .034, .07, M.glove, 0, -.07, 0, H); cuff.scale.z = .7;
+  const F = []; [[-.027, .05, .052, .0085], [-.009, .052, .058, .0088], [.009, .05, .055, .0086], [.026, .046, .045, .0078]].forEach(([x, y, l, r]) => { const f = finger(l, r); f.position.set(x * s, y - .01, 0); H.add(f); F.push(f); });
+  const th = finger(.042, .0095); th.position.set(.036 * s, -.018, -.012); th.rotation.set(.5, 0, -.55 * s); H.add(th); F.push(th);
+  H.userData = { F, s, curl: 0 }; return H; }
+const handR = makeHand("R"), handL = makeHand("L"); cam.add(handR); cam.add(handL);
+const REST = { R: new THREE.Vector3(.2, -.19, -.42), L: new THREE.Vector3(-.21, -.2, -.44) };
+handR.position.copy(REST.R); handL.position.copy(REST.L);
+handR.rotation.set(-1.2, Math.PI, .4); handL.rotation.set(-1.2, Math.PI, -.4); handR.scale.setScalar(.85); handL.scale.setScalar(.85);
+function curl(H, a) { H.userData.curl = a; H.userData.F.forEach((f, i) => { const k = i === 4 ? .5 : 1; f.rotation.x = a * 1.0 * k; f.userData.j.rotation.x = a * 1.2 * k; }); }
+curl(handR, .25); curl(handL, .25);
+const anims = [];
+function handTo(H, world, opts) { if (!$("#hands").checked || RM) { opts && opts.done && opts.done(); return; }
+  const p = cam.worldToLocal(world.clone()), from = H.position.clone(), back = H === handR ? REST.R : REST.L, dur = opts && opts.dur || .45, hold = opts && opts.hold || .35;
+  anims.push({ t: 0, f(t) { const T = dur * 2 + hold; if (t < dur) { H.position.lerpVectors(from, p, ease(t / dur)); curl(H, .25 + .7 * (t / dur)); }
+      else if (t < dur + hold) { if (opts && opts.during) opts.during((t - dur) / hold, H); if (!this.fired && opts && opts.done) { this.fired = true; opts.done(); } }
+      else if (t < T) { H.position.lerpVectors(p, back, ease((t - dur - hold) / dur)); curl(H, .95 - .7 * ((t - dur - hold) / dur)); }
+      return t >= T; } }); }
+const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+function wp(o, dy) { const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += dy || 0; return v; }
+// ------------------------------------------------------------ camera
+const FOCI = { bench: { p: [-.05, 1.55, 1.05], t: [0, 1.12, -.05] }, safety: { p: [-3.2, 1.55, .6], t: [-4.2, 1.25, -1.2] }, waste: { p: [1.4, 1.35, .3], t: [1.9, .45, -1.2] } };
+let camGoal = null, yaw = 0, pitch = -.35, look = new THREE.Vector3(...FOCI.bench.t);
+cam.position.set(...FOCI.bench.p); cam.lookAt(look);
+function focus(k) { const F = FOCI[k]; if (!F) return; camGoal = { p: new THREE.Vector3(...F.p), t: new THREE.Vector3(...F.t), k: 0 }; }
+let mode = "focus";
+$("#mode").onchange = e => { mode = e.target.value; $("#cross").style.display = mode === "explore" ? "block" : "none"; if (mode === "focus") focus("bench"); else { const d = new THREE.Vector3(); cam.getWorldDirection(d); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(d.y); }
+  say(mode === "explore" ? "Drag to look around. W A S D or the arrow keys move you. Click anything to use it." : "Focused on your workstation. Click equipment to use it."); };
+function need() { toast("Put on your goggles and gloves first (safety station, left).", "bad"); focus("safety"); }
+function info(t) { toast(t); }
+// ------------------------------------------------------------ close-up readings: the student reads every value and types it (never filled in for them)
+const READ = { o: null };
+function openReading(o) { READ.o = o; $("#read-t").textContent = o.title; $("#read-note").textContent = o.note || ""; $("#read-lbl").textContent = o.label || "Your reading";
+  const more = $("#read-more"); more.innerHTML = ""; (o.extra || []).forEach(([t, f]) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = t; b.onclick = () => { f(); if (READ.o) READ.o.draw($("#zoom")); }; more.appendChild(b); });
+  $("#read-v").style.display = $("#read-ok").style.display = $("#read-lbl").style.display = o.record ? "" : "none";
+  $("#read").style.display = "flex"; o.draw($("#zoom")); $("#read-v").value = ""; $("#read-msg").textContent = ""; (o.record ? $("#read-v") : $("#read-x")).focus(); }
+function closeReading() { $("#read").style.display = "none"; READ.o = null; }
+$("#read-x").onclick = closeReading;
+$("#read-v").onkeydown = e => { if (e.key === "Enter") $("#read-ok").click(); };
+$("#read-ok").onclick = () => { const o = READ.o; if (!o || !o.record) return; const raw = num($("#read-v").value), v = Number(raw);
+  if (!raw || !Number.isFinite(v)) { $("#read-msg").textContent = "Type the reading as a number" + (o.example ? ", e.g. " + o.example : "") + "."; return; }
+  if (o.dec != null && !(o.dec === 0 ? /^-?\d+$/ : new RegExp("\\.\\d{" + o.dec + "}$")).test(raw)) { $("#read-msg").textContent = o.decMsg || ("Record it to " + o.dec + " decimal places."); return; }
+  const r = o.record(v, raw); if (r === false) return; closeReading(); };
+// meniscus close-up of a scale. down: the scale numbers grow downward (burette); otherwise upward (cylinder)
+function drawMeniscus(c, value, o) { const g = c.getContext("2d"), H = c.height, W = c.width, span = o.span || 3, lo = o.down ? Math.max(0, Math.floor(value) - 1) : Math.max(0, Math.floor(value - span / 2)), hi = lo + span;
+  const yOf = v => o.down ? 20 + (v - lo) / (hi - lo) * (H - 40) : H - 20 - (v - lo) / (hi - lo) * (H - 40);
+  g.fillStyle = "#eef4f7"; g.fillRect(0, 0, W, H); const x0 = 120, x1 = 260; g.fillStyle = "rgba(200,225,245,.5)"; g.fillRect(x0, 0, x1 - x0, H);
+  const yl = yOf(value); g.fillStyle = o.liq || "rgba(170,205,235,.75)"; if (o.down) g.fillRect(x0, yl, x1 - x0, H - yl); else g.fillRect(x0, yl, x1 - x0, H - yl);
+  g.strokeStyle = "#5a8fb7"; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, yl - 7); g.quadraticCurveTo((x0 + x1) / 2, yl + 7, x1, yl - 7); g.stroke();
+  g.fillStyle = "#0b1f33"; g.font = "600 16px Inter, Arial"; const minor = o.minor || .1, labelEvery = o.labelEvery || 1;
+  for (let k = Math.ceil(lo / minor - 1e-9); k * minor <= hi + 1e-9; k++) { const v = k * minor, y = yOf(v), isL = Math.abs(v / labelEvery - Math.round(v / labelEvery)) < 1e-6, half = Math.abs(v / (labelEvery / 2) - Math.round(v / (labelEvery / 2))) < 1e-6;
+    g.fillRect(x0, y, isL ? 60 : half ? 40 : 24, 2); if (isL) g.fillText(String(Math.round(v)), x0 + 66, y + 6); }
+  g.strokeStyle = "#999"; g.lineWidth = 1; g.strokeRect(x0, 0, x1 - x0, H); if (o.foot) { g.fillStyle = "#0b1f33"; g.font = "500 13px Inter, Arial"; g.fillText(o.foot, 10, H - 6); } }
+// a digital readout close-up
+function drawDigital(c, text, caption, sub) { const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#dfe6ea"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#1b2a33"; g.fillRect(30, 70, W - 60, 120); g.fillStyle = "#13261b"; g.fillRect(40, 80, W - 80, 100); g.fillStyle = "#9cf7b8"; g.font = "700 52px 'DejaVu Sans Mono', monospace"; g.textAlign = "right"; g.fillText(text, W - 52, 150);
+  g.textAlign = "left"; g.fillStyle = "#0b1f33"; g.font = "600 16px Inter, Arial"; g.fillText(caption || "", 30, 40); if (sub) { g.font = "500 13px Inter, Arial"; g.fillText(sub, 30, 230); } }
+// ------------------------------------------------------------ the experiment
+// ---------- Pilot 1: acid–base titration (vbengine.js open-bench engine; graded from the student's own readings)
+EXPS.titration = function () {
+const CFG0 = { unk: "unkA", aliq: 25, ind: "phenolphthalein", drops: 3, guide: "guided", trials: 3, title: "Acid–Base Titration", steps: {}, extra: [], intro: "" };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg") || "{}")); } catch (e) {}
+const UNK = { unkA: "Unknown acid A", unkB: "Unknown acid B" }, INDN = { phenolphthalein: "Phenolphthalein", bromothymol_blue: "Bromothymol blue", methyl_orange: "Methyl orange" };
+const UNKL = (UNK[CFG.unk] || UNK.unkA).replace(/^Unknown/, "unknown"), ENDW = { phenolphthalein: "the first faint pink that lasts 30 s", bromothymol_blue: "the first green (between yellow and blue) that lasts 30 s", methyl_orange: "the first orange (no longer red) that lasts 30 s" };
+const ALQ = CFG.aliq === 10 ? 10 : 25, ALQS = ALQ.toFixed(2), UNKN = UNK[CFG.unk] || UNK.unkA, INDNAME = INDN[CFG.ind] || INDN.phenolphthalein;
+const END_PH = (VL_IND[CFG.ind].lo + VL_IND[CFG.ind].hi) / 2;   // the indicator's own colour-change range decides the endpoint
+const SEED = "preview-student|titration|attempt1";
+const STOCK = vbStock(SEED), B = vbNew(SEED, "titration");
+const FL = vbAdd(B, "flask250").item || B.items[B.items.length - 1];
+const BU = vbAdd(B, "burette").item || B.items[B.items.length - 1];
+const st = { sampled: 0, ind: false, filled: false, rows: Array.from({ length: Math.max(1, Math.min(5, CFG.trials || 3)) }, () => ({ i: "", f: "" })), flow: 0, swirl: 0, flash: 0, lastPH: 7 };
+const STEPS0 = [
+  ["fill", "Fill the burette with standardized NaOH."],
+  ["init", "Read the initial burette reading and record it."],
+  ["pip", "Pipette " + ALQS + " mL of " + UNKL + " into the flask."],
+  ["ind", "Add " + CFG.drops + " drops of " + INDNAME.toLowerCase() + " to the flask."],
+  ["titr", "Open the stopcock; slow to drops near the endpoint; swirl."],
+  ["end", "Stop at " + (ENDW[CFG.ind] || ENDW.phenolphthalein) + "."],
+  ["final", "Read the final burette reading and record it."],
+  ["calc", "Calculate the acid concentration from your data."]];
+// ---------- bench: glassware, burette on a ring stand, bottles, pipette
+const FLASK_PROF = [[0, 0], [.068, 0], [.072, .006], [.074, .02], [.05, .11], [.022, .155], [.02, .19], [.023, .195]];
+function flaskRadiusAt(y) { for (let i = 1; i < FLASK_PROF.length; i++) { const [r0, y0] = FLASK_PROF[i - 1], [r1, y1] = FLASK_PROF[i]; if (y <= y1) return r0 + (r1 - r0) * (y - y0) / Math.max(1e-6, y1 - y0); } return .02; }
+const flask = new THREE.Group(); flask.position.set(.14, TOP + .006, -.03); scene.add(flask); flask.name = "flask";
+const flaskGlass = lathe(FLASK_PROF, M.glass); flask.add(flaskGlass);
+const fl = new THREE.Mesh(new THREE.BufferGeometry(), liqMat()); fl.renderOrder = 1; flask.add(fl); flaskGlass.renderOrder = 2;
+const flaskLbl = new THREE.Mesh(new THREE.PlaneGeometry(.06, .025), new THREE.MeshBasicMaterial({ map: label([["250 mL", 120, true]], .06, .025, "#ffffff") , transparent: true, opacity: .9 })); flaskLbl.position.set(0, .06, .052); flaskLbl.rotation.x = -.42; flask.add(flaskLbl);
+let flaskVolDrawn = -1;
+// ring stand + clamp + burette
+const stand = new THREE.Group(); stand.position.set(-.12, TOP, -.08); scene.add(stand);
+box(.22, .02, .3, M.dark, .0, .01, .05, stand); cyl(.007, .007, .95, M.steel, -.06, .48, -.05, stand); box(.33, .014, .014, M.steel, .1, .62, .05, stand); box(.03, .03, .03, M.dark, .26, .62, .05, stand);
+const bur = new THREE.Group(); bur.position.set(.14, TOP + .28, -.03); scene.add(bur); bur.name = "burette";
+const BUR_L = .56, BUR_R = .0065;
+const burGlass = cyl(BUR_R, BUR_R, BUR_L, M.glass, 0, BUR_L / 2 + .07, 0, bur); burGlass.castShadow = false;
+cyl(.0015, BUR_R, .05, M.glass, 0, .045, 0, bur);
+const stop = new THREE.Group(); stop.position.set(0, .06, 0); bur.add(stop);
+cyl(.004, .004, .045, new THREE.MeshStandardMaterial({ color: 0x2f6fb7, roughness: .4 }), 0, 0, 0, stop).rotation.z = Math.PI / 2;
+const handle = box(.006, .03, .006, new THREE.MeshStandardMaterial({ color: 0x2f6fb7 }), .024, 0, 0, stop);
+// burette scale texture (0 at top, 50 near the bottom)
+(function () { const c = document.createElement("canvas"); c.width = 64; c.height = 2048; const g = c.getContext("2d"); g.clearRect(0, 0, 64, 2048); g.fillStyle = "#0b1f33";
+  for (let i = 0; i <= 500; i++) { const y = 40 + i * (1960 / 500), L = i % 10 === 0 ? 34 : i % 5 === 0 ? 24 : 14; g.fillRect(0, y, L, 2); if (i % 10 === 0) { g.font = "600 24px Inter, Arial"; g.fillText(String(i / 10), 36, y + 8); } }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Mesh(new THREE.CylinderGeometry(BUR_R + .0003, BUR_R + .0003, BUR_L, 24, 1, true, -Math.PI / 4, Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); sc.position.y = BUR_L / 2 + .07; bur.add(sc); })();
+const burLiq = cyl(BUR_R - .0012, BUR_R - .0012, 1, new THREE.MeshStandardMaterial({ color: 0xbcdcf5, transparent: true, opacity: .7, roughness: .1, depthWrite: false }), 0, .07, 0, bur, 20); burLiq.scale.y = .0001; burLiq.renderOrder = 1; burGlass.renderOrder = 2;
+const Y0 = .07 + BUR_L * (1 - 40 / 2040), Y50 = .07 + BUR_L * (1 - 2000 / 2040);   // scale positions of 0.00 and 50.00 mL
+function burY(reading) { return Y0 + (Y50 - Y0) * reading / 50; }
+// stream from the tip (visible while the stopcock is open)
+const stream = cyl(.0008, .0008, .2, new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: .7 }), 0, -.08, 0, bur, 8); stream.visible = false;
+const drop = new THREE.Mesh(new THREE.SphereGeometry(.0025, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xcfe6ff, transmission: .8, roughness: 0, transparent: true })); drop.visible = false; bur.add(drop);
+// reagent bottles on the bench
+const bNaOH = bottle(-.72, .12, "naoh", [["Sodium hydroxide", 46, true], ["NaOH  " + STOCK.NaOH_01.c.toFixed(4) + " M", 44, true, "#0E2841"], ["standardized", 34], ["⚠ Irritant", 36, true, "#b26a00"]], M.dark);
+const bAcid = bottle(-.55, .28, "acid", [[UNKN, 46, true], ["monoprotic", 36], ["⚠ Irritant", 36, true, "#b26a00"]], M.orange);
+const bInd = bottle(.42, .3, "ind", [[INDNAME, 44, true], ["indicator", 36], [CFG.ind === "phenolphthalein" ? "in ethanol" : "aqueous", 32]], M.dark, M.amber, .08);
+// pipette with bulb
+const pip = new THREE.Group(); pip.position.set(-.3, TOP + .012, .34); pip.rotation.z = Math.PI / 2; scene.add(pip); pip.name = "pipette";
+cyl(.0025, .0025, .14, M.glass, 0, .07, 0, pip); cyl(.009, .009, .07, M.glass, 0, .175, 0, pip); cyl(.0025, .0025, .12, M.glass, 0, .27, 0, pip); cyl(.0012, .0025, .03, M.glass, 0, -.015, 0, pip);
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(.018, 20, 14), new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: .6 })); bulb.position.y = .36; pip.add(bulb);
+const pipLbl = new THREE.Mesh(new THREE.PlaneGeometry(.05, .012), new THREE.MeshBasicMaterial({ map: label([[ALQS + " mL  TD  ±" + (ALQ === 10 ? "0.02" : "0.03"), 40, true]], .05, .012, "#fff"), side: THREE.DoubleSide })); pipLbl.position.set(.01, .175, 0); pipLbl.rotation.y = Math.PI / 2; pip.add(pipLbl);
+// white tile under the flask (so the colour change is visible) and a wash bottle
+function doFill() { if (!PPE.on) return need(); if (BU.V > .01) return toast("Empty the burette before refilling it.", "bad");
+  handTo(handR, wp(bNaOH, .14), { dur: .5, hold: .8, during: (k) => { bNaOH.rotation.z = -Math.sin(k * Math.PI) * 1.1; }, done: () => {
+    const r = vbTransfer(B, "stock:NaOH_01", BU.id, "pour", 50, STOCK); bNaOH.rotation.z = 0;
+    if (!r.ok) return toast(r.msg, "bad"); st.filled = true; mark("fill"); log("Filled the burette with NaOH (rinsed, filled through a funnel, air bubble removed from the tip)."); toast("Burette filled. Read the starting level yourself."); focus("burette"); } }); }
+function doPipette() { if (!PPE.on) return need(); if (st.sampled >= 1 && FL.V > 1) return toast("The flask already holds an aliquot. Empty it into waste to start a new trial.", "bad");
+  handTo(handR, wp(bAcid, .16), { dur: .45, hold: .6, during: k => { bulb.scale.setScalar(1 - .25 * Math.sin(k * Math.PI)); }, done: () => {
+    handTo(handR, wp(flask, .22), { dur: .4, hold: .5, done: () => { const r = vbTransfer(B, "stock:" + CFG.unk, FL.id, "pip" + ALQ, ALQ, STOCK); if (!r.ok) return toast(r.msg, "bad");
+      st.sampled++; mark("pip"); log("Pipetted " + ALQS + " mL of " + UNKL + " into the flask (TD pipette, last drop left in the tip)."); toast(ALQS + " mL of " + UNKL + " is in the flask."); } }); } }); }
+function doInd(n) { if (!PPE.on) return need(); handTo(handL, wp(bInd, .12), { done: () => handTo(handL, wp(flask, .22), { done: () => { const r = vbIndicator(B, FL.id, CFG.ind, n); if (!r.ok) return toast(r.msg, "bad"); st.ind = true; if (n >= CFG.drops || Object.values(FL.ind).reduce((a, b) => a + b, 0) >= CFG.drops) mark("ind"); log(n + " drop" + (n > 1 ? "s" : "") + " of " + INDNAME.toLowerCase() + " added."); } }) }); }
+function doSwirl() { st.swirl = 1.2; handTo(handL, wp(flask, .1), { dur: .35, hold: 1.0, during: k => { flask.rotation.y = k * 8; flask.position.x = .14 + Math.sin(k * 25) * .006; flask.position.z = -.03 + Math.cos(k * 25) * .006; } }); }
+function doEmpty() { if (FL.V < .1) return toast("The flask is already empty."); handTo(handR, wp(flask, .1), { hold: .7, during: k => { flask.rotation.z = Math.sin(k * Math.PI) * 1.4; }, done: () => { flask.rotation.z = 0; vbEmpty(B, FL.id); log("Emptied the flask into aqueous waste."); toast("Flask emptied into aqueous waste. Rinse it, then start the next trial."); st.sampled = 0; st.ind = false; done.delete("pip"); done.delete("ind"); done.delete("titr"); done.delete("end"); done.delete("final"); drawSteps(); } }); }
+function setFlow(f) { if (!PPE.on) return need(); if (BU.V <= 0) return toast("Fill the burette first.", "bad"); if (FL.V < 1 && f > 0) return toast("Put a flask with your sample under the burette first.", "bad");
+  st.flow = f; handTo(handR, wp(stop), { dur: .3, hold: .2, during: k => { stop.rotation.x = f > 0 ? k * (f > .5 ? 1.4 : .5) : (1 - k) * stop.rotation.x; } }); if (f > 0) { mark("titr"); } say(f > .5 ? "Stream. Slow to drops when the pink lingers." : f > 0 ? "Dropwise. Swirl after each drop." : "Stopcock closed."); }
+function doDrop() { if (!PPE.on) return need(); if (BU.V <= 0) return toast("Fill the burette first.", "bad"); handTo(handR, wp(stop), { dur: .25, hold: .15, done: () => { addVol(.05); drop.visible = true; drop.position.y = -.07; } }); }
+function addVol(ml) { const r = vbBurette(B, BU.id, FL.id, ml); if (!r.ok) { st.flow = 0; return toast(r.msg, "bad"); } const p = vbPH(FL); if (Object.keys(FL.ind).length && p > END_PH - 1e-9) { st.flash = 1; } else if (Object.keys(FL.ind).length) st.flash = Math.max(st.flash, .7); st.lastPH = p; if (p > END_PH && Object.keys(FL.ind).length) mark("end"); }
+
+function subFor(k) { if (k === "burette") return BU.V > 0 ? "Stopcock " + (st.flow > .5 ? "open (stream)" : st.flow > 0 ? "open (drops)" : "closed") + ". Read the level yourself." : "Empty."; if (k === "flask") return flaskInfo(); return ""; }
+function flaskInfo() { const lv = vbLevel(FL); return "Contains " + (FL.V < .5 ? "nothing" : lv + " of solution") + (Object.keys(FL.ind).length ? ", indicator added" : "") + ". " + colourWord() + "."; }
+function colInfo() { const c = vbColor(FL), named = c.name !== "colourless"; return { rgb: c.rgba.slice(0, 3), a: named ? c.rgba[3] : 0, name: c.name }; }
+function colourWord() { const n = colInfo().name; return n.charAt(0).toUpperCase() + n.slice(1); }
+
+// ---------- reading the burette: a close-up the student reads themselves (never filled in for them)
+function openRead() { if (BU.start == null) return toast("Fill the burette first.", "bad");
+  openReading({ title: "Read the burette", note: "Read the bottom of the meniscus at eye level, to two decimal places (±0.01 mL). The scale reads downward from 0.00.", label: "Your reading (mL)", example: "0.42", dec: 2,
+    decMsg: "Burettes are read to two decimal places (e.g. 0.40, not 0.4).", draw: c => drawMeniscus(c, vbBuretteReading(BU), { down: true, minor: .1, labelEvery: 1 }),
+    record: v => { let row = st.rows.find(r => r.i === "" || r.f === ""); if (!row) { row = { i: "", f: "" }; st.rows.push(row); }
+      if (row.i === "") { row.i = v.toFixed(2); mark("init"); log("Recorded initial reading " + v.toFixed(2) + " mL (student reading)."); }
+      else { row.f = v.toFixed(2); mark("final"); log("Recorded final reading " + v.toFixed(2) + " mL (student reading)."); } drawTable(); } }); }
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; tb.innerHTML = ""; st.rows.forEach((r, i) => { const tr = document.createElement("tr");
+    tr.innerHTML = `<th scope="row">${i + 1}</th><td><input aria-label="Trial ${i + 1} initial reading" value="${r.i}" data-i="${i}" data-k="i"></td><td><input aria-label="Trial ${i + 1} final reading" value="${r.f}" data-i="${i}" data-k="f"></td><td><input aria-label="Trial ${i + 1} volume delivered, your calculation" placeholder="your calculation" data-v="${i}"></td>`; tb.appendChild(tr); });
+  tb.querySelectorAll("input[data-k]").forEach(inp => inp.onchange = e => { st.rows[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const trials = st.rows.filter(r => r.i !== "" && r.f !== "").map(r => ({ i: Number(r.i), f: Number(r.f) }));
+  const g = vbGradeTitration(SEED, { vAliquot: ALQ, trials, answer: Number(num($("#ans").value)), unk: CFG.unk });
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + " Mean volume " + g.mean.toFixed(2) + " mL. Experimental accuracy (vs the true value): " + (g.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + g.reason;
+  if (g.ok) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { B, FL, BU, STOCK, st, END_PH, vbBuretteReading },
+  FOCI: { burette: { p: [.22, 1.38, .55], t: [.14, 1.18, -.03] }, flask: { p: [.17, 1.2, .38], t: [.14, 1.02, -.03] }, shelf: { p: [-.5, 1.3, .62], t: [-.55, 1.0, .15] } },
+  DIST: { burette: .62 },
+  onPPE() { B.goggles = true; },
+  ACTIONS: {
+    naoh: () => [["Fill the burette", doFill], ["Information", () => info("Sodium hydroxide, NaOH, " + STOCK.NaOH_01.c.toFixed(4) + " M (standardized). Irritant: avoid skin and eye contact. Waste: aqueous, after neutralization.")]],
+    acid: () => [["Pipette " + ALQS + " mL into the flask", doPipette], ["Information", () => info(UNKN + ": a monoprotic acid of unknown concentration. Irritant.")]],
+    pipette: () => [["Pipette " + ALQS + " mL of " + UNKL + " into the flask", doPipette]],
+    ind: () => [["Add " + CFG.drops + " drops to the flask", () => doInd(CFG.drops)], ["Add 1 drop", () => doInd(1)], ["Information", () => info(INDNAME + ": changes colour between pH " + VL_IND[CFG.ind].lo + " and " + VL_IND[CFG.ind].hi + ".")]],
+    flask: () => [["Swirl", doSwirl], ["Look closely", () => focus("flask")], ["Empty into waste", doEmpty], ["Information", () => info(flaskInfo())]],
+    burette: () => [["Open stopcock: stream", () => setFlow(.9)], ["Open stopcock: drops", () => setFlow(.06)], ["One drop", doDrop], ["Close stopcock", () => setFlow(0)], ["Read burette", openRead], ["Look closely", () => focus("burette")]],
+    wash: () => [["Rinse the flask walls", () => { if (!PPE.on) return need(); log("Rinsed the inside walls of the flask with distilled water (does not change the moles of acid)."); toast("Rinsed the walls into the flask."); }]],
+    waste: () => [["Dispose of flask contents", doEmpty]],
+  },
+  NAMES: { naoh: "NaOH, standardized", acid: UNKN, pipette: "Volumetric pipette " + ALQS + " mL", ind: INDNAME, flask: "Erlenmeyer flask 250 mL", burette: "Burette 50.00 mL", waste: "Aqueous waste" },
+  PICK: { naoh: bNaOH, acid: bAcid, pipette: pip, ind: bInd, flask, burette: bur },
+  NEXT: { fill: "naoh", init: "burette", pip: "acid", ind: "ind", titr: "burette", end: "burette", final: "burette" },
+  ORDER: ["naoh", "burette", "acid", "pipette", "ind", "flask"],
+  WORDS: { naoh: "sodium hydroxide base titrant bottle", acid: "unknown acid sample bottle", ind: "indicator phenolphthalein pink", burette: "burette stopcock titration", flask: "erlenmeyer flask beaker", pipette: "pipette bulb volumetric" },
+  SEARCH_HINT: "burette, NaOH, waste",
+  sub(k) { if (k === "burette") return BU.V > 0 ? "Stopcock " + (st.flow > .5 ? "open (stream)" : st.flow > 0 ? "open (drops)" : "closed") + ". Read the level yourself." : "Empty."; if (k === "flask") return flaskInfo(); return ""; },
+  FIELDS: [
+    { id: "unk", label: "Unknown sample", options: [["unkA", "Unknown acid A (weak acid)"], ["unkB", "Unknown acid B (strong acid)"]] },
+    { id: "aliq", label: "Aliquot (volumetric pipette)", num: true, options: [[25, "25.00 mL"], [10, "10.00 mL"]] },
+    { id: "ind", label: "Indicator", options: [["phenolphthalein", "Phenolphthalein (pH 8.2–10.0)"], ["bromothymol_blue", "Bromothymol blue (pH 6.0–7.6)"], ["methyl_orange", "Methyl orange (pH 3.1–4.4)"]] },
+    { id: "drops", label: "Drops of indicator", type: "number", min: 1, max: 10 },
+    { id: "trials", label: "Trials in the data table", type: "number", min: 1, max: 5 }],
+  validate(f) { if (!(f.drops >= 1 && f.drops <= 10 && Number.isInteger(f.drops))) return "Drops of indicator: 1 to 10."; if (!(f.trials >= 1 && f.trials <= 5 && Number.isInteger(f.trials))) return "Trials: 1 to 5."; return ""; },
+  // a scientifically weak choice is allowed (students can learn from it) but the builder says so
+  warn(f) { return f.unk === "unkA" && f.ind === "methyl_orange" ? "Note: methyl orange changes colour well before the equivalence point of a weak acid with NaOH, so students' results will be low. Fine if that is the lesson." : ""; },
+  inv() { return { chem: [["naoh", "#e8eef2", "NaOH " + STOCK.NaOH_01.c.toFixed(4) + " M", "standardized · irritant"], ["acid", "#e8792b", UNKN, "monoprotic · irritant"], ["ind", "#8a4b12", INDNAME, "indicator"]],
+    equip: [["burette", "#cfe6ff", "Burette 50.00 mL", "±0.02 mL, read to 0.01"], ["pipette", "#cfe6ff", "Volumetric pipette " + ALQS + " mL", ALQ === 10 ? "±0.02 mL" : "±0.03 mL"], ["flask", "#cfe6ff", "Erlenmeyer flask 250 mL", "on a white tile"], ["wash", "#f5f5f5", "Wash bottle", "distilled water"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and nitrile gloves are required at this station. Sodium hydroxide and the unknown acid are irritants: rinse skin with water for 15 minutes if splashed. Dispose of titrated solutions in the <b>Aqueous waste</b> container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">${esc(UNKN)}, ${ALQS} mL aliquot, titrated with standardized NaOH (concentration on the bottle label); indicator: ${esc(INDNAME.toLowerCase())}. You type every reading yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt"><thead><tr><th scope="col">Trial</th><th scope="col">Initial burette reading (mL)</th><th scope="col">Final burette reading (mL)</th><th scope="col">Volume delivered (mL)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Concentration of the acid = (c<sub>NaOH</sub> × V<sub>NaOH</sub>) ÷ V<sub>acid</sub>. Use your own mean volume.</p>
+    <label for="ans">Concentration of ${esc(UNKL)} (M)</label> <input id="ans" inputmode="decimal" style="width:130px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame(dt, adt, tSum) {
+    if (st.flow > 0 && BU.V > 0) { addVol(st.flow * dt * 2.2); stream.visible = st.flow > .5; drop.visible = st.flow <= .5; if (drop.visible) { drop.position.y = -.05 - ((tSum * 3) % 1) * .17; } }
+    else { stream.visible = false; if (drop.visible) { drop.position.y -= dt * .6; if (drop.position.y < -.22) drop.visible = false; } }
+    if (BU.V > 0 && BU.start != null) { const top = burY(vbBuretteReading(BU)), bot = .07; burLiq.scale.y = Math.max(.0001, top - bot); burLiq.position.y = bot + (top - bot) / 2; } else burLiq.scale.y = .0001;
+    if (Math.abs(FL.V - flaskVolDrawn) > .01) { const Lq = liquidIn(FLASK_PROF, FL.V, .0025); fl.geometry.dispose(); fl.geometry = Lq.g; flaskVolDrawn = FL.V; fl.visible = FL.V > .2; }
+    const col = colInfo(); const base = new THREE.Color(...col.rgb.map(x => x / 255)); const clear = new THREE.Color(0xdff0ff);
+    st.flash = Math.max(0, st.flash - dt * (st.swirl > 0 ? 1.6 : .35)); st.swirl = Math.max(0, st.swirl - dt);
+    const a = Math.min(1, Math.max(col.a, st.lastPH < END_PH && Object.keys(FL.ind).length ? st.flash * .45 : 0));
+    fl.material.color.copy(clear).lerp(col.a > .05 ? base : new THREE.Color(...VL_IND[CFG.ind].base.slice(0, 3).map(x => x / 255)), Math.min(1, a * 1.6)); fl.material.opacity = .55 + .35 * a; },
+};
+};
+
+// ---------- Pilot 2: density of an unknown metal (vbpilot.js: analytical balance + water displacement in a 50 mL graduated cylinder)
+EXPS.density = function () {
+const CFG0 = { title: "Density of an Unknown Metal", guide: "guided", metals: Object.keys(VL_METALS), steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_density") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|density", D = vpDensitySetup(SEED, { metals: CFG.metals });
+const BOAT = vlRound(1.2 + .4 * vlRng("boat|" + SEED)(), 4);   // a plastic weighing boat
+const st = { boatOn: false, tare: 0, onPan: false, inCyl: false, water: 0, disp: "0.0000", n: 0, rec: { m: "", vi: "", vf: "", dv: "" } };
+const STEPS0 = [
+  ["tare", "Place a weighing boat on the balance and press Tare."],
+  ["weigh", "Add the metal sample to the boat; read the mass to 0.0001 g and record it."],
+  ["water", "Pour about 20 mL of distilled water into the 50 mL graduated cylinder."],
+  ["vi", "Read the water level at the bottom of the meniscus (to 0.1 mL) and record it."],
+  ["add", "Tilt the cylinder and slide the metal in gently so no water splashes out."],
+  ["vf", "Read the new water level and record it."],
+  ["calc", "Calculate the density and identify the metal."]];
+// ---------- bench
+const bal = makeBalance(-.3, -.12, "balance");
+const boat = new THREE.Group(); boat.position.set(-.52, TOP, .22); scene.add(boat); boat.name = "boat";
+const boatM = M.white.clone(); boatM.side = THREE.DoubleSide; const boatMesh = lathe([[0, 0], [.028, 0], [.036, .012], [.037, .013]], boatM, 4); boatMesh.rotation.y = Math.PI / 4; boat.add(boatMesh);
+const beak = new THREE.Group(); beak.position.set(-.4, TOP, .28); scene.add(beak); beak.name = "sample";
+const bk = lathe([[0, 0], [.03, 0], [.031, .002], [.031, .07], [.034, .074]], M.glass); bk.castShadow = false; beak.add(bk);
+const bkl = new THREE.Mesh(new THREE.PlaneGeometry(.05, .02), new THREE.MeshBasicMaterial({ map: label([["Unknown metal", 60, true], ["sample #" + (1 + vlHash(SEED) % 40), 52]], .05, .02, "#fff") })); bkl.position.set(0, .04, .032); beak.add(bkl);
+const METAL_COL = { aluminum: 0xc9ccd0, zinc: 0xa9b3bb, iron: 0x5e6266, copper: 0xb8733e, lead: 0x6f7682, brass: 0xc8a24a };
+const metM = new THREE.MeshStandardMaterial({ color: METAL_COL[D.metal] || 0x999999, roughness: .35, metalness: .9 });
+const shot = new THREE.Group(); scene.add(shot);
+for (let i = 0; i < 9; i++) { const r = vlRng("shot|" + i); const s = new THREE.Mesh(new THREE.SphereGeometry(.0045, 14, 10), metM); s.position.set((r() - .5) * .012, .005 + i * .0035, (r() - .5) * .012); s.castShadow = true; shot.add(s); }
+const cylr = makeCylinder(.16, -.05, 50, "cylinder");
+function placeShot() { const at = st.inCyl ? wp(cylr.g, cylr.y0) : st.onPan ? new THREE.Vector3(-.3, bal.panY + .002, -.14) : wp(beak, .002); shot.position.copy(at); shot.scale.setScalar(st.inCyl ? .85 : 1); }
+function panTrue() { return (st.boatOn ? BOAT : 0) + (st.onPan ? D.mass : 0); }
+function showBal(zero) { st.disp = zero ? "0.0000" : vpBalance(panTrue() - st.tare, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+function level() { return st.water + (st.inCyl ? D.vol : 0); }
+// ---------- actions
+function doBoat() { if (!PPE.on) return need(); if (st.onPan) return toast("The metal is in the boat. Use it first, or take the metal back.", "bad");
+  handTo(handL, wp(st.boatOn ? bal.pan : boat, .02), { done: () => { st.boatOn = !st.boatOn; boat.position.set(st.boatOn ? -.3 : -.52, st.boatOn ? bal.panY - .002 : TOP, st.boatOn ? -.14 : .22); showBal(); log(st.boatOn ? "Placed a weighing boat on the balance pan and closed the draft shield." : "Took the weighing boat off the balance."); } }); }
+function doTare() { if (!PPE.on) return need(); handTo(handR, wp(bal.d.mesh), { dur: .3, hold: .2, done: () => { st.tare = panTrue(); showBal(true); log("Pressed Tare (the balance now reads 0.0000 g" + (st.boatOn ? " with the boat on the pan" : "") + ")."); if (st.boatOn && !st.onPan) mark("tare"); } }); }
+function doAddMetal() { if (!PPE.on) return need(); if (!st.boatOn) return toast("Put a weighing boat on the balance first. Never put a sample directly on the pan.", "bad"); if (st.onPan || st.inCyl) return toast("The sample is already out of its beaker.", "bad");
+  handTo(handR, wp(beak, .08), { dur: .4, hold: .5, during: k => { beak.rotation.z = -Math.sin(k * Math.PI) * 1.2; }, done: () => { beak.rotation.z = 0; st.onPan = true; placeShot(); showBal(); log("Poured the metal sample into the weighing boat."); toast("Close the draft shield and read the mass yourself."); } }); }
+function readBal() { openReading({ title: "Read the balance", note: "Analytical balance, readability 0.0001 g. Wait for the stable reading, then record all four decimal places.", label: "Mass (g)", example: "23.5124", dec: 4,
+  decMsg: "Record the analytical balance to four decimal places (e.g. 23.5120).", draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.boatOn ? "Weighing boat on the pan" + (st.tare ? " (tared)" : " (not tared)") : "Pan empty"),
+  record: v => { st.rec.m = v.toFixed(4); if (st.onPan) mark("weigh"); log("Recorded mass " + v.toFixed(4) + " g (student reading)" + (st.onPan ? "" : " — note: the metal isn't on the balance") + "."); drawTable(); } }); }
+function doWater() { if (!PPE.on) return need(); if (st.water > 0) return toast("The cylinder already has water. Empty it to start again.", "bad");
+  handTo(handR, wp(wash, .12), { dur: .45, hold: .9, during: k => { wash.rotation.z = Math.sin(k * Math.PI) * .9; }, done: () => { wash.rotation.z = 0; st.water = D.water0; mark("water"); log("Poured about 20 mL of distilled water into the 50 mL graduated cylinder."); toast("Read the level at the bottom of the meniscus."); focus("cyl"); } }); }
+function readCyl() { if (st.water <= 0) return toast("The cylinder is empty.", "bad"); openReading({ title: "Read the graduated cylinder", note: "Eye level with the bottom of the meniscus. The cylinder has 1 mL marks: estimate one more digit (to 0.1 mL).", label: "Level (mL)", example: "21.4", dec: 1,
+  decMsg: "Read a 50 mL cylinder to 0.1 mL (one decimal place, e.g. 21.0, not 21).", draw: c => drawMeniscus(c, level(), { minor: 1, labelEvery: 5, span: 6, foot: "50 mL graduated cylinder · 1 mL divisions" }),
+  record: v => { if (!st.inCyl) { st.rec.vi = v.toFixed(1); mark("vi"); log("Recorded initial water level " + v.toFixed(1) + " mL (student reading)."); } else { st.rec.vf = v.toFixed(1); mark("vf"); log("Recorded final water level " + v.toFixed(1) + " mL (student reading)."); } drawTable(); } }); }
+function doSlide() { if (!PPE.on) return need(); if (st.inCyl) return toast("The metal is already in the cylinder.", "bad"); if (!st.onPan) return toast("Weigh the metal first (it's in its beaker).", "bad"); if (st.water <= 0) return toast("Put water in the cylinder first.", "bad");
+  if (!done.has("vi")) log("Note: the initial water level wasn't recorded before the metal went in.");
+  handTo(handR, wp(boat, .05), { dur: .45, hold: .9, during: k => { cylr.g.rotation.z = Math.sin(k * Math.PI) * .5; }, done: () => { cylr.g.rotation.z = 0; st.onPan = false; st.inCyl = true; placeShot(); showBal(); mark("add"); log("Tilted the cylinder and slid the metal in; no water splashed out."); toast("Read the new level."); } }); }
+function doEmpty() { if (st.water <= 0 && !st.inCyl) return toast("The cylinder is already empty.");
+  handTo(handR, wp(cylr.g, .1), { hold: .7, during: k => { cylr.g.rotation.z = Math.sin(k * Math.PI) * 1.3; }, done: () => { cylr.g.rotation.z = 0; st.water = 0; const had = st.inCyl; st.inCyl = false; placeShot(); unmark("water", "vi", "add", "vf");
+    log("Poured the water off into the sink" + (had ? ", dried the metal and put it back in its beaker" : "") + "."); toast("Cylinder emptied."); } }); }
+// ---------- data and calculation (the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  tb.innerHTML = `<tr><th scope="row">Mass of metal (g)</th><td><input data-k="m" aria-label="Mass of metal in grams" value="${R.m}"></td></tr>
+  <tr><th scope="row">Initial water level (mL)</th><td><input data-k="vi" aria-label="Initial water level in mL" value="${R.vi}"></td></tr>
+  <tr><th scope="row">Final water level (mL)</th><td><input data-k="vf" aria-label="Final water level in mL" value="${R.vf}"></td></tr>
+  <tr><th scope="row">Volume of metal (mL)</th><td><input data-k="dv" aria-label="Volume of metal, your calculation" placeholder="your calculation" value="${R.dv}"></td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const g = vpDensityGrade(D, { m: Number(st.rec.m), vi: Number(st.rec.vi), vf: Number(st.rec.vf), answer: Number(num($("#ans").value)), id: $("#metal").value });
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + " " + (g.idOk ? "Your identification matches the sample." : "Check your identification: which density in the table is closest to yours?") + " Experimental accuracy (vs the accepted density): " + (g.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + g.reason;
+  if (g.ok && g.idOk) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { D, st, BOAT },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, cyl: { p: [.26, 1.2, .32], t: [.16, 1.02, -.05] }, balance: { p: [-.26, 1.28, .4], t: [-.3, 1.0, -.12] } },
+  ACTIONS: {
+    balance: () => [["Tare (zero)", doTare], ["Read the display", readBal], [st.boatOn ? "Take the boat off" : "Put a weighing boat on", doBoat], ["Look closely", () => focus("balance")]],
+    boat: () => [[st.boatOn ? "Take it off the balance" : "Put it on the balance", doBoat]],
+    sample: () => [["Pour the sample into the weighing boat", doAddMetal], ["Information", () => info("An unknown metal (shot). Not hazardous; wash your hands after the lab.")]],
+    cylinder: () => [[st.water > 0 ? "Read the level" : "Add about 20 mL of water", st.water > 0 ? readCyl : doWater], ["Slide the metal in", doSlide], ["Read the level", readCyl], ["Empty and recover the metal", doEmpty], ["Look closely", () => focus("cyl")]],
+    wash: () => [["Add about 20 mL to the cylinder", doWater]],
+    waste: () => [["Information", () => info("Water from this lab goes down the sink. The metal goes back to its beaker for the next student.")]],
+  },
+  NAMES: { balance: "Analytical balance", boat: "Weighing boat", sample: "Unknown metal sample", cylinder: "Graduated cylinder 50 mL", waste: "Waste and sink" },
+  PICK: { balance: bal.g, boat, sample: beak, cylinder: cylr.g },
+  NEXT: { tare: "balance", weigh: "sample", water: "cylinder", vi: "cylinder", add: "cylinder", vf: "cylinder" },
+  ORDER: ["balance", "boat", "sample", "cylinder"],
+  WORDS: { balance: "balance scale mass weigh tare", boat: "weighing boat dish", sample: "metal unknown sample shot pellets beaker", cylinder: "graduated cylinder water volume displacement" },
+  SEARCH_HINT: "balance, cylinder, metal",
+  sub(k) { if (k === "balance") return "Display: " + st.disp + " g. " + (st.boatOn ? "Boat on the pan." : "Pan empty."); if (k === "cylinder") return st.water > 0 ? "Water" + (st.inCyl ? " and metal" : "") + " inside. Read the level yourself." : "Empty."; return ""; },
+  FIELDS: [{ id: "metals", label: "Possible unknown metals (one is chosen per student)", type: "checks", options: Object.keys(VL_METALS).map(k => [k, VP_METAL_NAMES[k] + " " + VL_METALS[k].toFixed(2) + " g/cm³"]) }],
+  validate(f) { return f.metals && f.metals.length ? "" : "Choose at least one metal."; },
+  inv() { return { chem: [["sample", "#" + (METAL_COL[D.metal] || 0x999999).toString(16).padStart(6, "0"), "Unknown metal sample", "shot · not hazardous"], ["wash", "#f5f5f5", "Distilled water", "wash bottle"]],
+    equip: [["balance", "#e9edf0", "Analytical balance", "readability 0.0001 g"], ["boat", "#f6f6f2", "Weighing boat", ""], ["cylinder", "#cfe6ff", "Graduated cylinder 50 mL", "1 mL divisions, read to 0.1"], ["waste", "#f0c419", "Waste and sink", ""]],
+    safety: "Goggles are required whenever glassware is in use. Slide the metal in at an angle so the cylinder doesn't crack. Water goes down the sink; return the dried metal to its beaker." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Unknown metal sample. You read and type every measurement yourself. <span class="tag">Simulated</span></p><table class="dt" id="dt"><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Density = mass ÷ volume, with the volume of the metal = final level − initial level (1 mL = 1 cm³).</p>
+    <table class="dt" style="min-width:0;margin-bottom:8px"><thead><tr><th scope="col">Metal</th><th scope="col">Density at 20 °C (g/cm³)</th></tr></thead><tbody>${Object.keys(VL_METALS).map(k => `<tr><td>${VP_METAL_NAMES[k]}</td><td>${VL_METALS[k].toFixed(2)}</td></tr>`).join("")}</tbody></table>
+    <label for="ans">Density (g/mL)</label> <input id="ans" inputmode="decimal" style="width:110px"> <label for="metal">The metal is</label> <select id="metal">${Object.keys(VL_METALS).map(k => `<option value="${k}">${VP_METAL_NAMES[k]}</option>`).join("")}</select>
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { cylr.setV(level()); if (!st.placed) { st.placed = true; placeShot(); } },
+};
+};
+
+// ---------- Pilot 3: preparing a standard solution of CuSO₄·5H₂O (vbpilot.js: balance, quantitative transfer, volumetric flask to the mark)
+EXPS.solution = function () {
+const CFG0 = { title: "Preparing a Standard Solution", guide: "guided", c: 0.1000, flask: "vol100", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_solution") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|solution", S = vpSolSetup(SEED, { c: Number(CFG.c), flask: CFG.flask }), F = VP_VOLFLASK[S.flask];
+const MARK = F.mark, MS = S.flask === "vol100" ? "100.00" : "250.0", CS = S.c.toFixed(4);
+const BOAT = vlRound(1.2 + .4 * vlRng("boat|" + SEED)(), 4);
+const st = { boatOn: false, tare: 0, solid: 0, inFlask: 0, rinsed: null, V: 0, dissolved: false, mixed: false, disp: "0.0000", n: 0, rec: { need: "", m: "" }, stop: false };
+const STEPS0 = [
+  ["need", "Calculate the mass of CuSO₄·5H₂O needed for " + MS + " mL of " + CS + " M (Calculations tab)."],
+  ["tare", "Place a weighing boat on the balance and press Tare."],
+  ["weigh", "Add the solid with the spatula until the balance shows close to your calculated mass; record the mass."],
+  ["transfer", "Transfer the solid into the volumetric flask through the funnel; rinse the boat and funnel three times into the flask."],
+  ["dissolve", "Add water to about half full and swirl until every crystal dissolves."],
+  ["fill", "Add water to just below the mark."],
+  ["mark", "Add water drop by drop until the bottom of the meniscus sits on the mark."],
+  ["mix", "Stopper the flask and invert it 10 times to mix."],
+  ["calc", "Calculate the concentration of your solution from your recorded mass."]];
+// ---------- bench
+const bal = makeBalance(-.3, -.12, "balance");
+const boat = new THREE.Group(); boat.position.set(-.5, TOP, .22); scene.add(boat); boat.name = "boat";
+const boatM = M.white.clone(); boatM.side = THREE.DoubleSide; const bm = lathe([[0, 0], [.028, 0], [.036, .012], [.037, .013]], boatM, 4); bm.rotation.y = Math.PI / 4; boat.add(bm);
+const crystM = new THREE.MeshStandardMaterial({ color: 0x2b7fd6, roughness: .25, metalness: .05 });
+const pile = new THREE.Mesh(new THREE.ConeGeometry(.016, .01, 10), crystM); pile.position.y = .006; pile.visible = false; boat.add(pile);
+const jar = bottle(-.55, .04, "jar", [["Copper(II) sulfate", 40, true], ["pentahydrate", 34], ["CuSO₄·5H₂O  249.68 g/mol", 34, true, "#0E2841"], ["⚠ Harmful if swallowed", 30, true, "#b26a00"]], M.blueCap, M.plastic, .1);
+for (let i = 0; i < 14; i++) { const r = vlRng("jar|" + i); const c = new THREE.Mesh(new THREE.BoxGeometry(.008, .006, .008), crystM); c.position.set((r() - .5) * .04, .01 + r() * .03, (r() - .5) * .04); c.rotation.set(r() * 3, r() * 3, 0); jar.add(c); }
+const spat = new THREE.Group(); spat.position.set(-.42, TOP + .004, .3); spat.rotation.y = .6; scene.add(spat); spat.name = "spatula";
+box(.15, .003, .008, M.steel, 0, 0, 0, spat); box(.03, .002, .014, M.steel, .085, 0, 0, spat);
+// volumetric flask (lathe profile; the mark is placed where the profile holds exactly the nominal volume)
+const k = S.flask === "vol100" ? 1 : Math.cbrt(2.5), nk = S.flask === "vol100" ? 1 : 1.18;
+const PROF = [[0, 0], [.0216 * k, 0], [.0248 * k, .005 * k], [.0256 * k, .02 * k], [.0232 * k, .04 * k], [.016 * k, .058 * k], [.0085 * nk, .07 * k], [.0065 * nk, .076 * k], [.0065 * nk, .17 * k + .03], [.008 * nk, .175 * k + .03]];
+const INS = .001, MARKY = heightFor(PROF, MARK, INS), RNECK = radiusAt(PROF, MARKY) - INS;
+const vf = new THREE.Group(); vf.position.set(.16, TOP, -.04); scene.add(vf); vf.name = "vflask";
+const vfg = lathe(PROF, M.glass); vf.add(vfg);
+const mk = new THREE.Mesh(new THREE.TorusGeometry(RNECK + INS + .0002, .00035, 6, 40), new THREE.MeshBasicMaterial({ color: 0x0b1f33 })); mk.rotation.x = Math.PI / 2; mk.position.y = MARKY; vf.add(mk);
+const vfl = new THREE.Mesh(new THREE.PlaneGeometry(.05, .03), new THREE.MeshBasicMaterial({ map: label([[F.mark.toFixed(S.flask === "vol100" ? 2 : 1) + " mL", 70, true], ["±" + F.tol + " mL TC 20 °C", 44]], .05, .03, "#ffffff"), transparent: true, opacity: .92 })); vfl.position.set(0, .03 * k, .0262 * k); vf.add(vfl);
+const liq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdff0ff, .55)); liq.renderOrder = 1; vfg.renderOrder = 2; vf.add(liq); let drawnV = -1;
+const crys = new THREE.Mesh(new THREE.ConeGeometry(.012, .006, 10), crystM); crys.position.y = .004; crys.visible = false; vf.add(crys);
+const stopper = cyl(.0072 * nk, .0062 * nk, .018, M.plastic, 0, .175 * k + .035, 0, vf); stopper.visible = false;
+const funnel = lathe([[.003, 0], [.003, .03], [.022, .06], [.023, .061]], M.glass); funnel.position.set(0, .175 * k + .02, 0); vf.add(funnel);
+const dropper = new THREE.Group(); dropper.position.set(.36, TOP + .006, .24); dropper.rotation.z = Math.PI / 2; scene.add(dropper); dropper.name = "dropper";
+cyl(.0035, .0015, .09, M.glass, 0, .045, 0, dropper); const dbulb = new THREE.Mesh(new THREE.SphereGeometry(.008, 14, 10), new THREE.MeshStandardMaterial({ color: 0xd9472b, roughness: .6 })); dbulb.position.y = .1; dbulb.scale.y = 1.6; dropper.add(dbulb);
+function panTrue() { return (st.boatOn ? BOAT : 0) + st.solid; }
+function showBal(zero) { st.disp = zero ? "0.0000" : vpBalance(panTrue() - st.tare, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+const r = (key) => vlRng(SEED + "|" + key + "|" + (++st.n))();
+// ---------- actions
+function doBoat() { if (!PPE.on) return need(); if (st.solid > 0 && st.boatOn) return toast("The boat holds your solid. Transfer it to the flask first.", "bad");
+  handTo(handL, wp(st.boatOn ? bal.pan : boat, .02), { done: () => { st.boatOn = !st.boatOn; boat.position.set(st.boatOn ? -.3 : -.5, st.boatOn ? bal.panY - .002 : TOP, st.boatOn ? -.14 : .22); showBal(); log(st.boatOn ? "Placed a weighing boat on the balance pan." : "Took the weighing boat off the balance."); } }); }
+function doTare() { if (!PPE.on) return need(); handTo(handR, wp(bal.d.mesh), { dur: .3, hold: .2, done: () => { st.tare = panTrue(); showBal(true); log("Pressed Tare."); if (st.boatOn && st.solid === 0) mark("tare"); } }); }
+function scoop(kind) { if (!PPE.on) return need(); if (!st.boatOn) return toast("Put a weighing boat on the balance first. Never put chemicals directly on the pan.", "bad"); if (st.inFlask > 0) return toast("You've already transferred your solid. Empty the flask to start over.", "bad");
+  handTo(handR, wp(kind === "back" ? bal.pan : jar, .12), { dur: .4, hold: .5, during: k => { spat.position.y = TOP + .004 + Math.sin(k * Math.PI) * .03; }, done: () => { const d = vpScoop(S, kind); st.solid = Math.max(0, vlRound(st.solid + d, 4)); pile.visible = st.solid > 0; pile.scale.setScalar(Math.max(.4, Math.min(1.6, Math.cbrt(st.solid / 2.5)))); showBal();
+    log(kind === "scoop" ? "Added a spatula of CuSO₄·5H₂O to the boat." : kind === "tap" ? "Tapped a little more solid into the boat." : "Took a little solid back (into the waste beaker, never back into the stock jar)."); } }); }
+function readBal() { openReading({ title: "Read the balance", note: "Analytical balance, readability 0.0001 g. Record all four decimal places.", label: "Mass (g)", example: "2.4971", dec: 4, decMsg: "Record the analytical balance to four decimal places.",
+  draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.boatOn ? "Weighing boat on the pan" + (st.tare ? " (tared)" : " (not tared)") : "Pan empty"),
+  record: v => { st.rec.m = v.toFixed(4); if (st.solid > 0) mark("weigh"); log("Recorded mass " + v.toFixed(4) + " g (student reading)."); drawTable(); } }); }
+function transfer(rinse) { if (!PPE.on) return need(); if (!(st.solid > 0)) return toast("Weigh out your solid first.", "bad"); if (st.inFlask > 0) return toast("The solid is already in the flask.", "bad");
+  handTo(handR, wp(funnel, .05), { dur: .5, hold: 1.1, during: k => { boat.rotation.z = -Math.sin(k * Math.PI) * 1.2; }, done: () => { boat.rotation.z = 0;
+    const loss = vpTransferLoss(S, rinse); st.inFlask = vlRound(st.solid * (1 - loss), 5); st.rinsed = rinse; st.V = rinse ? vlRound(14 + 3 * r("rinse"), 2) : 0; st.solid = 0; pile.visible = false; crys.visible = true; showBal(); mark("transfer");
+    log(rinse ? "Transferred the solid through the funnel and rinsed the boat and funnel three times with distilled water into the flask." : "Tipped the solid into the flask through the funnel without rinsing the boat or funnel."); if (!rinse) toast("Some crystals are still stuck to the boat and funnel.", "bad"); } }); }
+function addHalf() { if (!PPE.on) return need(); if (!(st.inFlask > 0)) return toast("Transfer your solid into the flask first.", "bad"); if (st.V > MARK * .45) return toast("The flask is already about half full.");
+  pourWash(() => { st.V = vlRound(MARK * (.45 + .1 * r("half")), 2); log("Added distilled water until the flask was about half full."); }); }
+function swirl() { if (st.V < MARK * .2) return toast("Add water first: crystals dissolve in water, not in an empty flask.", "bad");
+  handTo(handL, wp(vf, .05), { dur: .35, hold: 1.2, during: k => { vf.rotation.y = k * 8; vf.position.x = .16 + Math.sin(k * 25) * .005; }, done: () => { vf.position.x = .16; if (!st.dissolved && !st.stop) { st.dissolved = true; crys.visible = false; mark("dissolve"); log("Swirled until every crystal dissolved (clear blue solution)."); toast("All the crystals have dissolved."); } } }); }
+function fillNear() { if (!(st.inFlask > 0)) return toast("Transfer your solid into the flask first.", "bad"); if (st.V >= MARK - .3) return toast("You're already close to the mark: use the dropper now.", "bad");
+  if (!st.dissolved) log("Note: water was added to the mark before every crystal dissolved.");
+  pourWash(() => { st.funnelOff = true; funnel.visible = false; st.V = vlRound(MARK - (.6 + .8 * r("near")), 3); mark("fill"); log("Removed the funnel and added water to just below the mark."); toast("Now use the dropper. Look closely at the mark."); }); }
+function pourWash(done_) { handTo(handR, wp(wash, .12), { dur: .45, hold: .9, during: k => { wash.rotation.z = Math.sin(k * Math.PI) * .9; }, done: () => { wash.rotation.z = 0; done_(); } }); }
+function oneDrop() { if (!(st.inFlask > 0) || st.V < MARK * .5) return toast("Fill the flask close to the mark first.", "bad"); if (st.stop) return toast("The flask is stoppered.", "bad");
+  const d = vlRound(.05 * (1 + Math.max(-.3, Math.min(.3, vlGauss(vlRng(SEED + "|drop|" + (++st.n)), .15)))), 4); st.V = vlRound(st.V + d, 4);
+  handTo(handR, wp(vf, MARKY + .06), { dur: .25, hold: .15 }); }
+function lookMark() { openReading({ title: "Look at the mark", note: "Eye level with the mark ring. Add water one drop at a time until the bottom of the meniscus touches the mark. If you go over, the solution is too dilute: empty it and start again.", live: true,
+  extra: [["Add one drop", oneDrop], ["The meniscus is on the mark", atMark]], draw: drawNeck }); }
+function atMark() { if (!(st.V > MARK * .5)) return toast("Fill the flask close to the mark first.", "bad"); mark("mark"); log("Judged the bottom of the meniscus to be on the mark (student judgement)."); closeReading(); toast("Stopper the flask and invert it to mix."); }
+function drawNeck(c) { const g = c.getContext("2d"), W = c.width, H = c.height, ppm = 9; g.fillStyle = "#eef4f7"; g.fillRect(0, 0, W, H);
+  const rpx = RNECK * 1000 * ppm / 2.2, cx = W / 2, x0 = cx - rpx, x1 = cx + rpx, yMark = H / 2, dmm = (st.V - MARK) * 1e-6 / (Math.PI * RNECK * RNECK) * 1000, yl = yMark - dmm * ppm;
+  g.fillStyle = "rgba(200,225,245,.5)"; g.fillRect(x0, 0, x1 - x0, H); const col = solCol(); g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${.35 + .5 * col[3]})`; if (yl < H) g.fillRect(x0, Math.max(0, yl), x1 - x0, H - Math.max(0, yl));
+  if (yl > -10 && yl < H + 10) { g.strokeStyle = "#3d6f97"; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, yl - 9); g.quadraticCurveTo(cx, yl + 9, x1, yl - 9); g.stroke(); }
+  g.fillStyle = "#0b1f33"; g.fillRect(x0 - 30, yMark - 1, (x1 - x0) + 60, 2); g.font = "600 14px Inter, Arial"; g.fillText("mark", x1 + 34, yMark + 5);
+  g.strokeStyle = "#999"; g.lineWidth = 1; g.strokeRect(x0, 0, x1 - x0, H); g.font = "500 12px Inter, Arial"; g.fillText("Neck of the " + MS + " mL volumetric flask, magnified", 10, H - 8);
+  if (yl < 0) { g.fillStyle = "#b3261e"; g.font = "600 14px Inter, Arial"; g.fillText("The liquid is above this view.", 10, 20); } else if (yl > H) { g.fillStyle = "#5a3d00"; g.font = "600 14px Inter, Arial"; g.fillText("The liquid is below this view.", 10, 20); } }
+function mix() { if (!(st.V > MARK * .9)) return toast("Fill to the mark first.", "bad"); st.stop = true; stopper.visible = true;
+  handTo(handR, wp(vf, .1), { dur: .4, hold: 1.4, during: k => { vf.rotation.z = Math.sin(k * Math.PI * 5) * 2.6; }, done: () => { vf.rotation.z = 0; st.mixed = true; if (!st.dissolved) { st.dissolved = true; crys.visible = false; } mark("mix"); log("Stoppered the flask and inverted it 10 times."); toast("Mixed. Calculate the concentration from your recorded mass."); } }); }
+function empty() { if (st.V <= 0 && st.inFlask <= 0) return toast("The flask is already empty.");
+  handTo(handR, wp(vf, .1), { hold: .7, during: k => { vf.rotation.z = Math.sin(k * Math.PI) * 1.3; }, done: () => { vf.rotation.z = 0; Object.assign(st, { inFlask: 0, rinsed: null, V: 0, dissolved: false, mixed: false, stop: false }); stopper.visible = false; funnel.visible = true; crys.visible = false;
+    unmark("tare", "weigh", "transfer", "dissolve", "fill", "mark", "mix"); log("Emptied the flask into the copper waste and rinsed it. Starting over: weigh a new sample."); toast("Flask emptied into the copper waste."); } }); }
+function trueConc() { return st.inFlask > 0 && st.V > 0 ? vpSolTrue(st.inFlask, st.V) : 0; }
+function solCol() { const c = st.dissolved ? trueConc() : 0, a = Math.min(1, c / .25); return [Math.round(225 - 160 * a), Math.round(240 - 105 * a), 250, a]; }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  tb.innerHTML = `<tr><th scope="row">Mass of CuSO₄·5H₂O weighed (g)</th><td><input data-k="m" aria-label="Mass weighed in grams" value="${R.m}"></td></tr>
+  <tr><th scope="row">Volume of the volumetric flask (mL)</th><td>${MS} (±${F.tol})</td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function checkNeed() { const v = Number(num($("#need").value)), err = Math.abs(v - S.target) / S.target;
+  $("#need-msg").innerHTML = err <= .005 ? "✅ Right: mass = M × V × molar mass." : "❌ Not yet. Use mass = (mol/L) × (L) × (g/mol), with the molar mass of the pentahydrate."; if (err <= .005) { st.rec.need = v; mark("need"); } }
+function check() { const g = vpSolGrade(S, { m: Number(st.rec.m), answer: Number(num($("#ans").value)) });
+  let note = ""; if (g.ok && st.inFlask > 0) { const tc = trueConc(), acc = Math.abs(tc - g.own) / g.own; note = " Your solution's actual concentration differs from your calculated value by " + (acc * 100).toFixed(2) + "%";
+    const why = []; if (st.rinsed === false) why.push("some solid stayed on the boat and funnel (no rinsing)"); const st_ = vpMarkState(st.V, S.flask); if (st_ === "above") why.push("the flask was filled above the mark"); if (st_ === "below") why.push("the flask was filled below the mark");
+    note += why.length ? " because " + why.join(" and ") + "." : " (good technique)."; note += " Graded separately from your calculation."; }
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + note : "❌ " + g.reason; if (g.ok) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, MARKY, trueConc }, CALC_STEPS: ["need"],
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, flask: { p: [.24, 1.22, .3], t: [.16, 1.04, -.04] }, balance: { p: [-.26, 1.28, .4], t: [-.3, 1.0, -.12] } },
+  ACTIONS: {
+    balance: () => [["Tare (zero)", doTare], ["Read the display", readBal], [st.boatOn ? "Take the boat off" : "Put a weighing boat on", doBoat], ["Look closely", () => focus("balance")]],
+    boat: () => [["Transfer into the flask and rinse 3 times", () => transfer(true)], ["Transfer without rinsing", () => transfer(false)], [st.boatOn ? "Take it off the balance" : "Put it on the balance", doBoat]],
+    jar: () => [["Add a spatula of solid", () => scoop("scoop")], ["Tap in a little", () => scoop("tap")], ["Take a little back", () => scoop("back")], ["Information", () => info("Copper(II) sulfate pentahydrate, CuSO₄·5H₂O, 249.68 g/mol. Harmful if swallowed; irritating to eyes. Collect copper waste separately.")]],
+    spatula: () => [["Add a spatula of solid", () => scoop("scoop")], ["Tap in a little", () => scoop("tap")], ["Take a little back", () => scoop("back")]],
+    vflask: () => [["Add water to about half full", addHalf], ["Swirl", swirl], ["Add water to just below the mark", fillNear], ["Look at the mark", lookMark], ["Stopper and invert 10 times", mix], ["Empty and start over", empty], ["Look closely", () => focus("flask")]],
+    dropper: () => [["Add one drop to the flask", () => { oneDrop(); toast("One drop added. Look at the mark."); }], ["Look at the mark", lookMark]],
+    wash: () => [["Add water to about half full", addHalf], ["Add water to just below the mark", fillNear]],
+    waste: () => [["Empty the flask (copper waste)", empty]],
+  },
+  NAMES: { balance: "Analytical balance", boat: "Weighing boat", jar: "CuSO₄·5H₂O (solid)", spatula: "Spatula", vflask: "Volumetric flask " + MS + " mL", dropper: "Dropper (distilled water)", waste: "Copper waste" },
+  PICK: { balance: bal.g, boat, jar, spatula: spat, vflask: vf, dropper },
+  NEXT: { tare: "balance", weigh: "jar", transfer: "boat", dissolve: "vflask", fill: "vflask", mark: "dropper", mix: "vflask" },
+  ORDER: ["balance", "boat", "jar", "spatula", "vflask", "dropper"],
+  WORDS: { balance: "balance scale mass weigh tare", boat: "weighing boat dish", jar: "copper sulfate cuso4 solid crystals blue reagent", spatula: "spatula scoop", vflask: "volumetric flask mark stopper funnel", dropper: "dropper pipette drop water" },
+  SEARCH_HINT: "balance, flask, copper sulfate",
+  sub(k) { if (k === "balance") return "Display: " + st.disp + " g."; if (k === "vflask") return st.V > 0 ? (st.dissolved ? "Blue solution" : "Water and undissolved crystals") + (st.stop ? ", stoppered" : "") + ". Judge the level at the mark yourself." : st.inFlask > 0 ? "Solid inside, no water yet." : "Empty."; return ""; },
+  FIELDS: [{ id: "c", label: "Target concentration", num: true, options: [[0.05, "0.0500 M"], [0.1, "0.1000 M"], [0.2, "0.2000 M"]] }, { id: "flask", label: "Volumetric flask", options: [["vol100", "100.00 mL (±0.08)"], ["vol250", "250.0 mL (±0.12)"]] }],
+  inv() { return { chem: [["jar", "#2b7fd6", "CuSO₄·5H₂O", "solid · harmful if swallowed"], ["wash", "#f5f5f5", "Distilled water", "wash bottle"]],
+    equip: [["balance", "#e9edf0", "Analytical balance", "readability 0.0001 g"], ["boat", "#f6f6f2", "Weighing boat", ""], ["spatula", "#d4d9dd", "Spatula", ""], ["vflask", "#cfe6ff", "Volumetric flask " + MS + " mL", "±" + F.tol + " mL, with funnel and stopper"], ["dropper", "#d9472b", "Dropper", "distilled water"], ["waste", "#f0c419", "Copper waste", ""]],
+    safety: "Goggles and gloves are required. Copper(II) sulfate is harmful if swallowed and irritates the eyes. Never return excess solid to the stock jar. Copper solutions go in the <b>Copper waste</b>, not down the sink." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Target: ${MS} mL of ${CS} M CuSO₄ from CuSO₄·5H₂O (249.68 g/mol). You read and type every measurement yourself. <span class="tag">Simulated</span></p><table class="dt" id="dt"><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px"><b>Before weighing:</b> mass needed = c × V × molar mass.</p>
+    <label for="need">Mass of CuSO₄·5H₂O needed (g)</label> <input id="need" inputmode="decimal" style="width:110px"> <button class="btn" id="need-ok">Check</button><div id="need-msg" style="margin:6px 0 12px"></div>
+    <p style="margin:0 0 6px;font-size:13.5px"><b>After mixing:</b> concentration = (your recorded mass ÷ 249.68 g/mol) ÷ ${S.flask === "vol100" ? "0.10000" : "0.2500"} L.</p>
+    <label for="ans">Concentration of your solution (M)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`;
+    $("#need-ok").onclick = checkNeed; $("#check").onclick = check; },
+  frame() { if (Math.abs(st.V - drawnV) > .002) { const L = liquidIn(PROF, st.V, INS); liq.geometry.dispose(); liq.geometry = L.g; drawnV = st.V; liq.visible = st.V > .3; }
+    const c = solCol(); liq.material.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); liq.material.opacity = .5 + .35 * c[3]; },
+};
+};
+
+// ---------- Pilot 4: coffee-cup calorimetry, HCl + NaOH (vbengine.js: measured volumes with real tolerances, heat of neutralization in vbMix)
+EXPS.calorimetry = function () {
+const CFG0 = { title: "Coffee-Cup Calorimetry", guide: "guided", vol: 50, steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_calorimetry") || "{}")); } catch (e) {}
+const VOL = Number(CFG.vol) === 25 ? 25 : 50, VS = VOL.toFixed(1);
+const SEED = SEEDBASE + "|calorimetry", STOCK = vbStock(SEED), B = vbNew(SEED, "calorimetry");
+const CUP = vbAdd(B, "cup").item, BK = vbAdd(B, "beaker100").item, CY = vbAdd(B, "beaker100").item;   // CY holds what is in the graduated cylinder
+const st = { cyl: null, probe: "rest", mixAt: null, Tbefore: null, Tend: null, lid: false, rec: { va: "", vb: "", ta: "", tb: "", tmax: "" }, trace: [], hcl: false, naoh: false };
+const STEPS0 = [
+  ["acid", "Measure " + VS + " mL of 1.00 M HCl with the graduated cylinder; read and record the volume."],
+  ["pourA", "Pour the HCl into the coffee-cup calorimeter."],
+  ["tA", "Put the thermometer in the HCl and record its temperature."],
+  ["base", "Rinse the cylinder; measure " + VS + " mL of 1.00 M NaOH; read and record the volume."],
+  ["pourB", "Pour the NaOH into the 100 mL beaker."],
+  ["tB", "Rinse and dry the thermometer; record the NaOH temperature."],
+  ["mixx", "Put the thermometer back in the cup, pour in the NaOH, cover and stir."],
+  ["tmax", "Watch the thermometer and record the highest temperature."],
+  ["calc", "Calculate ΔH of neutralization in kJ per mole of water formed."]];
+// ---------- bench
+const bH = bottle(-.52, .1, "hcl", [["Hydrochloric acid", 44, true], ["HCl  1.00 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.red);
+const bN = bottle(-.4, .26, "naoh", [["Sodium hydroxide", 44, true], ["NaOH  1.00 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.dark);
+const cylr = makeCylinder(-.2, .05, 50, "cylinder");
+const cupG = new THREE.Group(); cupG.position.set(.12, TOP, -.06); scene.add(cupG); cupG.name = "cup";
+const CUPP = [[0, 0], [.03, 0], [.031, .002], [.042, .095], [.044, .097]];
+const foamD = M.foam.clone(); foamD.side = THREE.DoubleSide; cupG.add(lathe(CUPP, foamD)); const c2 = lathe(CUPP, foamD); c2.position.y = .012; c2.scale.set(1.04, 1, 1.04); cupG.add(c2);
+const lid = cyl(.046, .046, .004, M.foam, 0, .112, 0, cupG); lid.visible = false;
+const cupLiq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdff0ff, .55)); cupG.add(cupLiq); let cupDrawn = -1;
+const bkG = new THREE.Group(); bkG.position.set(.32, TOP, .2); scene.add(bkG); bkG.name = "beaker";
+const BKP = [[0, 0], [.025, 0], [.026, .002], [.026, .07], [.029, .074]]; const bkm = lathe(BKP, M.glass); bkm.castShadow = false; bkG.add(bkm);
+const bkLiq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdff0ff, .55)); bkLiq.renderOrder = 1; bkm.renderOrder = 2; bkG.add(bkLiq); let bkDrawn = -1;
+const th = new THREE.Group(); th.position.set(.3, TOP, -.16); scene.add(th); th.name = "thermo";
+box(.06, .025, .1, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .5 }), 0, .0125, 0, th); const tdisp = display(.045, .02, th, 0, .0255, .005, -Math.PI / 2); tdisp.set("--.-", "°C");
+const probe = new THREE.Group(); scene.add(probe); cyl(.0018, .0018, .16, M.steel, 0, .08, 0, probe); cyl(.004, .004, .03, M.dark, 0, .17, 0, probe);
+const REST_P = new THREE.Vector3(.3, TOP + .028, -.08);
+function placeProbe() { if (st.probe === "cup") probe.position.set(.12 + .015, TOP + .01, -.06); else if (st.probe === "beaker") probe.position.set(.32 + .01, TOP + .004, .2); else { probe.position.copy(REST_P); } probe.rotation.z = st.probe === "rest" ? Math.PI / 2 : .08; if (st.probe === "rest") probe.position.x -= .08; }
+placeProbe();
+// what the thermometer shows (°C, 0.1 resolution): the engine's temperature; after mixing it climbs to the engine's final temperature
+function tempNow() { if (st.probe === "cup") { if (CUP.V < 3) return null; if (st.mixAt != null) return vlRound(vpCalTemp(st.Tbefore, st.Tend, (performance.now() - st.mixAt) / 1000), 1); return vbThermo(B, CUP.id); }
+  if (st.probe === "beaker") return BK.V < 3 ? null : vbThermo(B, BK.id); return 21.5; }
+function tShown() { const t = tempNow(); return t == null ? "--.-" : t.toFixed(1); }
+// ---------- actions
+function measure(which) { if (!PPE.on) return need(); if (CY.V > .05) return toast("The cylinder isn't empty. Pour it out first.", "bad"); if (which === "naoh" && st.hcl && !st.rinsed) return toast("Rinse the cylinder with distilled water before measuring the NaOH.", "bad");
+  const bo = which === "hcl" ? bH : bN; handTo(handR, wp(bo, .14), { dur: .5, hold: .9, during: k => { bo.rotation.z = -Math.sin(k * Math.PI) * 1.1; }, done: () => { bo.rotation.z = 0;
+    const r = vbTransfer(B, "stock:" + (which === "hcl" ? "HCl_1" : "NaOH_1"), CY.id, "cyl50", VOL, STOCK); if (!r.ok) return toast(r.msg, "bad");
+    st.cyl = which; st.rinsed = false; if (which === "hcl") st.hcl = true; else st.naoh = true; log("Filled the 50 mL graduated cylinder to about " + VOL + " mL with " + (which === "hcl" ? "1.00 M HCl" : "1.00 M NaOH") + "."); toast("Read the volume yourself."); focus("cyl"); } }); }
+function readCyl() { if (CY.V <= .05) return toast("The cylinder is empty.", "bad"); openReading({ title: "Read the graduated cylinder", note: "Eye level with the bottom of the meniscus; 1 mL marks, estimate to 0.1 mL.", label: "Volume (mL)", example: VS, dec: 1,
+  decMsg: "Read a 50 mL cylinder to 0.1 mL (e.g. " + VS + ").", draw: c => drawMeniscus(c, CY.V, { minor: 1, labelEvery: 5, span: 6, foot: "50 mL graduated cylinder · " + (st.cyl === "hcl" ? "HCl" : "NaOH") }),
+  record: v => { if (st.cyl === "hcl") { st.rec.va = v.toFixed(1); mark("acid"); } else { st.rec.vb = v.toFixed(1); mark("base"); } log("Recorded " + (st.cyl === "hcl" ? "HCl" : "NaOH") + " volume " + v.toFixed(1) + " mL (student reading)."); drawTable(); } }); }
+function pourCyl(to) { if (!PPE.on) return need(); if (CY.V <= .05) return toast("The cylinder is empty.", "bad"); const dst = to === "cup" ? CUP : BK, grp = to === "cup" ? cupG : bkG;
+  if (to === "cup" && st.cyl === "naoh") return toast("In this procedure the NaOH goes into the beaker first, so you can record its temperature.", "bad");
+  if (to === "beaker" && st.cyl === "hcl") return toast("The HCl goes into the coffee cup.", "bad");
+  handTo(handR, wp(grp, .12), { dur: .45, hold: .9, during: k => { cylr.g.rotation.z = -Math.sin(k * Math.PI) * 1.6; }, done: () => { cylr.g.rotation.z = 0;
+    const r = vbTransfer(B, CY.id, dst.id, "pour", CY.V, STOCK); if (!r.ok) return toast(r.msg, "bad"); mark(to === "cup" ? "pourA" : "pourB"); log("Poured the " + (st.cyl === "hcl" ? "HCl" : "NaOH") + " into the " + (to === "cup" ? "coffee-cup calorimeter" : "100 mL beaker") + " (drained for 10 s)."); st.cyl = null; } }); }
+function rinseCyl() { if (CY.V > .05) return toast("Empty the cylinder first.", "bad"); handTo(handR, wp(wash, .12), { dur: .4, hold: .6, done: () => { st.rinsed = true; log("Rinsed the cylinder with distilled water and drained it."); toast("Cylinder rinsed."); } }); }
+function moveProbe(where) { if (!PPE.on) return need(); if (where === "cup" && st.probe === "beaker") log("Rinsed and dried the thermometer probe.");
+  handTo(handL, wp(where === "cup" ? cupG : where === "beaker" ? bkG : th, .1), { dur: .4, hold: .4, done: () => { if (st.probe === "beaker" && where !== "beaker") log("Rinsed and dried the thermometer probe."); st.probe = where; placeProbe(); log(where === "rest" ? "Put the thermometer down." : "Put the thermometer in the " + (where === "cup" ? "coffee cup" : "beaker") + "."); } }); }
+function readT() { if (st.probe === "rest") return toast("Put the thermometer in a solution first.", "bad"); openReading({ title: "Read the thermometer", note: "Digital thermometer, 0.1 °C. " + (st.mixAt != null && st.probe === "cup" ? "The temperature is changing: record the highest value it reaches." : "Wait until the reading is steady."), label: "Temperature (°C)", example: "22.0", dec: 1, live: true,
+  decMsg: "Record the thermometer to 0.1 °C (e.g. 22.0).", draw: c => drawDigital(c, tShown() + " °C", "Digital thermometer", st.probe === "cup" ? "Probe in the coffee cup" : "Probe in the beaker"),
+  record: v => { if (st.probe === "beaker") { st.rec.tb = v.toFixed(1); mark("tB"); log("Recorded NaOH temperature " + v.toFixed(1) + " °C."); }
+    else if (st.mixAt == null) { st.rec.ta = v.toFixed(1); mark("tA"); log("Recorded HCl temperature " + v.toFixed(1) + " °C."); }
+    else { st.rec.tmax = v.toFixed(1); mark("tmax"); log("Recorded the highest temperature " + v.toFixed(1) + " °C."); } drawTable(); } }); }
+function mixIn() { if (!PPE.on) return need(); if (BK.V < 3) return toast("The NaOH isn't in the beaker yet.", "bad"); if (CUP.V < 3) return toast("Put the HCl in the cup first.", "bad"); if (st.probe !== "cup") return toast("Put the thermometer in the cup first so you see the temperature rise.", "bad");
+  handTo(handR, wp(cupG, .14), { dur: .45, hold: 1.0, during: k => { bkG.rotation.z = -Math.sin(k * Math.PI) * 1.6; }, done: () => { bkG.rotation.z = 0; const before = (CUP.T * CUP.V + BK.T * BK.V) / (CUP.V + BK.V);
+    const r = vbTransfer(B, BK.id, CUP.id, "pour", BK.V, STOCK); if (!r.ok) return toast(r.msg, "bad"); st.Tbefore = before; st.Tend = CUP.T; st.mixAt = performance.now(); st.lid = true; lid.visible = true; st.trace = []; mark("mixx");
+    log("Poured the NaOH into the cup all at once, covered it and stirred."); toast("Watch the thermometer."); } }); }
+function stir() { if (CUP.V < 3) return toast("The cup is empty.", "bad"); handTo(handL, wp(cupG, .12), { dur: .3, hold: .8 }); log("Stirred gently with the probe."); }
+function empty() { if (CUP.V < .1 && BK.V < .1) return toast("Nothing to empty."); vbEmpty(B, CUP.id); vbEmpty(B, BK.id); st.mixAt = null; st.lid = false; lid.visible = false; unmark("pourA", "tA", "pourB", "tB", "mixx", "tmax"); log("Emptied the cup and beaker into aqueous waste (the mixture is neutral salt water)."); toast("Emptied. Measure fresh solutions to repeat."); }
+// ---------- data, trace and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  const row = (k, t) => `<tr><th scope="row">${t}</th><td><input data-k="${k}" aria-label="${t}" value="${R[k]}"></td></tr>`;
+  tb.innerHTML = row("va", "Volume of 1.00 M HCl (mL)") + row("vb", "Volume of 1.00 M NaOH (mL)") + row("ta", "Temperature of HCl (°C)") + row("tb", "Temperature of NaOH (°C)") + row("tmax", "Highest temperature after mixing (°C)");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function drawTrace() { const c = $("#trace"); if (!c) return; const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#0f2b45"; g.fillRect(0, 0, W, H); g.strokeStyle = "#2b5578"; g.strokeRect(40, 10, W - 50, H - 35);
+  g.fillStyle = "#a9c3d6"; g.font = "12px Inter, Arial"; g.fillText("Thermometer log (probe in the cup) · time (s)", 44, H - 6); if (!st.trace.length) { g.fillText("Starts when you mix.", 60, 40); return; }
+  const ts = st.trace.map(p => p[1]), lo = Math.floor(Math.min(...ts) - .5), hi = Math.ceil(Math.max(...ts) + .5), tmax = 60, X = t => 40 + (W - 50) * Math.min(t, tmax) / tmax, Y = v => 10 + (H - 35) * (1 - (v - lo) / Math.max(.1, hi - lo));
+  g.fillText(hi + " °C", 2, 18); g.fillText(lo + " °C", 2, H - 28); g.strokeStyle = "#ffb547"; g.lineWidth = 2; g.beginPath(); st.trace.forEach(([t, v], i) => i ? g.lineTo(X(t), Y(v)) : g.moveTo(X(t), Y(v))); g.stroke(); }
+function check() { const R = st.rec, ti = (Number(R.ta) + Number(R.tb)) / 2;
+  const g = vpCalGrade({ va: Number(R.va), vb: Number(R.vb), ti, tf: Number(R.tmax), answer: Number(num($("#ans").value)), cA: STOCK.HCl_1.c, cB: STOCK.NaOH_1.c });
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + " Experimental accuracy (vs the accepted −55.8 kJ/mol): " + (g.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + g.reason; if (g.ok) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { B, CUP, BK, CY, st, tempNow },
+  onPPE() { B.goggles = true; },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, cyl: { p: [-.12, 1.2, .42], t: [-.2, 1.02, .05] }, cup: { p: [.2, 1.24, .32], t: [.12, 1.0, -.06] } },
+  ACTIONS: {
+    hcl: () => [["Measure " + VS + " mL in the cylinder", () => measure("hcl")], ["Information", () => info("Hydrochloric acid, HCl, 1.00 M. Corrosive: avoid skin and eye contact.")]],
+    naoh: () => [["Measure " + VS + " mL in the cylinder", () => measure("naoh")], ["Information", () => info("Sodium hydroxide, NaOH, 1.00 M. Corrosive: avoid skin and eye contact.")]],
+    cylinder: () => [["Read the volume", readCyl], ["Pour into the coffee cup", () => pourCyl("cup")], ["Pour into the beaker", () => pourCyl("beaker")], ["Rinse with distilled water", rinseCyl], ["Look closely", () => focus("cyl")]],
+    cup: () => [["Pour in the NaOH, cover and stir", mixIn], ["Stir", stir], ["Put the thermometer in", () => moveProbe("cup")], ["Look closely", () => focus("cup")]],
+    beaker: () => [["Put the thermometer in", () => moveProbe("beaker")], ["Pour into the coffee cup", mixIn]],
+    thermo: () => [["Read the thermometer", readT], ["Put the probe in the cup", () => moveProbe("cup")], ["Put the probe in the beaker", () => moveProbe("beaker")], ["Put it down", () => moveProbe("rest")]],
+    wash: () => [["Rinse the cylinder", rinseCyl]],
+    waste: () => [["Empty the cup and beaker", empty]],
+  },
+  NAMES: { hcl: "HCl 1.00 M", naoh: "NaOH 1.00 M", cylinder: "Graduated cylinder 50 mL", cup: "Coffee-cup calorimeter", beaker: "Beaker 100 mL", thermo: "Digital thermometer", waste: "Aqueous waste" },
+  PICK: { hcl: bH, naoh: bN, cylinder: cylr.g, cup: cupG, beaker: bkG, thermo: th },
+  NEXT: { acid: "hcl", pourA: "cylinder", tA: "thermo", base: "naoh", pourB: "cylinder", tB: "thermo", mixx: "cup", tmax: "thermo" },
+  ORDER: ["hcl", "naoh", "cylinder", "cup", "beaker", "thermo"],
+  WORDS: { hcl: "hydrochloric acid hcl bottle", naoh: "sodium hydroxide naoh base bottle", cylinder: "graduated cylinder volume", cup: "coffee cup calorimeter styrofoam lid", beaker: "beaker", thermo: "thermometer temperature probe" },
+  SEARCH_HINT: "thermometer, cup, HCl",
+  sub(k) { if (k === "thermo") return "Shows " + tShown() + " °C. " + (st.probe === "rest" ? "Probe on the bench." : "Probe in the " + (st.probe === "cup" ? "cup" : "beaker") + "."); if (k === "cylinder") return CY.V > .05 ? "Holds " + (st.cyl === "hcl" ? "HCl" : "NaOH") + ". Read it yourself." : "Empty" + (st.rinsed ? ", rinsed." : "."); return ""; },
+  FIELDS: [{ id: "vol", label: "Volume of each solution", num: true, options: [[50, "50.0 mL each (100 mL total)"], [25, "25.0 mL each (50 mL total)"]] }],
+  inv() { return { chem: [["hcl", "#b8322a", "HCl 1.00 M", "corrosive"], ["naoh", "#2c3338", "NaOH 1.00 M", "corrosive"], ["wash", "#f5f5f5", "Distilled water", "wash bottle"]],
+    equip: [["cylinder", "#cfe6ff", "Graduated cylinder 50 mL", "read to 0.1 mL"], ["cup", "#fbfbf8", "Coffee-cup calorimeter", "two nested cups, lid"], ["beaker", "#cfe6ff", "Beaker 100 mL", ""], ["thermo", "#f0c419", "Digital thermometer", "0.1 °C"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required: 1.00 M HCl and NaOH are corrosive. Rinse any splash with water for 15 minutes. The mixture is neutral salt water: <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">${VS} mL of 1.00 M HCl + ${VS} mL of 1.00 M NaOH in an ideal coffee-cup calorimeter (this model has no heat loss and no calorimeter heat capacity). You read and type every measurement yourself. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><tbody></tbody></table><canvas id="trace" width="420" height="170" style="border-radius:8px;max-width:100%" aria-label="Thermometer log after mixing"></canvas></div>`; drawTable(); drawTrace(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">q = m × c × ΔT with m = total volume × 1.00 g/mL and c = 4.184 J g⁻¹ °C⁻¹; ΔT = highest temperature − average starting temperature. ΔH = −q ÷ moles of water formed (the limiting reactant).</p>
+    <label for="ans">ΔH of neutralization (kJ/mol)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { cylr.setV(CY.V); tdisp.set(tShown(), "°C");
+    if (Math.abs(CUP.V - cupDrawn) > .05) { const L = liquidIn(CUPP, CUP.V, .002); cupLiq.geometry.dispose(); cupLiq.geometry = L.g; cupDrawn = CUP.V; cupLiq.visible = CUP.V > .5; }
+    if (Math.abs(BK.V - bkDrawn) > .05) { const L = liquidIn(BKP, BK.V, .0015); bkLiq.geometry.dispose(); bkLiq.geometry = L.g; bkDrawn = BK.V; bkLiq.visible = BK.V > .5; }
+    if (st.mixAt != null && st.probe === "cup") { const t = (performance.now() - st.mixAt) / 1000; if (t <= 60 && (!st.trace.length || t - st.trace[st.trace.length - 1][0] > .5)) { st.trace.push([t, Number(tShown())]); drawTrace(); } } },
+};
+};
+
+// ---------- Pilot 5: Beer's law with FD&C Blue 1 (vbpilot.js: ε = 1.30 × 10⁵ L mol⁻¹ cm⁻¹ at 629 nm, 1.00 cm cuvettes; other wavelengths are not simulated)
+EXPS.spectro = function () {
+const CFG0 = { title: "Beer's Law: Blue Dye in a Sports Drink", guide: "guided", std: "2,4,6,8", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_spectro") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|spectro", SP = vpSpecSetup(SEED, { std: String(CFG.std).split(",").map(Number) });
+const st = { lambda: 500, inside: null, A: null, msg: "", rec: { a: SP.std.map(() => ""), unk: "", fit: null }, n: 0 };
+const STEPS0 = [
+  ["wl", "Set the wavelength to " + VP_BLUE.lmax + " nm (the absorbance maximum of Blue 1)."],
+  ["blank", "Wipe the blank cuvette (distilled water), insert it and press Zero."],
+  ["std", "Measure each standard and record its absorbance (to 0.001)."],
+  ["unk", "Measure the sports-drink sample and record its absorbance."],
+  ["graph", "Plot absorbance against concentration and fit a straight line."],
+  ["calc", "Use your line to find the Blue 1 concentration in the drink."]];
+// ---------- bench
+const spec = new THREE.Group(); spec.position.set(.18, TOP, -.12); scene.add(spec); spec.name = "spec";
+box(.36, .12, .28, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .06, 0, spec); box(.36, .02, .07, M.dark, 0, .11, .12, spec);
+const lidS = box(.08, .012, .07, M.dark, .1, .126, -.04, spec); const hole = box(.016, .002, .016, new THREE.MeshBasicMaterial({ color: 0x050505 }), .1, .121, -.04, spec);
+const sd = display(.14, .036, spec, -.06, .1215, .121, -1.0);
+box(.025, .01, .02, M.blueCap, .08, .121, .12, spec); box(.025, .01, .02, M.green, .12, .121, .12, spec);
+const rack = new THREE.Group(); rack.position.set(-.38, TOP, .12); scene.add(rack);
+box(.32, .03, .05, M.white, 0, .015, 0, rack);
+const CUVS = [["blank", 0, "Blank"]].concat(SP.std.map((c, i) => ["s" + i, c, c.toFixed(2) + " µM"]), [["unk", null, "Drink"]]);
+const cuvG = {}, cuvHome = {};
+CUVS.forEach(([k, c], i) => { const g = new THREE.Group(); g.position.set(-.38 - .13 + i * (.26 / Math.max(1, CUVS.length - 1)), TOP + .03, .12); scene.add(g); g.name = "cuv_" + k;
+  const gl = box(.0125, .045, .0125, M.glass, 0, .0225, 0, g); gl.castShadow = false; const conc = k === "unk" ? SP.unk : c, a = Math.min(.9, conc / 10);
+  const lq = box(.0105, .034, .0105, liqMat(new THREE.Color().setRGB(1 - .85 * a, 1 - .62 * a, 1 - .1 * a, THREE.SRGBColorSpace), .35 + .5 * a), 0, .018, 0, g); lq.renderOrder = 1;
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.036, .012), new THREE.MeshBasicMaterial({ map: label([[CUVS[i][2], 80, true]], .036, .012, "#fff") })); lb.position.set(0, -.016, .0255); g.add(lb);
+  cuvG[k] = g; cuvHome[k] = g.position.clone(); });
+const tissue = new THREE.Group(); tissue.position.set(.42, TOP, .25); scene.add(tissue); box(.11, .06, .06, new THREE.MeshStandardMaterial({ color: 0x7aa7c7, roughness: .7 }), 0, .03, 0, tissue); box(.03, .02, .002, M.white, 0, .065, 0, tissue);
+function concOf(k) { return k === "unk" ? SP.unk : k === "blank" ? 0 : SP.std[+k.slice(1)]; }
+function nameOf(k) { return k === "unk" ? "sports-drink sample" : k === "blank" ? "blank" : SP.std[+k.slice(1)].toFixed(2) + " µM standard"; }
+function measureNow() { st.msg = ""; st.A = null; if (!st.inside) return; if (st.lambda !== VP_BLUE.lmax) { const r = vpAbs(SP, 0, st.lambda); st.msg = r.msg; return; }
+  if (st.inside === "blank") { st.A = SP.zeroed ? "0.000" : null; if (!SP.zeroed) st.msg = "Press Zero with the blank inside."; return; }
+  const r = vpAbs(SP, concOf(st.inside), st.lambda); if (!r.ok) { st.msg = r.msg; return; } st.A = r.A.toFixed(3); if (r.high) st.msg = "Above 1.5 the reading is outside the linear range."; }
+function showSpec() { sd.set(st.A == null ? "-.---" : st.A, "λ " + st.lambda + " nm  " + (st.inside ? "A" : "no cuvette")); }
+showSpec();
+// ---------- actions
+function setWL() { if (!PPE.on) return need(); openReading({ title: "Set the wavelength", note: "Type the wavelength in nm. This lab simulates Blue 1 at its absorbance maximum, " + VP_BLUE.lmax + " nm. Changing the wavelength means zeroing with the blank again.", label: "Wavelength (nm)", example: String(VP_BLUE.lmax), dec: 0, decMsg: "Type a whole number of nanometres.",
+  draw: c => drawDigital(c, "λ " + st.lambda + " nm", "Spectrophotometer", "Range 340–950 nm"),
+  record: v => { if (v < 340 || v > 950) { $("#read-msg").textContent = "This instrument works from 340 to 950 nm."; return false; } st.lambda = Math.round(v); SP.zeroed = false; measureNow(); showSpec(); log("Set the wavelength to " + st.lambda + " nm."); if (st.lambda === VP_BLUE.lmax) mark("wl"); else toast("This preview simulates Blue 1 at " + VP_BLUE.lmax + " nm only; other wavelengths give no reading.", "bad"); } }); }
+function zero() { if (!PPE.on) return need(); if (st.inside !== "blank") return toast("Put the blank in the sample holder first.", "bad"); if (st.lambda !== VP_BLUE.lmax) return toast(vpAbs(SP, 0, st.lambda).msg, "bad");
+  handTo(handR, wp(spec, .13), { dur: .3, hold: .2, done: () => { SP.zeroed = true; measureNow(); showSpec(); mark("blank"); log("Zeroed the spectrophotometer with the blank at " + st.lambda + " nm."); toast("Zeroed: the blank reads 0.000."); } }); }
+function insert(k) { if (!PPE.on) return need(); const prev = st.inside;
+  handTo(handR, wp(cuvG[k], .03), { dur: .4, hold: .5, done: () => { if (prev) { cuvG[prev].position.copy(cuvHome[prev]); } st.inside = k; cuvG[k].position.set(.18 + .1, TOP + .085, -.12 - .04); measureNow(); showSpec(); log("Wiped the " + nameOf(k) + " cuvette with a tissue (held by the frosted sides) and put it in the sample holder."); } }); }
+function takeOut() { if (!st.inside) return toast("The sample holder is empty."); cuvG[st.inside].position.copy(cuvHome[st.inside]); log("Took the " + nameOf(st.inside) + " out."); st.inside = null; measureNow(); showSpec(); }
+function readA() { if (!st.inside) return toast("Put a cuvette in first.", "bad"); openReading({ title: "Read the spectrophotometer", note: "Record the absorbance to three decimal places. " + (st.msg || ""), label: "Absorbance", example: "0.519", dec: 3, decMsg: "Record absorbance to three decimal places (e.g. 0.519).",
+  draw: c => drawDigital(c, st.A == null ? "-.---" : st.A, "Spectrophotometer · λ " + st.lambda + " nm", "In the holder: " + nameOf(st.inside)),
+  record: v => { if (st.inside === "blank") { toast("The blank is your zero; record the standards and the sample."); return; } if (st.inside === "unk") { st.rec.unk = v.toFixed(3); mark("unk"); } else { st.rec.a[+st.inside.slice(1)] = v.toFixed(3); if (st.rec.a.every(x => x !== "")) mark("std"); }
+    log("Recorded A = " + v.toFixed(3) + " for the " + nameOf(st.inside) + " (student reading)."); drawTable(); } }); }
+// ---------- data, graph and calculation (fit of the student's own points)
+function pts() { return SP.std.map((c, i) => [c, Number(st.rec.a[i])]).filter((p, i) => st.rec.a[i] !== "" && Number.isFinite(p[1])); }
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = SP.std.map((c, i) => `<tr><th scope="row">Standard ${i + 1}</th><td>${c.toFixed(2)}</td><td><input data-i="${i}" aria-label="Absorbance of the ${c.toFixed(2)} micromolar standard" value="${st.rec.a[i]}"></td></tr>`).join("") +
+    `<tr><th scope="row">Sports drink</th><td>?</td><td><input data-u="1" aria-label="Absorbance of the sports drink" value="${st.rec.unk}"></td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { if (e.target.dataset.u) st.rec.unk = num(e.target.value); else st.rec.a[+e.target.dataset.i] = num(e.target.value); saved(); }); }
+function plot() { const P = pts(), f = vpFit(P), c = $("#plot"); if (!c) return f; const g = c.getContext("2d"), W = c.width, H = c.height, xm = Math.max(...SP.std) * 1.1, ym = Math.max(.2, ...P.map(p => p[1]), Number(st.rec.unk) || 0) * 1.15, X = x => 46 + (W - 60) * x / xm, Y = y => H - 30 - (H - 44) * y / ym;
+  g.fillStyle = "#0f2b45"; g.fillRect(0, 0, W, H); g.strokeStyle = "#5c7f9c"; g.beginPath(); g.moveTo(46, 10); g.lineTo(46, H - 30); g.lineTo(W - 10, H - 30); g.stroke();
+  g.fillStyle = "#a9c3d6"; g.font = "12px Inter, Arial"; g.fillText("Concentration (µM)", W / 2 - 50, H - 8); g.save(); g.translate(12, H / 2 + 30); g.rotate(-Math.PI / 2); g.fillText("Absorbance", 0, 0); g.restore();
+  for (let x = 0; x <= xm; x += 2) { g.fillText(String(x), X(x) - 4, H - 16); } for (let y = 0; y <= ym; y += .2) g.fillText(y.toFixed(1), 18, Y(y) + 4);
+  g.fillStyle = "#7cc6ff"; P.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), 4, 0, 7); g.fill(); });
+  if (f) { g.strokeStyle = "#ffb547"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(0), Y(f.b)); g.lineTo(X(xm), Y(f.b + f.m * xm)); g.stroke(); g.lineWidth = 1; g.fillStyle = "#ffcf8a"; g.fillText("A = " + f.m.toFixed(4) + " × c " + (f.b < 0 ? "− " : "+ ") + Math.abs(f.b).toFixed(4) + "   R² = " + f.r2.toFixed(4), 56, 22); }
+  return f; }
+function check() { const g = vpSpecGrade(SP, { pts: pts(), aUnk: Number(st.rec.unk), answer: Number(num($("#ans").value)) });
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + " Slope " + g.slope + " µM⁻¹ (ε = " + (g.slope * 1e6).toExponential(2) + " L mol⁻¹ cm⁻¹ with b = 1.00 cm). Experimental accuracy (vs the true concentration): " + (g.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + g.reason; if (g.ok) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { SP, st, pts },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, spec: { p: [.22, 1.3, .3], t: [.18, 1.02, -.12] }, rack: { p: [-.36, 1.18, .45], t: [-.38, 1.0, .12] } },
+  ACTIONS: Object.assign({
+    spec: () => [["Set the wavelength", setWL], ["Zero with the blank", zero], ["Read the display", readA], ["Take the cuvette out", takeOut], ["Look closely", () => focus("spec")]],
+    tissue: () => [["Information", () => info("Lint-free tissues: wipe the clear sides of a cuvette before it goes in. Hold cuvettes by the frosted sides.")]],
+    waste: () => [["Information", () => info("The dye solutions are dilute food colouring: they go down the sink with plenty of water.")]],
+  }, Object.fromEntries(CUVS.map(([k]) => ["cuv_" + k, () => [["Wipe and put it in the spectrophotometer", () => insert(k)], ["Information", () => info(k === "unk" ? "Sports drink (blue), filtered. Its Blue 1 concentration is what you find." : k === "blank" ? "Distilled water: zeroes the instrument." : "Blue 1 standard, " + concOf(k).toFixed(2) + " µM, made by your instructor.")]]]))),
+  NAMES: Object.assign({ spec: "Spectrophotometer", tissue: "Lint-free tissues", waste: "Sink (dilute dye)" }, Object.fromEntries(CUVS.map(([k, , t]) => ["cuv_" + k, "Cuvette: " + (k === "unk" ? "sports drink" : k === "blank" ? "blank (water)" : t + " standard")]))),
+  PICK: Object.assign({ spec, tissue }, Object.fromEntries(CUVS.map(([k]) => ["cuv_" + k, cuvG[k]]))),
+  NEXT: { wl: "spec", blank: "cuv_blank", std: "cuv_s0", unk: "cuv_unk" },
+  ORDER: ["spec"].concat(CUVS.map(([k]) => "cuv_" + k), ["tissue"]),
+  WORDS: Object.assign({ spec: "spectrophotometer spectrometer absorbance wavelength colorimeter", tissue: "tissue wipe kimwipe" }, Object.fromEntries(CUVS.map(([k]) => ["cuv_" + k, "cuvette " + (k === "unk" ? "sports drink unknown sample" : k === "blank" ? "blank water" : "standard blue dye")]))),
+  SEARCH_HINT: "cuvette, spectrophotometer, blank",
+  sub(k) { if (k === "spec") return "λ " + st.lambda + " nm, " + (SP.zeroed ? "zeroed" : "not zeroed") + ", " + (st.inside ? nameOf(st.inside) + " inside" : "holder empty") + "."; return ""; },
+  FIELDS: [{ id: "std", label: "Standards (µM Blue 1)", options: [["2,4,6,8", "2, 4, 6, 8 µM"], ["1,2,4,6,8,10", "1, 2, 4, 6, 8, 10 µM"], ["2,4,6,8,10,12", "2, 4, 6, 8, 10, 12 µM"]] }],
+  warn(f) { return f.std && f.std.includes("12") ? "Note: 12 µM gives A ≈ 1.56, just above the linear range (1.5). Fine if that is the lesson." : ""; },
+  inv() { return { chem: CUVS.map(([k, c, t]) => ["cuv_" + k, k === "blank" ? "#e8f2fa" : "#2b5fd6", k === "unk" ? "Sports drink sample" : k === "blank" ? "Blank (distilled water)" : "Blue 1 standard " + t, k === "unk" ? "unknown Blue 1" : "in a 1.00 cm cuvette"]),
+    equip: [["spec", "#dfe5ea", "Spectrophotometer", "340–950 nm, A to 0.001"], ["tissue", "#7aa7c7", "Lint-free tissues", ""], ["waste", "#f0c419", "Sink (dilute dye)", ""]],
+    safety: "Goggles are required. The dye solutions are food colouring and not hazardous. Handle cuvettes by the frosted sides and wipe the clear sides before measuring." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">FD&amp;C Blue 1 standards and a sports-drink sample, 1.00 cm cuvettes, ${VP_BLUE.lmax} nm. You read and type every absorbance yourself. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Solution</th><th scope="col">Concentration (µM)</th><th scope="col">Absorbance</th></tr></thead><tbody></tbody></table>
+    <div><canvas id="plot" width="420" height="230" style="border-radius:8px;max-width:100%" aria-label="Calibration graph of your recorded absorbances"></canvas><br><button class="btn sm" id="plot-btn">Plot and fit my data</button></div></div>`; drawTable(); plot();
+    $("#plot-btn").onclick = () => { const f = plot(); if (!f) return toast("Record at least two standards first.", "bad"); st.rec.fit = f; mark("graph"); log("Plotted the calibration graph and fitted a straight line (R² = " + f.r2.toFixed(4) + ")."); }; },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">From your line A = m × c + b: c = (A<sub>drink</sub> − b) ÷ m. Beer's law: A = ε b c.</p>
+    <label for="ans">Blue 1 in the drink (µM)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+};
+};
+
+const X = EXPS[EXP]();
+CFG = X.CFG;
+STEPS0 = [["ppe", "Put on goggles and gloves (safety station)."]].concat(X.STEPS0);
+STEPS0.forEach(([k, t]) => { STEPS.push([k, (CFG.steps && CFG.steps[k]) || t]); (CFG.extra || []).filter(x => x.after === k && x.text).forEach((x, i) => STEPS.push(["x-" + k + "-" + i, x.text, true])); });
+Object.assign(FOCI, X.FOCI || {});
+// ------------------------------------------------------------ interaction: picking, highlight, context actions
+function doPPE() { handTo(handL, wp(gog, .02), { done: () => { PPE.on = true; gog.visible = false; X.onPPE && X.onPPE(); mark("ppe"); log("Put on goggles and nitrile gloves."); toast("Goggles and gloves on."); invRefresh(); } }); }
+const ACTIONS = Object.assign({
+  goggles: () => [["Put on goggles and gloves", doPPE]],
+  safety: () => [["Put on goggles and gloves", doPPE], ["Go there", () => focus("safety")]],
+  wash: () => [["Information", () => info("Distilled water.")]],
+  waste: () => [["Information", () => info("Aqueous waste container.")]],
+}, X.ACTIONS);
+const NAMES = Object.assign({ goggles: "Goggles & gloves", wash: "Wash bottle", waste: "Waste container", safety: "Safety station" }, X.NAMES);
+const PICK = Object.assign({ goggles: gog, wash, waste, safety }, X.PICK);
+const pickable = []; Object.entries(PICK).forEach(([k, o]) => o && o.traverse(m => { if (m.isMesh) { m.userData.pick = k; pickable.push(m); } }));
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let hover = null, sel = null;
+function highlight(k, on) { const o = PICK[k]; if (!o) return; o.traverse(m => { if (m.isMesh && m.material && m.material.emissive) { if (on) { m.userData.e0 = m.userData.e0 ?? m.material.emissive.getHex(); m.material = m.material.clone(); m.material.emissive.setHex(0x1d5f8a); m.material.emissiveIntensity = .6; } else if (m.userData.e0 != null) { m.material.emissive.setHex(m.userData.e0); } } }); }
+function pickAt(cx, cy) { const r = canvas.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); const hit = ray.intersectObjects(pickable.filter(m => m.visible), false)[0]; return hit ? hit.object.userData.pick : null; }
+function openCtx(k, x, y) { closeCtx(); sel = k; highlight(k, true); const c = $("#ctx"); $("#ctx-t").textContent = NAMES[k]; $("#ctx-sub").textContent = (X.sub && X.sub(k)) || ""; const a = $("#ctx-a"); a.innerHTML = "";
+  ACTIONS[k]().forEach(([t, f], i) => { const b = document.createElement("button"); b.className = "btn sm" + (i === 0 ? " pri" : ""); b.textContent = t; b.onclick = () => { closeCtx(); f(); }; a.appendChild(b); });
+  const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "Close"; b.onclick = closeCtx; a.appendChild(b);
+  const r = $("#stage").getBoundingClientRect(); c.style.display = "block"; c.style.left = Math.min(r.width - c.offsetWidth - 8, Math.max(8, x - r.left + 10)) + "px"; c.style.top = Math.min(r.height - c.offsetHeight - 8, Math.max(8, y - r.top + 10)) + "px";
+  a.firstChild && a.firstChild.focus(); }
+function closeCtx() { $("#ctx").style.display = "none"; if (sel) highlight(sel, false); sel = null; }
+let down = null;
+const sph = new THREE.Spherical(), tmpV = new THREE.Vector3();
+canvas.addEventListener("pointerdown", e => { camGoal = null; tmpV.copy(cam.position).sub(look); sph.setFromVector3(tmpV); down = { x: e.clientX, y: e.clientY, yaw, pitch, th: sph.theta, ph: sph.phi, r: sph.radius, moved: false }; canvas.setPointerCapture(e.pointerId); $("#tip").style.display = "none"; });
+canvas.addEventListener("pointermove", e => { if (!down) { const k = pickAt(e.clientX, e.clientY); if (k !== hover) { if (hover && hover !== sel) highlight(hover, false); hover = k; if (k && k !== sel) highlight(k, true); canvas.style.cursor = k ? "pointer" : "grab"; }
+      const tp = $("#tip"); if (k) { const r = $("#stage").getBoundingClientRect(); tp.textContent = NAMES[k] + " — click to use"; tp.style.display = "block"; tp.style.left = (e.clientX - r.left + 14) + "px"; tp.style.top = (e.clientY - r.top + 14) + "px"; } else tp.style.display = "none"; return; }
+  const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 4) down.moved = true; if (!down.moved) return;
+  if (mode === "explore") { yaw = down.yaw - dx * .004; pitch = Math.max(-1.2, Math.min(.9, down.pitch - dy * .004)); }
+  else { sph.theta = down.th - dx * .006; sph.phi = Math.max(.25, Math.min(1.45, down.ph - dy * .006)); sph.radius = down.r; tmpV.setFromSpherical(sph); cam.position.copy(look).add(tmpV); cam.position.y = Math.max(TOP + .08, cam.position.y); cam.lookAt(look); } });
+canvas.addEventListener("pointerup", e => { if (down && !down.moved) { const k = pickAt(e.clientX, e.clientY); if (k) openCtx(k, e.clientX, e.clientY); else closeCtx(); } down = null; });
+canvas.addEventListener("dblclick", e => { const k = pickAt(e.clientX, e.clientY); if (k) goTo(k); });
+canvas.addEventListener("wheel", e => { e.preventDefault(); camGoal = null;
+  if (mode === "explore") { cam.fov = Math.max(25, Math.min(70, cam.fov + e.deltaY * .02)); cam.updateProjectionMatrix(); return; }
+  tmpV.copy(cam.position).sub(look); const r = Math.max(.18, Math.min(3, tmpV.length() * (1 + Math.sign(e.deltaY) * .1))); tmpV.setLength(r); cam.position.copy(look).add(tmpV); cam.lookAt(look); }, { passive: false });
+function centerOf(k) { const b = new THREE.Box3().setFromObject(PICK[k]); return b.getCenter(new THREE.Vector3()); }
+function goTo(k, open) { const c = centerOf(k), from = new THREE.Vector3().copy(cam.position).sub(c); from.y = Math.max(.12, from.y); from.setLength(k === "safety" || k === "waste" ? 1.1 : (X.DIST && X.DIST[k]) || .5);
+  if (mode === "explore") { $("#mode").value = "focus"; mode = "focus"; $("#cross").style.display = "none"; }
+  camGoal = { p: c.clone().add(from), t: c, k: 0 }; pulse(k); if (open !== false) setTimeout(() => { const r = canvas.getBoundingClientRect(); openCtx(k, r.left + r.width * .62, r.top + r.height * .3); }, 700); }
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .006, 10, 48), new THREE.MeshBasicMaterial({ color: 0x35b37e, transparent: true, opacity: .9 })); ring.rotation.x = Math.PI / 2; ring.visible = false; scene.add(ring); let ringT = 0;
+function pulse(k) { const b = new THREE.Box3().setFromObject(PICK[k]), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()); ring.position.set(c.x, b.min.y + .004, c.z); ring.scale.setScalar(Math.max(.6, Math.max(sz.x, sz.z) / .16)); ring.visible = true; ringT = 0; }
+// "Next step": shows and opens exactly the object the procedure needs now
+const NEXT = Object.assign({ ppe: "goggles" }, X.NEXT);
+$("#guide").onclick = () => { const n = stepNow(); if (!n) { toast("All steps are done. Check your calculation in the notebook."); return; }
+  if (/^calc/.test(n[0]) || X.CALC_STEPS && X.CALC_STEPS.includes(n[0])) { document.querySelector("#tb-calc").click(); const f = document.querySelector("#p-calc input"); f && f.focus(); return; }
+  if (n[2]) { toast("This is your instructor's own step: do it, then press Done in the procedure."); return; } if (NEXT[n[0]]) goTo(NEXT[n[0]]); say("Next: " + n[1]); };
+// search the lab
+const WORDS0 = { wash: "water wash bottle distilled rinse", waste: "waste disposal container", safety: "safety goggles gloves eyewash shower ppe", goggles: "goggles gloves ppe" };
+const PLACES = Object.keys(NAMES).map(k => ({ k, t: NAMES[k], words: (NAMES[k] + " " + ((X.WORDS || {})[k] || WORDS0[k] || "")).toLowerCase() }));
+$("#q").placeholder = "Find in the lab… (" + (X.SEARCH_HINT || "balance, waste") + ")";
+const q = $("#q"), qres = $("#qres"); let qi = 0;
+function drawQ() { const v = q.value.trim().toLowerCase(); qres.innerHTML = ""; if (!v) { qres.style.display = "none"; return; }
+  const hits = PLACES.filter(p => p.words.includes(v)).slice(0, 8); qi = Math.min(qi, Math.max(0, hits.length - 1));
+  if (!hits.length) { const li = document.createElement("li"); li.textContent = "Not in this lab. Try " + (X.SEARCH_HINT || "waste") + "…"; li.style.cssText = "padding:6px;color:#9ab"; qres.appendChild(li); }
+  hits.forEach((p, i) => { const li = document.createElement("li"), b = document.createElement("button"); b.className = "btn sm"; b.style.cssText = "width:100%;text-align:left;margin:2px 0" + (i === qi ? ";background:#18456d" : ""); b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(i === qi)); b.textContent = p.t;
+    b.onclick = () => { qres.style.display = "none"; q.value = ""; goTo(p.k); }; li.appendChild(b); qres.appendChild(li); }); qres.style.display = "block"; return hits; }
+q.oninput = () => { qi = 0; drawQ(); };
+q.onkeydown = e => { const hits = drawQ() || []; if (e.key === "ArrowDown") { qi = Math.min(hits.length - 1, qi + 1); drawQ(); e.preventDefault(); } if (e.key === "ArrowUp") { qi = Math.max(0, qi - 1); drawQ(); e.preventDefault(); }
+  if (e.key === "Enter" && hits[qi]) { qres.style.display = "none"; q.value = ""; goTo(hits[qi].k); } if (e.key === "Escape") { qres.style.display = "none"; } };
+q.onblur = () => setTimeout(() => qres.style.display = "none", 200);
+// ---------- experiment builder (instructor): common fields + the experiment's own, saved per experiment
+const CFG_KEY = EXP === "titration" ? "cfImmCfg" : "cfImmCfg_" + EXP;
+function fieldEl(f) { const lb = document.createElement("label"); lb.textContent = f.label; lb.appendChild(document.createElement("br"));
+  if (f.type === "checks") { const box = document.createElement("div"); box.id = "b-" + f.id; box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px"; f.options.forEach(([v, t]) => { const l = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox"; c.value = v; c.checked = (CFG[f.id] || []).includes(v); l.appendChild(c); l.append(" " + t); box.appendChild(l); }); lb.appendChild(box); return lb; }
+  const el = document.createElement(f.type === "number" ? "input" : "select"); el.id = "b-" + f.id; el.style.width = "100%";
+  if (f.type === "number") { el.type = "number"; el.min = f.min; el.max = f.max; el.value = CFG[f.id]; } else { f.options.forEach(([v, t]) => { const o = document.createElement("option"); o.value = String(v); o.textContent = t; el.appendChild(o); }); el.value = String(CFG[f.id]); }
+  lb.appendChild(el); return lb; }
+function openBuilder() { const m = $("#bld"); m.style.display = "flex";
+  const grid = $("#b-grid"); grid.querySelectorAll(".xf").forEach(e => e.remove()); (X.FIELDS || []).forEach(f => { const e = fieldEl(f); e.className = "xf"; grid.appendChild(e); });
+  $("#b-title").value = CFG.title; $("#b-guide").value = CFG.guide;
+  const ol = $("#b-steps"); ol.innerHTML = ""; const extra = JSON.parse(JSON.stringify(CFG.extra || []));
+  STEPS0.forEach(([k, t]) => { const li = document.createElement("li"); li.style.margin = "4px 0"; const inp = document.createElement("input"); inp.style.width = "100%"; inp.value = (CFG.steps && CFG.steps[k]) || t; inp.dataset.k = k; inp.setAttribute("aria-label", "Step: " + t); li.appendChild(inp);
+    const add = document.createElement("button"); add.className = "btn sm"; add.textContent = "+ Add a step after this"; add.style.marginTop = "3px"; add.onclick = () => { const x = document.createElement("input"); x.style.cssText = "width:95%;margin:3px 0 0 4%"; x.dataset.after = k; x.placeholder = "Your step (e.g. Record the room temperature)"; x.setAttribute("aria-label", "Your own step"); li.insertBefore(x, add); x.focus(); };
+    extra.filter(x => x.after === k).forEach(x0 => { const x = document.createElement("input"); x.style.cssText = "width:95%;margin:3px 0 0 4%"; x.dataset.after = k; x.value = x0.text; x.setAttribute("aria-label", "Your own step"); li.appendChild(x); });
+    li.appendChild(add); ol.appendChild(li); });
+  $("#b-warn").textContent = X.warn ? X.warn(readFields()) : ""; grid.querySelectorAll("select,input").forEach(e => e.onchange = () => { $("#b-warn").textContent = X.warn ? X.warn(readFields()) : ""; });
+  $("#b-title").focus(); }
+function readFields() { const o = {}; (X.FIELDS || []).forEach(f => { if (f.type === "checks") o[f.id] = [...document.querySelectorAll("#b-" + f.id + " input:checked")].map(c => c.value); else { const v = $("#b-" + f.id).value; o[f.id] = f.type === "number" || f.num ? Number(v) : v; } }); return o; }
+$("#build").onclick = openBuilder; $("#b-cancel").onclick = () => $("#bld").style.display = "none";
+$("#b-reset").onclick = () => { try { localStorage.removeItem(CFG_KEY); } catch (e) {} location.reload(); };
+$("#b-apply").onclick = () => { const f = readFields(); const bad = X.validate ? X.validate(f) : ""; if (bad) { $("#b-warn").textContent = bad; return; }
+  const steps = {}; document.querySelectorAll("#b-steps input[data-k]").forEach(x => { const def = STEPS0.find(s => s[0] === x.dataset.k)[1]; if (x.value.trim() && x.value.trim() !== def) steps[x.dataset.k] = x.value.trim().slice(0, 200); });
+  const extra = [...document.querySelectorAll("#b-steps input[data-after]")].filter(x => x.value.trim()).map(x => ({ after: x.dataset.after, text: x.value.trim().slice(0, 200) })).slice(0, 20);
+  const c = Object.assign({ title: $("#b-title").value.trim().slice(0, 80) || X.CFG0.title, guide: $("#b-guide").value, steps, extra }, f);
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {} location.reload(); };
+$("#help-x").onclick = () => { $("#help").style.display = "none"; try { localStorage.setItem("cfImmHelp", "1"); } catch (e) {} };
+try { if (localStorage.getItem("cfImmHelp")) $("#help").style.display = "none"; } catch (e) {}
+const keys = {}; addEventListener("keydown", e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; keys[e.key.toLowerCase()] = true; if (e.key === "Escape") { closeCtx(); closeReading(); } });
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+const ORDER = ["goggles"].concat(X.ORDER || [], ["wash", "waste"]); let kIdx = -1;
+canvas.addEventListener("keydown", e => { if (e.key === "Tab") { e.preventDefault(); if (hover) highlight(hover, false); kIdx = (kIdx + (e.shiftKey ? -1 : 1) + ORDER.length) % ORDER.length; hover = ORDER[kIdx]; highlight(hover, true); say(NAMES[hover] + " — press Enter for actions"); }
+  if (e.key === "Enter" && hover) { const r = canvas.getBoundingClientRect(); openCtx(hover, r.left + r.width / 2, r.top + r.height / 2); } });
+// ------------------------------------------------------------ inventory panel (accessible alternative to clicking in 3D)
+function invRefresh() { const mk = (ul, items) => { ul.innerHTML = ""; items.forEach(([k, sw, t, sub]) => { const li = document.createElement("li"), b = document.createElement("button"); b.innerHTML = `<span class="sw" style="background:${sw}"></span><span><b>${esc(t)}</b><br><span class="haz">${esc(sub || "")}</span></span>`;
+    b.onclick = () => { const r = canvas.getBoundingClientRect(); openCtx(k, r.left + r.width * .45, r.top + r.height * .35); }; li.appendChild(b); ul.appendChild(li); }); };
+  const I = X.inv(); mk($("#chem"), I.chem); mk($("#equip"), [["goggles", "#2e8b57", PPE.on ? "Goggles & gloves (on)" : "Goggles & gloves", ""]].concat(I.equip)); $("#safety-txt").innerHTML = I.safety; }
+// ------------------------------------------------------------ panels
+const tog = (btn, el, a, b) => $(btn).onclick = () => { const c = $(el).classList.toggle("closed"); $(btn).setAttribute("aria-expanded", String(!c)); if (a) $(btn).textContent = c ? a : b; resize(); };
+tog("#tg-left", "#left"); tog("#tg-right", "#right"); tog("#tg-bottom", "#bottom", "Show notebook", "Hide notebook");
+document.querySelectorAll("#bottom .tab").forEach(t => t.onclick = () => { document.querySelectorAll("#bottom .tab").forEach(x => { x.setAttribute("aria-selected", String(x === t)); $("#" + x.dataset.p).hidden = x !== t; }); });
+$("#fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+// graphics quality (recommended from the device): Low swaps physical glass for a light transparent material everywhere
+function applyQ(qq) { const pr = { low: .75, medium: 1, high: Math.min(2, devicePixelRatio), ultra: Math.min(2.5, devicePixelRatio) }[qq]; R.setPixelRatio(pr); R.shadowMap.enabled = qq !== "low"; key.castShadow = qq !== "low";
+  scene.environment = qq === "low" ? null : ENV; scene.traverse(m => { if (!m.isMesh || m.userData.keep) return; if (qq === "low" && m.material === M.glass) { m.material = glassLow; m.userData.wasGlass = true; } else if (qq !== "low" && m.userData.wasGlass) m.material = M.glass; }); resize(); }
+const rec = (navigator.hardwareConcurrency || 4) <= 4 || /CrOS|Mobi|Android/.test(navigator.userAgent) ? "low" : devicePixelRatio > 1.5 ? "high" : "medium";
+$("#quality").value = rec; $("#quality").onchange = e => applyQ(e.target.value);
+function resize() { const r = $("#stage").getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / Math.max(1, r.height); cam.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+// ------------------------------------------------------------ frame loop: visuals follow the simulation state
+const clock = new THREE.Clock(); let tSum = 0;
+function frame() { const raw = clock.getDelta(), dt = Math.min(.05, raw), adt = Math.min(.3, raw); tSum += dt;
+  if (camGoal) { camGoal.k = Math.min(1, camGoal.k + adt * 2.2); const k = ease(camGoal.k); cam.position.lerp(camGoal.p, k * .25 + .02); look.lerp(camGoal.t, k * .25 + .02); cam.lookAt(look); if (camGoal.k >= 1 && cam.position.distanceTo(camGoal.p) < .002) camGoal = null; }
+  else if (mode === "explore") { const sp = 1.4 * dt, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    if (keys.w || keys.arrowup) cam.position.addScaledVector(f, sp); if (keys.s || keys.arrowdown) cam.position.addScaledVector(f, -sp); if (keys.a || keys.arrowleft) cam.position.addScaledVector(rgt, -sp); if (keys.d || keys.arrowright) cam.position.addScaledVector(rgt, sp);
+    cam.position.x = Math.max(-4.5, Math.min(4.5, cam.position.x)); cam.position.z = Math.max(-1.3, Math.min(3, cam.position.z)); cam.position.y = 1.55;
+    const d = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); look.copy(cam.position).add(d); cam.lookAt(look); }
+  X.frame && X.frame(dt, adt, tSum);
+  if (READ.o && READ.o.live) READ.o.draw($("#zoom"));
+  if (ring.visible) { ringT += adt; ring.material.opacity = .45 + .45 * Math.sin(ringT * 4) ** 2; if (ringT > 8) ring.visible = false; }
+  if ($("#hands").checked && !RM) { handR.position.y += Math.sin(tSum * 1.3) * .00008; handL.position.y += Math.cos(tSum * 1.1) * .00008; }
+  handR.visible = handL.visible = $("#hands").checked;
+  for (let i = anims.length - 1; i >= 0; i--) { anims[i].t += adt; if (anims[i].f(anims[i].t)) anims.splice(i, 1); }
+  R.render(scene, cam); requestAnimationFrame(frame); }
+// ------------------------------------------------------------ start
+document.title = "SciFlip Immersive Labs: " + CFG.title; if (_QP.get("role") !== "instructor") $("#build").style.display = "none";
+$("#h1").firstChild.textContent = "Immersive Labs · " + CFG.title + " "; $("#h1").title = "SciFlip Immersive Labs · " + CFG.title + " (practice: results are simulated and not graded)";
+if (CFG.guide !== "guided") $("#guide").style.display = "none";   // Independent and Assessment: no "Next step" help (instructor setting)
+if (CFG.guide === "assessment") say("Practical assessment: no hints. Use the procedure panel.");
+X.renderData($("#p-data")); X.renderCalc($("#p-calc"));
+invRefresh(); drawSteps(); applyQ(rec); resize(); focus("bench"); requestAnimationFrame(frame);
+window.__lab = Object.assign({ EXP, X, done, CFG, STEPS, cam, focus, openCtx, actions: ACTIONS, PPE, READ, goTo }, X.lab || {});
+</script>
+</body>
+</html>
