@@ -643,7 +643,12 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
     return { ok: err <= 0.01, own: vlRound(own, 1), slope: vlRound(f.m, 4), r2: vlRound(f.r2, 4), accuracy: vlRound(Math.abs(own + 273.15) / 273.15, 4),
       reason: err <= 0.01 ? "Your absolute-zero estimate follows from your own best-fit line." : "Your estimate doesn't follow from your own line (the line through your points reaches P = 0 at " + own.toFixed(1) + " °C)." };
   }
-  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade };
+  // ---------- 9. Charles's law (sealed-tip 30 mL syringe with a free, low-friction plunger in the same five baths; constant pressure)
+  function vpCharlesSetup(seed) { const r = vlRng("ch|" + seed), room = 20.5 + 2.5 * r(), V0 = 18 + 4 * r();   // mL at room temperature
+    const baths = { ice: vlRound(0.2 + 0.6 * r(), 1), room: vlRound(room, 1), warm: vlRound(36 + 8 * r(), 1), hot: vlRound(64 + 10 * r(), 1), boil: vlRound(99.0 + 0.9 * r(), 1) };
+    return { seed, room: vlRound(room, 1), V0: vlRound(V0, 2), baths }; }
+  function vpCharlesV(S, T, n) { return vlRound(S.V0 * (T + 273.15) / (S.room + 273.15) + g(S.seed, "chv|" + n, 0.03, 0.08), 2); }   // true volume; plunger friction ±0.08 mL
+  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV };
   if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
 </script>
@@ -654,7 +659,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -1761,6 +1766,100 @@ return {
   renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">At constant volume, P is proportional to the absolute temperature. Fit a straight line to P against T (°C) from your data and find the temperature at which the line reaches P = 0 (T = −intercept ÷ slope). That temperature estimates absolute zero.</p>
     <label for="ans">Temperature at P = 0 (°C)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { showP(); BATHS.forEach(([k]) => bathG[k].userData.d.set(bathT(k).toFixed(1), "°C")); },
+};
+};
+
+// ---------- Experiment 9: Charles's law (vbpilot2.js: air sealed in a capped syringe with a free plunger, moved through five water baths; constant pressure)
+EXPS.charles = function () {
+const CFG0 = { title: "Charles's Law and Absolute Zero", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_charles") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|charles", S = vpCharlesSetup(SEED);
+const BATHS = [["ice", "Ice water"], ["room", "Room-temperature water"], ["warm", "Warm water"], ["hot", "Hot water"], ["boil", "Boiling water"]];
+const st = { capped: false, at: "bench", since: 0, n: 0, rows: [], cur: { t: "", v: "" }, Vnow: 20 };
+const STEPS0 = [
+  ["seal", "At room temperature, pull the plunger to about 20 mL and cap the syringe tip to seal the air inside."],
+  ["first", "Hold the syringe in a bath, wait for the plunger to stop moving, then record the bath temperature and the syringe volume."],
+  ["more", "Repeat in the other baths: record at least five temperature–volume pairs, from ice to boiling water."],
+  ["calc", "Plot volume against temperature (°C) and extrapolate the line to zero volume."]];
+// ---------- bench: syringe held vertically in a clamp, five baths
+const syr = new THREE.Group(); scene.add(syr); syr.name = "syringe";
+const BAR = .13, R0 = .011;   // 30 mL syringe barrel (scaled for view)
+const barrel = cyl(R0, R0, BAR, M.glass, 0, BAR / 2, 0, syr, 32, true); barrel.castShadow = false;
+const scC = document.createElement("canvas"); scC.width = 64; scC.height = 1024; { const sg = scC.getContext("2d"); sg.fillStyle = "#0b1f33"; for (let v = 0; v <= 30; v += .5) { const y = 1024 * (1 - v / 30); const L = v % 5 === 0 ? 40 : v % 1 === 0 ? 26 : 14; sg.fillRect(0, y - 2, L, 4); if (v % 5 === 0 && v > 0) { sg.font = "600 22px Inter, Arial"; sg.fillText(String(v), 20, Math.max(20, y + 26)); } } }
+const sct = new THREE.CanvasTexture(scC); sct.colorSpace = THREE.SRGBColorSpace;
+const sc = new THREE.Mesh(new THREE.CylinderGeometry(R0 + .0006, R0 + .0006, BAR, 24, 1, true, -Math.PI / 4, Math.PI / 2), new THREE.MeshBasicMaterial({ map: sct, transparent: true, depthWrite: false })); sc.position.y = BAR / 2; syr.add(sc);
+const cap = cyl(.004, .004, .01, M.red, 0, -.006, 0, syr); cap.visible = false; const tip = cyl(.003, .006, .012, M.plastic, 0, -.004, 0, syr);
+const plunger = new THREE.Group(); syr.add(plunger); cyl(R0 - .0005, R0 - .0005, .006, new THREE.MeshStandardMaterial({ color: 0x333333, roughness: .6 }), 0, 0, 0, plunger);
+cyl(.003, .003, .12, M.plastic, 0, .06, 0, plunger); cyl(.013, .013, .004, M.plastic, 0, .12, 0, plunger);
+const bathG = {}, bathX = { ice: -.62, room: -.42, warm: -.22, hot: -.02, boil: .18 }, BCOL = { ice: 0xd8f0ff, room: 0xdff0ff, warm: 0xe6f0f7, hot: 0xeaf0f4, boil: 0xeef2f5 };
+BATHS.forEach(([k, nm]) => { const gq = new THREE.Group(); gq.position.set(bathX[k], TOP, .12); scene.add(gq); gq.name = "bath_" + k; bathG[k] = gq;
+  const hotp = k === "boil" || k === "hot"; if (hotp) box(.13, .045, .13, new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: .5 }), 0, .0225, 0, gq);
+  const y0 = hotp ? .046 : 0, BP = [[0, 0], [.05, 0], [.051, .002], [.051, .12], [.055, .125]], bm = lathe(BP, M.glass); bm.position.y = y0; bm.castShadow = false; gq.add(bm);
+  const lq = new THREE.Mesh(liquidIn(BP, 650, .002).g, liqMat(BCOL[k], .5)); lq.position.y = y0; lq.renderOrder = 1; bm.renderOrder = 2; gq.add(lq);
+  if (k === "ice") for (let i = 0; i < 7; i++) { const r = vlRng("ice|" + i); box(.016, .016, .016, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: .6, roughness: .2, transparent: true, opacity: .8 }), (r() - .5) * .06, y0 + .1 + r() * .01, (r() - .5) * .06, gq); }
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.09, .02), new THREE.MeshBasicMaterial({ map: label([[nm, 52, true]], .09, .02, "#fff") })); lbl.position.set(0, y0 + .03, .056); gq.add(lbl);
+  gq.userData.d = display(.05, .018, gq, 0, y0 + .135, .0, 0); });
+function syrPos() { if (st.at === "bench") return new THREE.Vector3(.36, TOP + .02, -.14); const gq = bathG[st.at]; return new THREE.Vector3(gq.position.x + .02, TOP + ((st.at === "boil" || st.at === "hot") ? .06 : .015), gq.position.z); }
+function bathT(k) { return S.baths[k] + (vlRng(SEED + "|bt|" + k + "|" + Math.floor(performance.now() / 5000))() - .5) * .1; }
+function syrT() { const target = st.at === "bench" ? S.room : S.baths[st.at], s = (performance.now() - st.since) / 1000; return target + (st.from - target) * Math.exp(-s / 4); }
+function volNow() { return st.capped ? vpCharlesV(S, syrT(), st.n) : st.Vnow; }
+function place() { syr.position.copy(syrPos()); const V = volNow(); plunger.position.y = BAR * Math.min(1, V / 30); }
+// ---------- actions
+function capIt() { if (!PPE.on) return need(); handTo(handL, wp(syr, 0), { dur: .35, hold: .3, done: () => {
+  if (!st.capped && st.at !== "bench") return toast("Seal the syringe at room temperature (on the bench), not in a bath.", "bad");
+  st.capped = !st.capped; cap.visible = st.capped; if (st.capped) { st.Vnow = S.V0; mark("seal"); log("Pulled the plunger to about 20 mL and capped the tip: the air is sealed at room temperature."); } else log("Removed the cap."); } }); }
+function moveTo(k) { if (!PPE.on) return need(); if (!st.capped && k !== "bench") return toast("Cap the syringe first, or air just flows in and out.", "bad");
+  handTo(handR, wp(k === "bench" ? syr : bathG[k], .12), { dur: .5, hold: .6, done: () => { st.from = syrT(); st.since = performance.now(); st.at = k; st.n++; place();
+    log(k === "bench" ? "Took the syringe out and clamped it on the bench." : "Held the syringe in the " + BATHS.find(b => b[0] === k)[1].toLowerCase() + " with the air fully under water."); if (k !== "bench") toast("Wait until the plunger stops moving, then read both."); } }); }
+function readBathT(k) { openReading({ title: "Read the bath thermometer", note: "Digital thermometer, 0.1 °C.", label: "Temperature (°C)", example: "41.8", dec: 1, decMsg: "Record to 0.1 °C (e.g. 41.8).",
+  draw: c => drawDigital(c, bathT(k).toFixed(1) + " °C", BATHS.find(b => b[0] === k)[1], st.at === k ? "The syringe is in this bath" : "The syringe is not in this bath"),
+  record: v => { if (st.at !== k) toast("Note: the syringe isn't in this bath."); st.cur.t = v.toFixed(1); log("Read the bath temperature: " + v.toFixed(1) + " °C (student reading)."); addRow(); } }); }
+function readV() { openReading({ title: "Read the syringe", note: "Read the edge of the plunger seal. 0.5 mL marks: estimate to 0.1 mL. Tap the plunger gently first so it isn't stuck.", label: "Volume (mL)", example: "21.4", dec: 1, decMsg: "Read the syringe to 0.1 mL (e.g. 21.4).",
+  draw: c => drawMeniscus(c, volNow(), { minor: .5, labelEvery: 5, span: 4, foot: "30 mL syringe · read the plunger seal" }),
+  record: v => { st.cur.v = v.toFixed(1); log("Read the syringe: " + v.toFixed(1) + " mL (student reading)."); addRow(); } }); }
+function addRow() { if (st.cur.t === "" || st.cur.v === "") { toast(st.cur.t === "" ? "Now read the bath temperature." : "Now read the syringe volume."); drawTable(); return; }
+  st.rows.push({ t: st.cur.t, v: st.cur.v }); st.cur = { t: "", v: "" }; if (st.rows.length === 1 && st.capped) mark("first");
+  if (new Set(st.rows.map(r => Math.round(Number(r.t)))).size >= 5) mark("more"); log("Recorded pair " + st.rows.length + "."); drawTable(); drawPlot(); }
+function clearRows() { st.rows = []; st.cur = { t: "", v: "" }; unmark("first", "more"); drawTable(); drawPlot(); log("Cleared the data table."); }
+// ---------- data, plot, calculation (the student's own pairs; the same line fit as Gay-Lussac's law)
+function pairs() { return st.rows.map(r => ({ t: Number(r.t), p: Number(r.v) })).filter(r => isFinite(r.t) && r.p > 0); }
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = st.rows.map((r, i) => `<tr><td>${i + 1}</td><td><input data-i="${i}" data-k="t" aria-label="Temperature of pair ${i + 1} in degrees Celsius" value="${r.t}"></td><td><input data-i="${i}" data-k="v" aria-label="Volume of pair ${i + 1} in mL" value="${r.v}"></td></tr>`).join("") + `<tr><td>next</td><td>${st.cur.t || "—"}</td><td>${st.cur.v || "—"}</td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rows[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); drawPlot(); }); }
+function drawPlot() { const c = $("#cplot"); if (!c) return; const gg = c.getContext("2d"), W = c.width, H = c.height; gg.fillStyle = "#0f2b45"; gg.fillRect(0, 0, W, H); gg.strokeStyle = "#2b5578"; gg.strokeRect(46, 10, W - 56, H - 38);
+  gg.fillStyle = "#a9c3d6"; gg.font = "12px Inter, Arial"; gg.fillText("V (mL) against T (°C) from −300 to 120 °C, your data", 50, H - 8); const P = pairs(); if (P.length < 2) { gg.fillText("Record at least two pairs.", 70, 40); return; }
+  const X = t => 46 + (W - 56) * (t + 300) / 420, y1 = Math.max(...P.map(p => p.p)) * 1.15, Y = p => 10 + (H - 38) * (1 - p / y1);
+  gg.strokeStyle = "#2b5578"; gg.beginPath(); gg.moveTo(X(0), 10); gg.lineTo(X(0), H - 28); gg.stroke(); gg.fillText("0 °C", X(0) + 3, H - 30);
+  gg.fillStyle = "#ffb547"; P.forEach(p => { gg.beginPath(); gg.arc(X(p.t), Y(p.p), 4, 0, 7); gg.fill(); });
+  const f = vpBoyleFit(P.map(p => ({ v: 1 / p.t || 1e-9, p: p.p }))), z = -f.b / f.m; gg.strokeStyle = "#7fd1a8"; gg.setLineDash([5, 4]); gg.beginPath(); gg.moveTo(X(Math.max(-300, z)), Y(0)); gg.lineTo(X(120), Y(f.b + f.m * 120)); gg.stroke(); gg.setLineDash([]);
+  gg.fillStyle = "#7fd1a8"; gg.fillText("your line reaches V = 0 at about " + z.toFixed(0) + " °C", 54, 26); }
+function check() { const gr = vpGLGrade(S, { pts: pairs(), z: Number(num($("#ans").value)) });
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason.replace("P = 0", "V = 0") + " Compared with the accepted −273.15 °C, your estimate is off by " + (gr.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + gr.reason.replace("P = 0", "V = 0"); if (gr.ok) mark("calc"); }
+st.from = S.room; st.since = performance.now(); place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, volNow },
+  FOCI: { bench: { p: [-.15, 1.47, .95], t: [-.15, .97, -.03] }, baths: { p: [-.22, 1.42, .86], t: [-.22, 1.0, .08] }, syringe: { p: [.38, 1.16, .16], t: [.36, 1.02, -.14] } },
+  ACTIONS: Object.assign({
+    syringe: () => [["Read the volume", readV], [st.capped ? "Remove the cap" : "Pull to about 20 mL and cap the tip", capIt], ...BATHS.map(([k, nm]) => ["Hold it in the " + nm.toLowerCase(), () => moveTo(k)]), ["Clamp it on the bench", () => moveTo("bench")], ["Look closely", () => focus("syringe")]],
+    waste: () => [["Information", () => info("No chemical waste. Let the boiling water cool before pouring it away.")]],
+  }, Object.fromEntries(BATHS.map(([k]) => ["bath_" + k, () => [["Read the thermometer", () => readBathT(k)], ["Hold the syringe in this bath", () => moveTo(k)], ["Look closely", () => focus("baths")]]]))),
+  NAMES: Object.assign({ syringe: "Syringe 30 mL with cap", waste: "Bench" }, Object.fromEntries(BATHS.map(([k, nm]) => ["bath_" + k, nm]))),
+  PICK: Object.assign({ syringe: syr }, Object.fromEntries(BATHS.map(([k]) => ["bath_" + k, bathG[k]]))),
+  NEXT: { seal: "syringe", first: "syringe", more: "syringe" },
+  ORDER: ["syringe", ...BATHS.map(([k]) => "bath_" + k)],
+  WORDS: Object.assign({ syringe: "syringe plunger volume air gas cap" }, Object.fromEntries(BATHS.map(([k, nm]) => ["bath_" + k, nm.toLowerCase() + " bath thermometer temperature"]))),
+  SEARCH_HINT: "syringe, ice bath",
+  sub(k) { if (k === "syringe") return (st.capped ? "Capped. " : "Open. ") + (st.at === "bench" ? "On the bench." : "In the " + BATHS.find(b => b[0] === st.at)[1].toLowerCase() + ".") + " Read it yourself."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["syringe", "#e8eef2", "Air", "sealed in the syringe"], ["bath_ice", "#d8f0ff", "Ice and water", ""]],
+    equip: [["syringe", "#cfe6ff", "Syringe 30 mL with tip cap", "0.5 mL marks, read to 0.1"], ...BATHS.map(([k, nm]) => ["bath_" + k, "#cfe6ff", nm, "with thermometer"])],
+    safety: "Goggles are required. Hot plates and boiling water cause burns: hold the syringe with tongs or a clamp. A wet plunger can stick: tap it gently before each reading." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Air sealed in a capped syringe with a free plunger (constant pressure), held in five water baths. Wait for the plunger to stop moving, then record the bath temperature and the volume. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Pair</th><th scope="col">Temperature (°C)</th><th scope="col">Volume (mL)</th></tr></thead><tbody></tbody></table>
+    <canvas id="cplot" width="440" height="200" style="border-radius:8px;max-width:100%" aria-label="Plot of volume against temperature with the extrapolated line"></canvas></div><button class="btn sm" id="clr" style="margin-top:6px">Clear the table</button>`; $("#clr").onclick = clearRows; drawTable(); drawPlot(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">At constant pressure, V is proportional to the absolute temperature. Fit a straight line to V against T (°C) from your data and find the temperature at which the line reaches V = 0 (T = −intercept ÷ slope).</p>
+    <label for="ans">Temperature at V = 0 (°C)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { place(); BATHS.forEach(([k]) => bathG[k].userData.d.set(bathT(k).toFixed(1), "°C")); },
 };
 };
 
