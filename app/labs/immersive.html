@@ -648,7 +648,36 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
     const baths = { ice: vlRound(0.2 + 0.6 * r(), 1), room: vlRound(room, 1), warm: vlRound(36 + 8 * r(), 1), hot: vlRound(64 + 10 * r(), 1), boil: vlRound(99.0 + 0.9 * r(), 1) };
     return { seed, room: vlRound(room, 1), V0: vlRound(V0, 2), baths }; }
   function vpCharlesV(S, T, n) { return vlRound(S.V0 * (T + 273.15) / (S.room + 273.15) + g(S.seed, "chv|" + n, 0.03, 0.08), 2); }   // true volume; plunger friction ±0.08 mL
-  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV };
+  // ---------- 10. formula of a hydrate (porcelain crucible and lid, clay triangle, Bunsen burner, desiccator; heat to constant mass)
+  //   Molar masses are computed from IUPAC standard atomic weights (abridged). Water left after a total heating time t (minutes) is
+  //   w0·exp(−t/τ), τ seeded 1.6–2.2 min, so three 5-minute heatings reach constant mass (within 0.002 g) as in a real lab.
+  //   A crucible weighed while still hot reads low (convection currents): 0.003–0.006 g, seeded. Decomposition from overheating
+  //   (CuSO₄ above about 650 °C) is not modelled: the burner heats the covered crucible gently, as the procedure says.
+  const VP_AW = { H: 1.008, O: 15.999, Mg: 24.305, S: 32.06, Cl: 35.45, Cu: 63.546, Ba: 137.327 };
+  const vpMol = f => { let m = 0; f.replace(/([A-Z][a-z]?)(\d*)/g, (_, el, n) => { m += VP_AW[el] * (n ? +n : 1); return ""; }); return m; };
+  const VP_HYD = { cuso4: { name: "Copper(II) sulfate", anh: "CuSO₄", f: "CuSO4", x: 5, col: [0x2f7fd4, 0xeeeeea] }, mgso4: { name: "Magnesium sulfate", anh: "MgSO₄", f: "MgSO4", x: 7, col: [0xf4f4f0, 0xf4f4f0] },
+    bacl2: { name: "Barium chloride", anh: "BaCl₂", f: "BaCl2", x: 2, col: [0xf6f6f2, 0xf6f6f2] } };
+  Object.values(VP_HYD).forEach(h => { h.M = vpMol(h.f); });
+  const VP_H2O = vpMol("H2O");
+  function vpHydSetup(seed, opts) {
+    const r = vlRng("hyd|" + seed), list = (opts && opts.salts && opts.salts.length ? opts.salts : Object.keys(VP_HYD)).filter(k => VP_HYD[k]);
+    const salt = list[Math.floor(r() * list.length)] || "cuso4", h = VP_HYD[salt];
+    const cru = vlRound(17.5 + 6 * r(), 4), lid = vlRound(5.2 + 1.6 * r(), 4), hyd = vlRound(1.8 + 0.8 * r(), 4), tau = 1.6 + 0.6 * r(), hot = 0.003 + 0.003 * r();
+    const anh = hyd * h.M / (h.M + h.x * VP_H2O);
+    return { seed, salt, name: h.name, anh: h.anh, x: h.x, M: h.M, cru, lid, hyd, mAnh: anh, w0: hyd - anh, tau, hot };
+  }
+  function vpHydWater(S, tMin) { return S.w0 * Math.exp(-tMin / S.tau); }
+  function vpHydMass(S, added, tMin, hot) { return S.cru + S.lid + (added ? S.mAnh + vpHydWater(S, tMin) : 0) - (hot ? S.hot : 0); }
+  function vpHydGrade(S, d) {   // d: { m0 (crucible+lid), m1 (+hydrate), hs: [masses after each heating], x (student's ratio) }
+    const hs = (d.hs || []).filter(v => v > 0);
+    if (!(d.m0 > 0 && d.m1 > d.m0) || hs.length < 2) return { ok: false, reason: "Record the empty crucible, the crucible with hydrate and at least two masses after heating first." };
+    const last = hs[hs.length - 1], constant = Math.abs(hs[hs.length - 2] - last) <= 0.0020;
+    const anh = last - d.m0, wat = d.m1 - last; if (!(anh > 0 && wat > 0)) return { ok: false, reason: "Your masses give no water lost; check your readings." };
+    const own = (wat / VP_H2O) / (anh / S.M), err = Math.abs(d.x - own) / own;
+    return { ok: err <= 0.02, own: vlRound(own, 2), pct: vlRound(100 * wat / (d.m1 - d.m0), 2), constant, whole: Math.round(own), accuracy: vlRound(Math.abs(own - S.x) / S.x, 4),
+      reason: err <= 0.02 ? "Your ratio follows from your own masses (moles of water ÷ moles of anhydrous salt)." : "Your ratio doesn't follow from your own masses (expected " + own.toFixed(2) + " from your readings)." };
+  }
+  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV, VP_HYD, VP_H2O, vpMol, vpHydSetup, vpHydWater, vpHydMass, vpHydGrade };
   if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
 </script>
@@ -659,7 +688,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -1860,6 +1889,129 @@ return {
   renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">At constant pressure, V is proportional to the absolute temperature. Fit a straight line to V against T (°C) from your data and find the temperature at which the line reaches V = 0 (T = −intercept ÷ slope).</p>
     <label for="ans">Temperature at V = 0 (°C)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { place(); BATHS.forEach(([k]) => bathG[k].userData.d.set(bathT(k).toFixed(1), "°C")); },
+};
+};
+
+// ---------- Experiment 10: formula of a hydrate (vbpilot2.js: crucible and lid, clay triangle, Bunsen burner, desiccator, analytical balance)
+EXPS.hydrate = function () {
+const CFG0 = { title: "Formula of a Hydrate", guide: "guided", salts: Object.keys(VP_HYD), steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_hydrate") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|hydrate", S = vpHydSetup(SEED, { salts: CFG.salts });
+const st = { where: "bench", added: false, heatMin: 0, heats: 0, hot: false, lit: false, tare: 0, disp: "0.0000", n: 0,
+  rec: { m0: "", m1: "", h1: "", h2: "", h3: "", h4: "", h5: "" } };
+const STEPS0 = [
+  ["tare", "With the balance pan empty, press Tare."],
+  ["m0", "Weigh the clean, dry crucible with its lid; record the mass to 0.0001 g."],
+  ["add", "Add about 2 g of the hydrate to the crucible."],
+  ["m1", "Weigh the crucible, lid and hydrate; record the mass."],
+  ["heat", "Set the crucible on the clay triangle, lid slightly open, and heat it for 5 minutes."],
+  ["cool", "Move the crucible with tongs to the desiccator and let it cool to room temperature."],
+  ["h1", "Weigh the cooled crucible and record the mass."],
+  ["const", "Heat, cool and weigh again until two masses agree within 0.002 g (constant mass)."],
+  ["calc", "Calculate the moles of water per mole of anhydrous salt and write the formula."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.12, "balance");
+const jar = new THREE.Group(); jar.position.set(-.55, TOP, .3); scene.add(jar); jar.name = "sample";
+const jk = lathe([[0, 0], [.03, 0], [.031, .002], [.031, .065], [.034, .069]], M.glass); jk.castShadow = false; jar.add(jk);
+const HC = VP_HYD[S.salt].col;
+const crysM = new THREE.MeshStandardMaterial({ color: HC[0], roughness: .55 });
+cyl(.026, .028, .035, crysM, 0, .02, 0, jar);
+const jl = new THREE.Mesh(new THREE.PlaneGeometry(.055, .022), new THREE.MeshBasicMaterial({ map: label([[S.name + " hydrate", 50, true], ["formula to be found", 46]], .055, .022, "#fff") })); jl.position.set(0, .045, .032); jar.add(jl);
+// crucible and lid (porcelain)
+const porc = new THREE.MeshStandardMaterial({ color: 0xf3f1ea, roughness: .35 }); porc.side = THREE.DoubleSide;
+const cru = new THREE.Group(); scene.add(cru); cru.name = "crucible";
+cru.add(lathe([[0, 0], [.012, 0], [.014, .002], [.02, .03], [.021, .031]], porc));
+const fill = new THREE.Mesh(new THREE.CylinderGeometry(.015, .012, .012, 24), new THREE.MeshStandardMaterial({ color: HC[0], roughness: .6 })); fill.position.y = .008; fill.visible = false; cru.add(fill);
+const lidG = new THREE.Group(); lidG.position.y = .031; cru.add(lidG); cyl(.022, .022, .003, porc, 0, .0015, 0, lidG); cyl(.004, .004, .006, porc, 0, .006, 0, lidG);
+// ring stand, clay triangle and Bunsen burner
+const rs = new THREE.Group(); rs.position.set(.02, TOP, -.18); scene.add(rs); rs.name = "burner";
+box(.16, .01, .12, M.dark, 0, .005, 0, rs); cyl(.005, .005, .42, M.steel, -.06, .21, -.03, rs);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.045, .003, 8, 32), M.steel); ring.rotation.x = Math.PI / 2; ring.position.set(0, .2, 0); rs.add(ring); box(.06, .006, .006, M.steel, -.03, .2, -.015, rs);
+const clay = new THREE.MeshStandardMaterial({ color: 0xd9c7b0, roughness: .9 });
+for (let i = 0; i < 3; i++) { const a = i * 2 * Math.PI / 3, c = cyl(.004, .004, .07, clay, Math.cos(a) * .022, .2, Math.sin(a) * .022, rs); c.rotation.z = Math.PI / 2; c.rotation.y = a + Math.PI / 2; }
+const burn = new THREE.Group(); rs.add(burn); cyl(.03, .035, .012, M.dark, 0, .006, 0, burn); cyl(.007, .007, .11, M.steel, 0, .066, 0, burn); cyl(.009, .009, .012, M.steel, 0, .024, 0, burn);
+const flameM = new THREE.MeshBasicMaterial({ color: 0x4f8cff, transparent: true, opacity: .55, depthWrite: false });
+const flameI = new THREE.MeshBasicMaterial({ color: 0x9ad0ff, transparent: true, opacity: .7, depthWrite: false });
+const flame = new THREE.Group(); flame.position.y = .122; burn.add(flame);
+const fo = new THREE.Mesh(new THREE.ConeGeometry(.009, .06, 16, 1, true), flameM); fo.position.y = .03; flame.add(fo);
+const fi = new THREE.Mesh(new THREE.ConeGeometry(.005, .022, 12), flameI); fi.position.y = .011; flame.add(fi); flame.visible = false;
+const glow = new THREE.PointLight(0xff9a50, 0, .4); glow.position.set(0, .19, 0); rs.add(glow);
+// desiccator
+const des = new THREE.Group(); des.position.set(.36, TOP, -.08); scene.add(des); des.name = "desiccator";
+const DP = [[0, 0], [.07, 0], [.075, .01], [.075, .09], [.08, .095]]; const dm = lathe(DP, M.glass); dm.castShadow = false; des.add(dm);
+cyl(.068, .068, .02, new THREE.MeshStandardMaterial({ color: 0x5f8fd0, roughness: .8 }), 0, .012, 0, des); cyl(.07, .07, .003, new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .6 }), 0, .03, 0, des);
+const dlid = lathe([[0, .03], [.04, .028], [.07, .012], [.082, 0]], M.glass); dlid.position.y = .095; dlid.castShadow = false; des.add(dlid);
+function placeCru() { let at; if (st.where === "pan") at = new THREE.Vector3(-.42, bal.panY, -.14); else if (st.where === "tri") at = new THREE.Vector3(.02, TOP + .188, -.18); else if (st.where === "desic") at = new THREE.Vector3(.36, TOP + .032, -.08); else at = new THREE.Vector3(-.2, TOP, .26);
+  cru.position.copy(at); lidG.position.x = st.where === "tri" ? .008 : 0; lidG.rotation.z = st.where === "tri" ? -.12 : 0; }
+// ---------- what the instruments show
+function panTrue() { return st.where === "pan" ? vpHydMass(S, st.added, st.heatMin, st.hot) : 0; }
+function showBal(zero) { st.disp = zero ? "0.0000" : vpBalance(panTrue() - st.tare, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+function recKey() { if (!st.added) return "m0"; if (st.heats === 0) return "m1"; return "h" + Math.min(st.heats, 5); }
+const LBL = { m0: "crucible and lid (empty)", m1: "crucible, lid and hydrate", h1: "after heating 1", h2: "after heating 2", h3: "after heating 3", h4: "after heating 4", h5: "after heating 5" };
+// ---------- actions
+function moveCru(w) { if (!PPE.on) return need(); if (w === st.where) return;
+  if (st.where === "tri" && st.lit) return toast("Turn the burner off before moving the hot crucible.", "bad");
+  if (w === "pan" && st.hot) log("Note: the crucible went onto the balance while still hot.");
+  const tgt = w === "pan" ? bal.pan : w === "tri" ? ring : w === "desic" ? des : jar;
+  handTo(handR, wp(tgt, .05), { dur: .45, hold: .4, done: () => { const from = st.where; st.where = w; placeCru(); showBal();
+    if (w === "desic" && st.hot) { st.hot = false; if (st.heats > 0) mark("cool"); log("Moved the hot crucible with tongs into the desiccator and let it cool to room temperature (about 10 minutes in a real lab; the simulation does not make you wait)."); }
+    else log(w === "pan" ? "Put the crucible and lid on the balance pan." : w === "tri" ? "Set the crucible on the clay triangle with the lid slightly open." : w === "desic" ? "Put the crucible in the desiccator." : "Put the crucible down on the bench.");
+    if (from === "pan" && w !== "pan") showBal(); } }); }
+function doTare() { if (!PPE.on) return need(); handTo(handR, wp(bal.d.mesh), { dur: .3, hold: .2, done: () => { st.tare = panTrue(); showBal(true);
+  if (st.where === "pan") log("Pressed Tare with the crucible on the pan. Weigh by difference instead: tare with the pan empty."); else { log("Pressed Tare (0.0000 g, pan empty)."); mark("tare"); } } }); }
+function addHydrate() { if (!PPE.on) return need(); if (st.added) return toast("The crucible already holds the hydrate.", "bad"); if (st.where === "tri" || st.where === "desic") return toast("Bring the crucible to the bench or the balance first.", "bad");
+  if (!st.rec.m0) log("Note: the empty crucible wasn't weighed before the hydrate went in.");
+  handTo(handR, wp(jar, .08), { dur: .4, hold: .7, during: k => { jar.rotation.z = -Math.sin(k * Math.PI) * .5; }, done: () => { jar.rotation.z = 0; st.added = true; fill.visible = true; mark("add"); showBal(); log("Spooned about 2 g of the hydrate into the crucible and put the lid on."); toast("Weigh it and record the mass."); } }); }
+function light(on) { if (!PPE.on) return need(); handTo(handL, wp(burn, .03), { dur: .35, hold: .3, done: () => { st.lit = on; flame.visible = on; glow.intensity = on ? .2 : 0; log(on ? "Lit the Bunsen burner and adjusted it to a gentle blue flame." : "Turned the burner off."); } }); }
+function heat() { if (!PPE.on) return need(); if (st.where !== "tri") return toast("Put the crucible on the clay triangle first.", "bad"); if (!st.lit) return toast("Light the burner first.", "bad"); if (!st.added) return toast("Add the hydrate first.", "bad");
+  if (st.heats > 0 && !st.rec["h" + st.heats]) log("Note: the mass after heating " + st.heats + " wasn't recorded before heating again.");
+  st.heatMin += 5; st.heats++; st.hot = true; mark("heat"); const f = vpHydWater(S, st.heatMin) / S.w0; fill.material.color.setHex(f > .5 ? HC[0] : HC[1]); fill.material.color.lerpColors(new THREE.Color(HC[1]), new THREE.Color(HC[0]), Math.min(1, f * 1.4));
+  log("Heated the crucible for 5 minutes (heating " + st.heats + ", " + st.heatMin + " minutes in all)" + (S.salt === "cuso4" ? "; the blue crystals turn paler as water leaves." : "; steam leaves from under the lid.")); toast("Turn the burner off and cool the crucible in the desiccator."); }
+function readBal() { const k = recKey(); openReading({ title: "Read the balance", note: "Analytical balance, 0.0001 g. This reading goes in: " + LBL[k] + ".", label: "Mass (g)", example: "24.1730", dec: 4, decMsg: "Record four decimal places (e.g. 24.1730).",
+  draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.where === "pan" ? "Crucible and lid on the pan" + (st.hot ? " (still hot)" : "") : "Pan empty"),
+  record: v => { st.rec[k] = v.toFixed(4); if (st.where === "pan") { mark(k === "m0" || k === "m1" ? k : "h1");
+      const hs = [1, 2, 3, 4, 5].map(i => Number(st.rec["h" + i])).filter(x => x > 0); if (hs.length >= 2 && Math.abs(hs[hs.length - 1] - hs[hs.length - 2]) <= .002) { mark("const"); toast("Two masses agree within 0.002 g: constant mass."); } }
+    log("Recorded " + LBL[k] + ": " + v.toFixed(4) + " g (student reading)" + (st.where === "pan" ? "" : " — note: the crucible isn't on the balance") + "."); drawTable(); } }); }
+function reset() { if (st.lit) return toast("Turn the burner off first.", "bad"); Object.assign(st, { where: "bench", added: false, heatMin: 0, heats: 0, hot: false }); fill.visible = false; fill.material.color.setHex(HC[0]); placeCru(); showBal();
+  Object.keys(st.rec).forEach(k => st.rec[k] = ""); drawTable(); unmark("m0", "add", "m1", "heat", "cool", "h1", "const", "calc"); log("Emptied the crucible into the waste container, cleaned and dried it."); toast("Ready to start again."); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec; const row = (k, t) => `<tr><th scope="row">${t}</th><td><input data-k="${k}" aria-label="${t}" value="${R[k]}"></td></tr>`;
+  tb.innerHTML = row("m0", "Crucible and lid (g)") + row("m1", "Crucible, lid and hydrate (g)") + [1, 2, 3, 4, 5].map(i => row("h" + i, "After heating " + i + " (g)")).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const R = st.rec; const hs = [1, 2, 3, 4, 5].map(i => Number(R["h" + i])).filter(x => x > 0);
+  const gr = vpHydGrade(S, { m0: Number(R.m0), m1: Number(R.m1), hs, x: Number(num($("#ans").value)) }); const whole = Number($("#whole").value);
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason + " Water in the hydrate: " + gr.pct.toFixed(2) + "% (from your masses). " + (whole === gr.whole ? "Your formula is " + S.anh + "·" + whole + "H₂O." : "Round your ratio to the nearest whole number for the formula.") +
+    (gr.constant ? "" : " Your last two masses differ by more than 0.002 g: heat again to reach constant mass.") + " Experimental accuracy (vs the true formula): " + (gr.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + gr.reason;
+  if (gr.ok && gr.constant && whole === gr.whole) mark("calc"); }
+placeCru(); showBal(true);
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, balance: { p: [-.38, 1.28, .4], t: [-.42, 1.0, -.12] }, burner: { p: [.08, 1.36, .38], t: [.02, 1.12, -.18] }, desiccator: { p: [.42, 1.25, .3], t: [.36, 1.0, -.08] } },
+  ACTIONS: {
+    balance: () => [["Tare (zero)", doTare], ["Read the display", readBal], [st.where === "pan" ? "Take the crucible off" : "Put the crucible on", () => moveCru(st.where === "pan" ? "bench" : "pan")], ["Look closely", () => focus("balance")]],
+    crucible: () => [["Put it on the balance", () => moveCru("pan")], ["Add about 2 g of hydrate", addHydrate], ["Set it on the clay triangle", () => moveCru("tri")], ["Move it to the desiccator to cool", () => moveCru("desic")], ["Empty and start again", reset]],
+    sample: () => [["Add about 2 g to the crucible", addHydrate], ["Information", () => info(S.name + " hydrate. " + (S.salt === "bacl2" ? "Barium salts are toxic if swallowed: wash your hands after use." : "Irritant; avoid contact with eyes."))]],
+    burner: () => [[st.lit ? "Turn the burner off" : "Light the burner", () => light(!st.lit)], ["Heat for 5 minutes", heat], ["Set the crucible on the triangle", () => moveCru("tri")], ["Look closely", () => focus("burner")]],
+    desiccator: () => [["Cool the crucible here", () => moveCru("desic")], ["Look closely", () => focus("desiccator")], ["Information", () => info("A desiccator keeps the hot, dry salt from taking water back from the air while it cools.")]],
+  },
+  NAMES: { balance: "Analytical balance", crucible: "Crucible and lid", sample: "Hydrate sample", burner: "Bunsen burner and clay triangle", desiccator: "Desiccator" },
+  PICK: { balance: bal.g, crucible: cru, sample: jar, burner: rs, desiccator: des },
+  NEXT: { tare: "balance", m0: "crucible", add: "sample", m1: "balance", heat: "burner", cool: "desiccator", h1: "balance", const: "burner" },
+  ORDER: ["balance", "crucible", "sample", "burner", "desiccator"],
+  WORDS: { balance: "balance mass weigh tare", crucible: "crucible lid porcelain", sample: "hydrate salt crystals jar", burner: "bunsen burner flame clay triangle ring stand heat", desiccator: "desiccator cool dry" },
+  SEARCH_HINT: "balance, crucible, burner",
+  sub(k) { if (k === "balance") return "Display: " + st.disp + " g."; if (k === "burner") return st.lit ? "Lit, gentle blue flame." : "Off."; if (k === "crucible") return (st.added ? "Holds the sample" : "Empty") + (st.hot ? ", hot." : ".") + (st.heats ? " Heated " + st.heats + "×." : ""); return ""; },
+  FIELDS: [{ id: "salts", label: "Possible hydrates (one is chosen per student)", type: "checks", options: Object.keys(VP_HYD).map(k => [k, VP_HYD[k].name + " (" + VP_HYD[k].anh + ")"]) }],
+  validate(f) { return f.salts && f.salts.length ? "" : "Choose at least one hydrate."; },
+  inv() { return { chem: [["sample", "#" + HC[0].toString(16).padStart(6, "0"), S.name + " hydrate", "about 2 g"]],
+    equip: [["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["crucible", "#f3f1ea", "Porcelain crucible and lid", ""], ["burner", "#cfd6dc", "Bunsen burner, ring stand, clay triangle", ""], ["desiccator", "#cfe6ff", "Desiccator", "silica gel"]],
+    safety: "Goggles are required. Hot porcelain looks exactly like cold porcelain: handle the crucible only with tongs and never put it on the balance hot. Tie back long hair near the flame. Heat gently at first so the salt does not spatter." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Weigh by difference: the same crucible and lid throughout. Heat, cool in the desiccator and weigh until two masses agree within 0.002 g. You read and type every mass yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Mass of water = (crucible + hydrate) − (crucible after the last heating). Mass of anhydrous ${S.anh} = (after the last heating) − (empty crucible). Ratio = (mass of water ÷ 18.015 g/mol) ÷ (mass of ${S.anh} ÷ ${S.M.toFixed(2)} g/mol).</p>
+    <label for="ans">Moles of water per mole of ${S.anh}</label> <input id="ans" inputmode="decimal" style="width:90px"> <label for="whole">Formula: ${S.anh}·</label><select id="whole">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => `<option value="${i}">${i}</option>`).join("")}</select>H₂O
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame(dt, adt, t) { if (flame.visible) { const s = 1 + .06 * Math.sin(t * 23) + .04 * Math.sin(t * 37); flame.scale.set(1, s, 1); } },
 };
 };
 
