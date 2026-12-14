@@ -572,6 +572,63 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
     vpCalTemp, vpCalGrade, VP_BLUE, vpSpecSetup, vpAbs, vpFit, vpSpecGrade };
   if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound, VL_METALS } : null);
+
+/* ----- SciFlip Immersive Labs, second set (Dr. Mo 2026-12-13: "make immersive labs for the rest of the experiments"): specific heat of a metal
+   and Boyle's law, on the same deterministic, seeded engine as the pilots (vlabengine.js). Never AI. Students read and type every value.
+   Constants (rounded reference values at 25 °C):
+   - Specific heat capacities, J g⁻¹ °C⁻¹: aluminum 0.897, iron 0.449, zinc 0.388, copper 0.385, lead 0.129 (CRC Handbook values).
+   - Water 4.184 J g⁻¹ °C⁻¹ and 1.00 g/mL. The coffee cup is treated as ideal (no calorimeter heat capacity); the metal loses a small,
+     seeded amount of heat while it is carried from the bath to the cup (0.3–0.9 °C of its temperature), which the student cannot see:
+     it shows up as experimental error, never in the grading of the student's own calculation.
+   - Boiling-water bath: 99.0–99.9 °C (seeded; local pressure below 1 atm), read on the bath thermometer.
+   - Boyle's law: air trapped in a 20 mL syringe at the room temperature, ideal gas (PV = nRT), pressure sensor ±0.2 kPa, syringe scale
+     read to 0.1 mL; the 0.6–1.0 mL of air inside the sensor tubing is included, so PV drifts slightly as in a real apparatus. */
+(function (G, E0) {
+  const E = E0 || require("./vlabengine.js");
+  const { vlRng, vlGauss, vlRound } = E;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const g = (seed, k, sd, lim) => clamp(vlGauss(vlRng(seed + "|" + k), sd), -lim, lim);
+  // ---------- 6. specific heat of a metal
+  const VP_CP = { aluminum: 0.897, iron: 0.449, zinc: 0.388, copper: 0.385, lead: 0.129 };
+  const VP_CP_NAMES = { aluminum: "Aluminum", iron: "Iron", zinc: "Zinc", copper: "Copper", lead: "Lead" };
+  function vpHeatSetup(seed, opts) {
+    const r = vlRng("heat|" + seed), list = (opts && opts.metals && opts.metals.length ? opts.metals : Object.keys(VP_CP)).filter(m => VP_CP[m]);
+    const metal = list[Math.floor(r() * list.length)] || "aluminum";
+    const mass = vlRound(30 + 25 * r(), 4), bath = vlRound(99.0 + 0.9 * r(), 2), water = vlRound(20.5 + 2.0 * r(), 2), lossT = 0.3 + 0.6 * r();
+    return { seed, metal, cp: VP_CP[metal], mass, bath, water, lossT };
+  }
+  // the final temperature of water (mass mw, at Tw) after the hot metal (at Th, minus the transfer cooling) is added; ideal cup
+  function vpHeatFinal(S, mw, Tw) { const Th = S.bath - S.lossT, a = S.mass * S.cp, b = mw * 4.184; return (a * Th + b * Tw) / (a + b); }
+  function vpHeatCurve(Tw, Tf, tSec) { return tSec <= 0 ? Tw : Tw + (Tf - Tw) * (1 - Math.exp(-tSec / 6)); }   // the cup reaches equilibrium in about half a minute
+  function vpHeatGrade(S, d) {   // d: { m (metal g), vw (mL water), th (bath °C), tw (water °C), tf (final °C), answer (J/g°C), id }
+    if (!(d.m > 0 && d.vw > 0) || !(d.th > d.tf && d.tf > d.tw)) return { ok: false, reason: "Record the metal mass, the water volume and the three temperatures (bath > final > water) first." };
+    const own = d.vw * 1.00 * 4.184 * (d.tf - d.tw) / (d.m * (d.th - d.tf)), err = Math.abs(d.answer - own) / own;
+    const near = Object.keys(VP_CP).sort((x, y) => Math.abs(VP_CP[x] - own) - Math.abs(VP_CP[y] - own))[0];
+    return { ok: err <= 0.02, own: vlRound(own, 3), idOk: d.id === S.metal, nearest: near, accuracy: vlRound(Math.abs(own - S.cp) / S.cp, 4),
+      reason: err <= 0.02 ? "Your specific heat follows from your own data (heat lost by the metal = heat gained by the water)." : "Your answer doesn't follow from your own data (expected " + own.toFixed(3) + " J g⁻¹ °C⁻¹ from your readings)." };
+  }
+  // ---------- 7. Boyle's law (syringe + pressure sensor)
+  function vpBoyleSetup(seed) {
+    const r = vlRng("boyle|" + seed), T = 20.5 + 2.5 * r(), dead = 0.6 + 0.4 * r(), Patm = 99.5 + 3.0 * r();   // kPa at the start, syringe at 20.0 mL
+    const nRT = Patm * (20.0 + dead);   // kPa·mL, fixed amount of air at constant T
+    return { seed, T: vlRound(T, 1), dead: vlRound(dead, 2), Patm: vlRound(Patm, 1), nRT };
+  }
+  function vpBoyleP(S, V, n) { return vlRound(S.nRT / (V + S.dead) + g(S.seed, "p|" + n, 0.08, 0.2), 1); }   // sensor reading, kPa (0.1)
+  function vpBoyleFit(pts) {   // least squares of P against 1/V: slope = k (kPa·mL)
+    const xs = pts.map(p => 1 / p.v), ys = pts.map(p => p.p), n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+    const m = sxy / sxx; return { m, b: my - m * mx, r2: sxy * sxy / (sxx * syy) };
+  }
+  function vpBoyleGrade(S, d) {   // d: { pts: [{v, p}], k (student's PV constant, kPa·mL) }
+    const pts = (d.pts || []).filter(p => p.v > 0 && p.p > 0); if (pts.length < 5) return { ok: false, reason: "Record at least five volume–pressure pairs first." };
+    const vs = new Set(pts.map(p => p.v)); if (vs.size < 5) return { ok: false, reason: "Use at least five different volumes." };
+    const pv = pts.map(p => p.p * p.v), mean = pv.reduce((a, b) => a + b, 0) / pv.length, f = vpBoyleFit(pts), err = Math.abs(d.k - mean) / mean;
+    return { ok: err <= 0.01, mean: vlRound(mean, 0), spread: vlRound((Math.max(...pv) - Math.min(...pv)) / mean, 4), slope: vlRound(f.m, 0), r2: vlRound(f.r2, 4),
+      reason: err <= 0.01 ? "Your PV constant is the average of P × V from your own readings." : "Your PV constant doesn't match the average of your own P × V values (" + mean.toFixed(0) + " kPa·mL)." };
+  }
+  const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade };
+  if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
@@ -580,7 +637,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -1345,6 +1402,251 @@ return {
     $("#plot-btn").onclick = () => { const f = plot(); if (!f) return toast("Record at least two standards first.", "bad"); st.rec.fit = f; mark("graph"); log("Plotted the calibration graph and fitted a straight line (R² = " + f.r2.toFixed(4) + ")."); }; },
   renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">From your line A = m × c + b: c = (A<sub>drink</sub> − b) ÷ m. Beer's law: A = ε b c.</p>
     <label for="ans">Blue 1 in the drink (µM)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+};
+};
+
+// ---------- Experiment 6: specific heat of an unknown metal (vbpilot2.js: balance, boiling-water bath, coffee-cup calorimeter, digital thermometers)
+EXPS.specheat = function () {
+const CFG0 = { title: "Specific Heat of a Metal", guide: "guided", metals: Object.keys(VP_CP), water: 50, steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_specheat") || "{}")); } catch (e) {}
+const VW = Number(CFG.water) === 75 ? 75 : 50, VS = VW.toFixed(1);
+const SEED = SEEDBASE + "|specheat", S = vpHeatSetup(SEED, { metals: CFG.metals });
+const BOAT = vlRound(1.2 + .4 * vlRng("boat|" + SEED)(), 4);
+const st = { boatOn: false, tare: 0, where: "jar", heated: false, cylV: 0, cupV: 0, probe: "rest", mixAt: null, Tf: null, lid: false, disp: "0.0000", n: 0, trace: [],
+  rec: { m: "", vw: "", th: "", tw: "", tf: "" } };
+const STEPS0 = [
+  ["tare", "Place a weighing boat on the balance and press Tare."],
+  ["weigh", "Pour the metal into the boat; read and record its mass to 0.0001 g."],
+  ["heat", "Slide the metal into the dry test tube in the boiling-water bath and let it reach the bath temperature."],
+  ["th", "Read the bath thermometer and record the temperature of the hot metal."],
+  ["water", "Measure " + VS + " mL of distilled water in the graduated cylinder; read and record it."],
+  ["pour", "Pour the water into the coffee-cup calorimeter."],
+  ["tw", "Put the thermometer in the cup and record the water temperature."],
+  ["mixx", "Quickly tip the hot metal into the cup, cover it and stir."],
+  ["tf", "Watch the thermometer and record the highest temperature."],
+  ["calc", "Calculate the specific heat of the metal and identify it."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.12, "balance");
+const boat = new THREE.Group(); boat.position.set(-.62, TOP, .2); scene.add(boat); boat.name = "boat";
+const boatM = M.white.clone(); boatM.side = THREE.DoubleSide; const boatMesh = lathe([[0, 0], [.028, 0], [.036, .012], [.037, .013]], boatM, 4); boatMesh.rotation.y = Math.PI / 4; boat.add(boatMesh);
+const jar = new THREE.Group(); jar.position.set(-.5, TOP, .32); scene.add(jar); jar.name = "sample";
+const jk = lathe([[0, 0], [.028, 0], [.029, .002], [.029, .06], [.032, .064]], M.glass); jk.castShadow = false; jar.add(jk);
+const jl = new THREE.Mesh(new THREE.PlaneGeometry(.05, .02), new THREE.MeshBasicMaterial({ map: label([["Unknown metal", 60, true], ["sample #" + (1 + vlHash(SEED) % 40), 52]], .05, .02, "#fff") })); jl.position.set(0, .035, .03); jar.add(jl);
+const MCOL = { aluminum: 0xc9ccd0, iron: 0x5e6266, zinc: 0xa9b3bb, copper: 0xb8733e, lead: 0x6f7682 };
+const metM = new THREE.MeshStandardMaterial({ color: MCOL[S.metal] || 0x999999, roughness: .35, metalness: .9 });
+const shot = new THREE.Group(); scene.add(shot);
+for (let i = 0; i < 10; i++) { const r = vlRng("shot|" + i); const s = new THREE.Mesh(new THREE.SphereGeometry(.0045, 14, 10), metM); s.position.set((r() - .5) * .012, .005 + i * .0032, (r() - .5) * .012); s.castShadow = true; shot.add(s); }
+// hot plate with a 400 mL beaker of boiling water, a test tube held in it, and the bath thermometer
+const hp = new THREE.Group(); hp.position.set(-.08, TOP, -.2); scene.add(hp); hp.name = "bath";
+box(.18, .05, .18, new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: .5 }), 0, .025, 0, hp); cyl(.075, .075, .004, M.dark, 0, .052, 0, hp);
+const hpd = display(.06, .02, hp, 0, .03, .091, 0); hpd.set("HEAT", "on");
+const BP = [[0, 0], [.045, 0], [.046, .002], [.046, .12], [.05, .125]]; const bm = lathe(BP, M.glass); bm.position.y = .054; bm.castShadow = false; hp.add(bm);
+const bLiq = new THREE.Mesh(liquidIn(BP, 300, .002).g, liqMat(0xdff0ff, .5)); bLiq.position.y = .054; bLiq.renderOrder = 1; bm.renderOrder = 2; hp.add(bLiq);
+const tube = new THREE.Group(); tube.position.set(.012, .07, .0); hp.add(tube); const tb = cyl(.009, .009, .13, M.glass, 0, .065, 0, tube, 24, true); tb.castShadow = false;
+const bubbles = new THREE.Group(); hp.add(bubbles); for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.0025, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .6 })); b.userData.k = i; bubbles.add(b); }
+const bth = new THREE.Group(); bth.position.set(.12, TOP, -.08); scene.add(bth); bth.name = "baththermo";
+box(.06, .025, .1, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .5 }), 0, .0125, 0, bth); const bdisp = display(.045, .02, bth, 0, .0255, .005, -Math.PI / 2);
+const bprobe = cyl(.0018, .0018, .17, M.steel, -.025, .12, 0, hp);
+// coffee cup, cylinder, cup thermometer
+const cylr = makeCylinder(.24, .12, VW > 50 ? 100 : 50, "cylinder");
+const cupG = new THREE.Group(); cupG.position.set(.34, TOP, -.12); scene.add(cupG); cupG.name = "cup";
+const CUPP = [[0, 0], [.03, 0], [.031, .002], [.042, .095], [.044, .097]];
+const foamD = M.foam.clone(); foamD.side = THREE.DoubleSide; cupG.add(lathe(CUPP, foamD)); const c2 = lathe(CUPP, foamD); c2.position.y = .012; c2.scale.set(1.04, 1, 1.04); cupG.add(c2);
+const lid = cyl(.046, .046, .004, M.foam, 0, .112, 0, cupG); lid.visible = false;
+const cupLiq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdff0ff, .55)); cupG.add(cupLiq); let cupDrawn = -1;
+const th = new THREE.Group(); th.position.set(.5, TOP, .2); scene.add(th); th.name = "thermo";
+box(.06, .025, .1, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .5 }), 0, .0125, 0, th); const tdisp = display(.045, .02, th, 0, .0255, .005, -Math.PI / 2);
+const probe = new THREE.Group(); scene.add(probe); cyl(.0018, .0018, .16, M.steel, 0, .08, 0, probe); cyl(.004, .004, .03, M.dark, 0, .17, 0, probe);
+function placeProbe() { if (st.probe === "cup") { probe.position.set(.34 + .015, TOP + .01, -.12); probe.rotation.z = .08; } else { probe.position.set(.42, TOP + .028, .28); probe.rotation.z = Math.PI / 2; } }
+function placeShot() { let at; if (st.where === "cup") at = new THREE.Vector3(.34, TOP + .006, -.12); else if (st.where === "tube") at = wp(tube, .01); else if (st.where === "pan") at = new THREE.Vector3(-.42, bal.panY + .002, -.14); else at = wp(jar, .002);
+  shot.position.copy(at); shot.scale.setScalar(st.where === "tube" ? .7 : 1); }
+// ---------- what the instruments show
+function panTrue() { return (st.boatOn ? BOAT : 0) + (st.where === "pan" ? S.mass : 0); }
+function showBal(zero) { st.disp = zero ? "0.0000" : vpBalance(panTrue() - st.tare, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+function bathT() { return S.bath + g01("bt") * .04; }
+function g01(k) { return (vlRng(SEED + "|" + k + "|" + Math.floor(performance.now() / 4000))() - .5); }
+function cupT() { if (st.cupV < 3) return null; if (st.mixAt != null) return vpHeatCurve(S.water, st.Tf, (performance.now() - st.mixAt) / 1000); return S.water; }
+function tShown() { if (st.probe !== "cup") return "--.-"; const t = cupT(); return t == null ? "--.-" : t.toFixed(1); }
+// ---------- actions
+function doBoat() { if (!PPE.on) return need(); if (st.where === "pan") return toast("The metal is in the boat. Move it to the test tube first.", "bad");
+  handTo(handL, wp(st.boatOn ? bal.pan : boat, .02), { done: () => { st.boatOn = !st.boatOn; boat.position.set(st.boatOn ? -.42 : -.62, st.boatOn ? bal.panY - .002 : TOP, st.boatOn ? -.14 : .2); showBal(); log(st.boatOn ? "Placed a weighing boat on the balance pan." : "Took the weighing boat off the balance."); } }); }
+function doTare() { if (!PPE.on) return need(); handTo(handR, wp(bal.d.mesh), { dur: .3, hold: .2, done: () => { st.tare = panTrue(); showBal(true); log("Pressed Tare (0.0000 g" + (st.boatOn ? " with the boat on the pan" : "") + ")."); if (st.boatOn && st.where !== "pan") mark("tare"); } }); }
+function doMetalToBoat() { if (!PPE.on) return need(); if (!st.boatOn) return toast("Put a weighing boat on the balance first.", "bad"); if (st.where !== "jar") return toast("The metal isn't in its jar.", "bad");
+  handTo(handR, wp(jar, .08), { dur: .4, hold: .5, during: k => { jar.rotation.z = -Math.sin(k * Math.PI) * 1.2; }, done: () => { jar.rotation.z = 0; st.where = "pan"; placeShot(); showBal(); log("Poured the metal into the weighing boat."); toast("Read the mass yourself."); } }); }
+function readBal() { openReading({ title: "Read the balance", note: "Analytical balance, 0.0001 g. Record all four decimal places.", label: "Mass (g)", example: "38.5124", dec: 4, decMsg: "Record four decimal places (e.g. 38.5120).",
+  draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.boatOn ? "Weighing boat on the pan" + (st.tare ? " (tared)" : " (not tared)") : "Pan empty"),
+  record: v => { st.rec.m = v.toFixed(4); if (st.where === "pan") mark("weigh"); log("Recorded metal mass " + v.toFixed(4) + " g (student reading)" + (st.where === "pan" ? "" : " — note: the metal isn't on the balance") + "."); drawTable(); } }); }
+function doToTube() { if (!PPE.on) return need(); if (st.where !== "pan") return toast(st.where === "jar" ? "Weigh the metal first." : "The metal isn't in the boat.", "bad");
+  if (!done.has("weigh")) log("Note: the mass wasn't recorded before the metal left the balance.");
+  handTo(handR, wp(tube, .14), { dur: .5, hold: .9, during: k => { boat.rotation.z = -Math.sin(k * Math.PI) * 1.1; }, done: () => { boat.rotation.z = 0; st.where = "tube"; st.heated = true; st.boatOn = false; boat.position.set(-.62, TOP, .2); placeShot(); showBal(); mark("heat");
+    log("Slid the metal into the dry test tube in the boiling-water bath and left it until it reached the bath temperature (at least 5 minutes in a real lab; the simulation does not make you wait)."); toast("Read the bath thermometer."); } }); }
+function readBath() { openReading({ title: "Read the bath thermometer", note: "Digital thermometer in the boiling water, 0.1 °C. The metal in the test tube is at this temperature.", label: "Temperature (°C)", example: "99.4", dec: 1, decMsg: "Record to 0.1 °C (e.g. 99.4).",
+  draw: c => drawDigital(c, bathT().toFixed(1) + " °C", "Bath thermometer", "Probe in the boiling-water bath"),
+  record: v => { st.rec.th = v.toFixed(1); if (st.heated) mark("th"); log("Recorded bath (hot metal) temperature " + v.toFixed(1) + " °C (student reading)."); drawTable(); } }); }
+function measureWater() { if (!PPE.on) return need(); if (st.cylV > .05) return toast("The cylinder isn't empty.", "bad");
+  handTo(handR, wp(wash, .12), { dur: .45, hold: .9, during: k => { wash.rotation.z = Math.sin(k * Math.PI) * .9; }, done: () => { wash.rotation.z = 0; st.cylV = vlRound(VW + (vlRng(SEED + "|cylw")() - .5) * .6, 2); log("Filled the graduated cylinder to about " + VW + " mL with distilled water."); toast("Read the volume yourself."); focus("cyl"); } }); }
+function readCyl() { if (st.cylV <= .05) return toast("The cylinder is empty.", "bad"); openReading({ title: "Read the graduated cylinder", note: "Eye level with the bottom of the meniscus; 1 mL marks, estimate to 0.1 mL.", label: "Volume (mL)", example: VS, dec: 1, decMsg: "Read to 0.1 mL (e.g. " + VS + ").",
+  draw: c => drawMeniscus(c, st.cylV, { minor: 1, labelEvery: 5, span: 6, foot: (VW > 50 ? "100" : "50") + " mL graduated cylinder · distilled water" }),
+  record: v => { st.rec.vw = v.toFixed(1); mark("water"); log("Recorded water volume " + v.toFixed(1) + " mL (student reading)."); drawTable(); } }); }
+function pourWater() { if (!PPE.on) return need(); if (st.cylV <= .05) return toast("The cylinder is empty.", "bad"); if (st.cupV > 0) return toast("The cup already has water.", "bad");
+  handTo(handR, wp(cupG, .12), { dur: .45, hold: .9, during: k => { cylr.g.rotation.z = -Math.sin(k * Math.PI) * 1.6; }, done: () => { cylr.g.rotation.z = 0; st.cupV = st.cylV; st.cylV = 0; mark("pour"); log("Poured the water into the coffee-cup calorimeter."); } }); }
+function moveProbe(w) { if (!PPE.on) return need(); handTo(handL, wp(w === "cup" ? cupG : th, .1), { dur: .4, hold: .4, done: () => { st.probe = w; placeProbe(); log(w === "cup" ? "Put the thermometer in the cup." : "Put the thermometer down."); } }); }
+function readT() { if (st.probe !== "cup") return toast("Put the thermometer in the cup first.", "bad"); if (st.cupV < 3) return toast("The cup is empty.", "bad");
+  openReading({ title: "Read the thermometer", note: "Digital thermometer, 0.1 °C. " + (st.mixAt != null ? "The temperature is rising: record the highest value it reaches." : "Record the steady water temperature."), label: "Temperature (°C)", example: "21.6", dec: 1, decMsg: "Record to 0.1 °C (e.g. 21.6).",
+    draw: c => drawDigital(c, tShown() + " °C", "Digital thermometer", "Probe in the coffee cup"),
+    record: v => { if (st.mixAt == null) { st.rec.tw = v.toFixed(1); mark("tw"); log("Recorded water temperature " + v.toFixed(1) + " °C."); } else { st.rec.tf = v.toFixed(1); mark("tf"); log("Recorded the highest temperature " + v.toFixed(1) + " °C."); } drawTable(); } }); }
+function addMetal() { if (!PPE.on) return need(); if (st.where !== "tube") return toast("The metal must be heated in the test tube first.", "bad"); if (st.cupV < 3) return toast("Put the water in the cup first.", "bad");
+  if (st.probe !== "cup") return toast("Put the thermometer in the cup first so you see the temperature rise.", "bad"); if (!done.has("tw")) log("Note: the water temperature wasn't recorded before the metal went in.");
+  handTo(handR, wp(cupG, .14), { dur: .45, hold: 1.0, during: k => { tube.rotation.z = -Math.sin(k * Math.PI) * 1.2; }, done: () => { tube.rotation.z = 0; st.where = "cup"; placeShot(); st.Tf = vpHeatFinal(S, st.cupV, S.water); st.mixAt = performance.now(); st.lid = true; lid.visible = true; st.trace = []; mark("mixx");
+    log("Lifted the test tube out of the bath with the tongs, tipped the hot metal into the cup at once, covered it and stirred."); toast("Watch the thermometer."); } }); }
+function stir() { if (st.cupV < 3) return toast("The cup is empty.", "bad"); handTo(handL, wp(cupG, .12), { dur: .3, hold: .8 }); log("Stirred gently with the probe."); }
+function reset() { if (st.cupV < .1 && st.where !== "cup") return toast("Nothing to empty."); st.cupV = 0; st.mixAt = null; st.lid = false; lid.visible = false; if (st.where === "cup") { st.where = "jar"; st.heated = false; } placeShot();
+  unmark("heat", "th", "pour", "tw", "mixx", "tf"); log("Poured the water down the sink, dried the metal and returned it to its jar."); toast("Ready to repeat."); }
+// ---------- data, trace and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec; const row = (k, t) => `<tr><th scope="row">${t}</th><td><input data-k="${k}" aria-label="${t}" value="${R[k]}"></td></tr>`;
+  tb.innerHTML = row("m", "Mass of metal (g)") + row("vw", "Volume of water (mL)") + row("th", "Temperature of the hot metal (bath, °C)") + row("tw", "Initial water temperature (°C)") + row("tf", "Highest temperature of the mixture (°C)");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function drawTrace() { const c = $("#trace"); if (!c) return; const gg = c.getContext("2d"), W = c.width, H = c.height; gg.fillStyle = "#0f2b45"; gg.fillRect(0, 0, W, H); gg.strokeStyle = "#2b5578"; gg.strokeRect(40, 10, W - 50, H - 35);
+  gg.fillStyle = "#a9c3d6"; gg.font = "12px Inter, Arial"; gg.fillText("Thermometer log (probe in the cup) · time (s)", 44, H - 6); if (!st.trace.length) { gg.fillText("Starts when the metal goes in.", 60, 40); return; }
+  const ts = st.trace.map(p => p[1]), lo = Math.floor(Math.min(...ts) - .5), hi = Math.ceil(Math.max(...ts) + .5), X = t => 40 + (W - 50) * Math.min(t, 60) / 60, Y = v => 10 + (H - 35) * (1 - (v - lo) / Math.max(.1, hi - lo));
+  gg.fillText(hi + " °C", 2, 18); gg.fillText(lo + " °C", 2, H - 28); gg.strokeStyle = "#ffb547"; gg.lineWidth = 2; gg.beginPath(); st.trace.forEach(([t, v], i) => i ? gg.lineTo(X(t), Y(v)) : gg.moveTo(X(t), Y(v))); gg.stroke(); }
+function check() { const R = st.rec; const gr = vpHeatGrade(S, { m: Number(R.m), vw: Number(R.vw), th: Number(R.th), tw: Number(R.tw), tf: Number(R.tf), answer: Number(num($("#ans").value)), id: $("#metal").value });
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason + " " + (gr.idOk ? "Your identification matches the sample." : "Check your identification: which value in the table is closest to yours?") + " Experimental accuracy (vs the reference value): " + (gr.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + gr.reason;
+  if (gr.ok && gr.idOk) mark("calc"); }
+placeProbe(); bdisp.set(bathT().toFixed(1), "°C");
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, BOAT },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, cyl: { p: [.32, 1.2, .5], t: [.24, 1.02, .12] }, cup: { p: [.42, 1.24, .26], t: [.34, 1.0, -.12] }, balance: { p: [-.38, 1.28, .4], t: [-.42, 1.0, -.12] }, bath: { p: [-.02, 1.3, .3], t: [-.08, 1.02, -.2] } },
+  ACTIONS: {
+    balance: () => [["Tare (zero)", doTare], ["Read the display", readBal], [st.boatOn ? "Take the boat off" : "Put a weighing boat on", doBoat], ["Look closely", () => focus("balance")]],
+    boat: () => [[st.boatOn ? "Take it off the balance" : "Put it on the balance", doBoat], ["Slide the metal into the hot test tube", doToTube]],
+    sample: () => [["Pour the metal into the weighing boat", doMetalToBoat], ["Information", () => info("An unknown metal (shot). Not hazardous; hot metal burns — use tongs.")]],
+    bath: () => [["Slide the metal into the test tube", doToTube], ["Tip the hot metal into the cup", addMetal], ["Look closely", () => focus("bath")], ["Information", () => info("A 400 mL beaker of boiling water on a hot plate holds a dry test tube. Never let water get into the test tube.")]],
+    baththermo: () => [["Read the bath temperature", readBath]],
+    cylinder: () => [[st.cylV > .05 ? "Read the volume" : "Fill with about " + VW + " mL of water", st.cylV > .05 ? readCyl : measureWater], ["Read the volume", readCyl], ["Pour into the coffee cup", pourWater], ["Look closely", () => focus("cyl")]],
+    cup: () => [["Tip in the hot metal, cover and stir", addMetal], ["Stir", stir], ["Put the thermometer in", () => moveProbe("cup")], ["Empty and start again", reset], ["Look closely", () => focus("cup")]],
+    thermo: () => [["Read the thermometer", readT], ["Put the probe in the cup", () => moveProbe("cup")], ["Put it down", () => moveProbe("rest")]],
+    wash: () => [["Fill the cylinder", measureWater]],
+    waste: () => [["Information", () => info("The water goes down the sink. Dry the metal and return it to its jar.")]],
+  },
+  NAMES: { balance: "Analytical balance", boat: "Weighing boat", sample: "Unknown metal sample", bath: "Boiling-water bath", baththermo: "Bath thermometer", cylinder: "Graduated cylinder", cup: "Coffee-cup calorimeter", thermo: "Digital thermometer", waste: "Sink" },
+  PICK: { balance: bal.g, boat, sample: jar, bath: hp, baththermo: bth, cylinder: cylr.g, cup: cupG, thermo: th },
+  NEXT: { tare: "balance", weigh: "sample", heat: "bath", th: "baththermo", water: "cylinder", pour: "cylinder", tw: "thermo", mixx: "cup", tf: "thermo" },
+  ORDER: ["balance", "boat", "sample", "bath", "baththermo", "cylinder", "cup", "thermo"],
+  WORDS: { balance: "balance mass weigh tare", boat: "weighing boat", sample: "metal unknown shot jar", bath: "hot plate boiling water bath test tube", baththermo: "bath thermometer temperature", cylinder: "graduated cylinder water volume", cup: "coffee cup calorimeter styrofoam lid", thermo: "thermometer probe temperature" },
+  SEARCH_HINT: "balance, bath, cup",
+  sub(k) { if (k === "balance") return "Display: " + st.disp + " g."; if (k === "thermo") return "Shows " + tShown() + " °C."; if (k === "bath") return st.where === "tube" ? "The metal is heating in the test tube." : "Boiling water; the test tube is dry."; if (k === "cylinder") return st.cylV > .05 ? "Holds water. Read it yourself." : "Empty."; return ""; },
+  FIELDS: [{ id: "metals", label: "Possible unknown metals (one is chosen per student)", type: "checks", options: Object.keys(VP_CP).map(k => [k, VP_CP_NAMES[k] + " " + VP_CP[k].toFixed(3) + " J g⁻¹ °C⁻¹"]) },
+           { id: "water", label: "Water in the calorimeter", num: true, options: [[50, "50.0 mL"], [75, "75.0 mL"]] }],
+  validate(f) { return f.metals && f.metals.length ? "" : "Choose at least one metal."; },
+  inv() { return { chem: [["sample", "#" + (MCOL[S.metal] || 0x999999).toString(16).padStart(6, "0"), "Unknown metal sample", "shot · hot metal burns"], ["wash", "#f5f5f5", "Distilled water", "wash bottle"]],
+    equip: [["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["boat", "#f6f6f2", "Weighing boat", ""], ["bath", "#cfe6ff", "Boiling-water bath", "hot plate, 400 mL beaker, test tube"], ["baththermo", "#f0c419", "Bath thermometer", "0.1 °C"],
+      ["cylinder", "#cfe6ff", "Graduated cylinder", "read to 0.1 mL"], ["cup", "#fbfbf8", "Coffee-cup calorimeter", "two nested cups, lid"], ["thermo", "#f0c419", "Digital thermometer", "0.1 °C"], ["waste", "#f0c419", "Sink", ""]],
+    safety: "Goggles are required. The hot plate, boiling water and hot metal cause burns: use tongs or a test-tube holder and keep the cord away from the water. Keep the test tube dry inside so the metal is not wet when it goes into the cup." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Hot metal (in boiling water) added to ${VS} mL of water in an ideal coffee-cup calorimeter (no calorimeter heat capacity; the metal cools a little while it is carried, as in a real lab). You read and type every measurement yourself. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><tbody></tbody></table><canvas id="trace" width="420" height="170" style="border-radius:8px;max-width:100%" aria-label="Thermometer log after adding the metal"></canvas></div>`; drawTable(); drawTrace(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Heat lost by the metal = heat gained by the water: m<sub>metal</sub> × c<sub>metal</sub> × (T<sub>hot</sub> − T<sub>final</sub>) = m<sub>water</sub> × 4.184 J g⁻¹ °C⁻¹ × (T<sub>final</sub> − T<sub>water</sub>), with m<sub>water</sub> = volume × 1.00 g/mL.</p>
+    <table class="dt" style="min-width:0;margin-bottom:8px"><thead><tr><th scope="col">Metal</th><th scope="col">Specific heat (J g⁻¹ °C⁻¹)</th></tr></thead><tbody>${Object.keys(VP_CP).map(k => `<tr><td>${VP_CP_NAMES[k]}</td><td>${VP_CP[k].toFixed(3)}</td></tr>`).join("")}</tbody></table>
+    <label for="ans">Specific heat (J g⁻¹ °C⁻¹)</label> <input id="ans" inputmode="decimal" style="width:110px"> <label for="metal">The metal is</label> <select id="metal">${Object.keys(VP_CP).map(k => `<option value="${k}">${VP_CP_NAMES[k]}</option>`).join("")}</select>
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame(dt, adt, t) { cylr.setV(st.cylV); tdisp.set(tShown(), "°C"); bdisp.set(bathT().toFixed(1), "°C"); if (!st.placed) { st.placed = true; placeShot(); }
+    bubbles.children.forEach(b => { const k = b.userData.k, ph = (t * .6 + k * .37) % 1; b.position.set(Math.cos(k * 2.4) * .03, .06 + ph * .1, Math.sin(k * 2.4) * .03); b.visible = ph < .95; });
+    if (Math.abs(st.cupV - cupDrawn) > .05) { const L = liquidIn(CUPP, st.cupV, .002); cupLiq.geometry.dispose(); cupLiq.geometry = L.g; cupDrawn = st.cupV; cupLiq.visible = st.cupV > .5; }
+    if (st.mixAt != null && st.probe === "cup") { const s = (performance.now() - st.mixAt) / 1000; if (s <= 60 && (!st.trace.length || s - st.trace[st.trace.length - 1][0] > .5)) { st.trace.push([s, Number(tShown())]); drawTrace(); } } },
+};
+};
+
+// ---------- Experiment 7: Boyle's law (vbpilot2.js: air sealed in a 20 mL syringe on a pressure sensor; constant temperature)
+EXPS.boyle = function () {
+const CFG0 = { title: "Boyle's Law", guide: "guided", minPts: 6, steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_boyle") || "{}")); } catch (e) {}
+const MINP = Math.max(5, Math.min(10, Number(CFG.minPts) || 6));
+const SEED = SEEDBASE + "|boyle", S = vpBoyleSetup(SEED);
+const VOLS = [20, 18, 16, 14, 12, 10, 8, 6];
+const st = { sealed: false, Vset: 20, Vtrue: 20, n: 0, disp: "--.-", rows: [], cur: { v: "", p: "" } };
+const STEPS0 = [
+  ["open", "With the valve open, set the plunger to the 20 mL mark, then close the valve to seal the air in."],
+  ["first", "Read the syringe volume (to 0.1 mL) and the pressure (to 0.1 kPa); record them as the first pair."],
+  ["more", "Push the plunger to smaller volumes, one step at a time; record at least " + MINP + " volume–pressure pairs."],
+  ["calc", "Calculate P × V for each pair and the average PV constant."]];
+// ---------- bench: a pressure sensor box with display, tubing and a syringe clamped horizontally
+const sen = new THREE.Group(); sen.position.set(.1, TOP, -.12); scene.add(sen); sen.name = "sensor";
+box(.14, .05, .1, new THREE.MeshStandardMaterial({ color: 0x2f6fb7, roughness: .45 }), 0, .025, 0, sen);
+const sd = display(.09, .028, sen, 0, .0505, .0, -Math.PI / 2); sd.set("--.-", "kPa");
+const lab = new THREE.Mesh(new THREE.PlaneGeometry(.09, .016), new THREE.MeshBasicMaterial({ map: label([["Gas pressure sensor  0–210 kPa", 54, true, "#fff"]], .09, .016, "#2f6fb7", "#fff") })); lab.position.set(0, .028, .0505); sen.add(lab);
+const valve = cyl(.006, .006, .02, M.dark, -.08, .03, 0, sen); valve.rotation.z = Math.PI / 2;
+const knob = box(.004, .014, .02, M.red, -.09, .042, 0, sen);
+const syr = new THREE.Group(); syr.position.set(-.2, TOP + .03, -.12); scene.add(syr); syr.name = "syringe";
+const BAR = .11, R0 = .0095;   // 20 mL barrel: 0.11 m long × 9.5 mm radius (scaled for view)
+const barrel = cyl(R0, R0, BAR, M.glass, 0, 0, 0, syr, 32, true); barrel.rotation.z = Math.PI / 2; barrel.castShadow = false;
+const scaleC = document.createElement("canvas"); scaleC.width = 1024; scaleC.height = 64; { const sg = scaleC.getContext("2d"); sg.fillStyle = "#0b1f33"; for (let v = 0; v <= 20; v += .5) { const x = 1024 * (1 - v / 20); const L = v % 5 === 0 ? 40 : v % 1 === 0 ? 26 : 14; sg.fillRect(x - 2, 0, 4, L); if (v % 5 === 0) { sg.font = "600 22px Inter, Arial"; sg.fillText(String(v), Math.min(990, x + 4), 60); } } }
+const sct = new THREE.CanvasTexture(scaleC); sct.colorSpace = THREE.SRGBColorSpace;
+const sc = new THREE.Mesh(new THREE.CylinderGeometry(R0 + .0006, R0 + .0006, BAR, 24, 1, true, Math.PI * .75, Math.PI / 2), new THREE.MeshBasicMaterial({ map: sct, transparent: true, depthWrite: false })); sc.rotation.z = Math.PI / 2; syr.add(sc);
+const tip = cyl(.003, .006, .016, M.plastic, BAR / 2 + .008, 0, 0, syr); tip.rotation.z = -Math.PI / 2;
+const tubing = cyl(.003, .003, .15, new THREE.MeshStandardMaterial({ color: 0xe8eef2, transparent: true, opacity: .7 }), 0, 0, 0, scene); tubing.position.set(-.055, TOP + .03, -.12); tubing.rotation.z = Math.PI / 2;
+const plunger = new THREE.Group(); syr.add(plunger);
+cyl(R0 - .0005, R0 - .0005, .006, new THREE.MeshStandardMaterial({ color: 0x333333, roughness: .6 }), 0, 0, 0, plunger).rotation.z = Math.PI / 2;
+const rod = cyl(.003, .003, .12, M.plastic, -.06, 0, 0, plunger); rod.rotation.z = Math.PI / 2; cyl(.012, .012, .004, M.plastic, -.12, 0, 0, plunger).rotation.z = Math.PI / 2;
+const clamp = box(.03, .05, .03, M.dark, 0, -.03, 0, syr);
+function placePlunger() { plunger.position.x = BAR / 2 - BAR * (st.Vtrue / 20); }
+function pNow() { return st.sealed ? vpBoyleP(S, st.Vtrue, st.n) : S.Patm; }
+function showP() { st.disp = pNow().toFixed(1); sd.set(st.disp, "kPa"); }
+// ---------- actions
+function setVol(V) { if (!PPE.on) return need(); if (!st.sealed && V !== 20) return toast("Close the valve first, or the air just escapes and the pressure stays at room pressure.", "bad");
+  handTo(handR, wp(plunger, 0), { dur: .45, hold: .5, done: () => { st.Vset = V; st.Vtrue = vlRound(V + (vlRng(SEED + "|vset|" + (++st.n))() - .5) * .16, 2); placePlunger(); showP(); log("Moved the plunger to about the " + V + " mL mark and held it still."); toast("Read the syringe and the sensor yourself."); } }); }
+function toggleValve() { if (!PPE.on) return need(); handTo(handL, wp(knob, 0), { dur: .35, hold: .3, done: () => { st.sealed = !st.sealed; knob.rotation.x = st.sealed ? Math.PI / 2 : 0;
+  if (st.sealed) { if (Math.abs(st.Vset - 20) < .01) mark("open"); log("Closed the valve: the air in the syringe and tubing is now sealed" + (Math.abs(st.Vset - 20) < .01 ? " at the 20 mL mark." : " (not at the 20 mL mark).")); }
+  else { st.Vset = 20; st.Vtrue = 20; placePlunger(); st.rows = st.rows; log("Opened the valve; the plunger returned to 20 mL and the air is back at room pressure."); } showP(); } }); }
+function readSyr() { openReading({ title: "Read the syringe", note: "Read the front edge of the plunger seal against the scale. 0.5 mL marks: estimate to 0.1 mL.", label: "Volume (mL)", example: "14.0", dec: 1, decMsg: "Read the syringe to 0.1 mL (e.g. 14.0).",
+  draw: c => drawMeniscus(c, st.Vtrue, { minor: .5, labelEvery: 5, span: 4, foot: "20 mL syringe · read the plunger seal" }),
+  record: v => { st.cur.v = v.toFixed(1); log("Read the syringe: " + v.toFixed(1) + " mL (student reading)."); addRow(); } }); }
+function readP() { if (!st.sealed) toast("The valve is open, so the sensor shows room pressure.");
+  openReading({ title: "Read the pressure sensor", note: "Digital display, 0.1 kPa. Wait for the value to settle.", label: "Pressure (kPa)", example: "101.3", dec: 1, decMsg: "Record to 0.1 kPa (e.g. 101.3).",
+    draw: c => drawDigital(c, st.disp + " kPa", "Gas pressure sensor", st.sealed ? "Valve closed" : "Valve open"),
+    record: v => { st.cur.p = v.toFixed(1); log("Read the pressure: " + v.toFixed(1) + " kPa (student reading)."); addRow(); } }); }
+function addRow() { if (st.cur.v === "" || st.cur.p === "") { toast(st.cur.v === "" ? "Now read the syringe volume." : "Now read the pressure."); drawTable(); return; }
+  st.rows.push({ v: st.cur.v, p: st.cur.p, sealed: st.sealed }); st.cur = { v: "", p: "" }; if (st.rows.length === 1 && st.sealed) mark("first");
+  const vs = new Set(st.rows.filter(r => r.sealed).map(r => r.v)); if (vs.size >= MINP) mark("more"); log("Recorded pair " + st.rows.length + "."); drawTable(); drawPlot(); }
+function clearRows() { st.rows = []; st.cur = { v: "", p: "" }; unmark("first", "more"); drawTable(); drawPlot(); log("Cleared the data table."); }
+// ---------- data, plot and calculation (the student's own pairs)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = st.rows.map((r, i) => `<tr><td>${i + 1}</td><td><input data-i="${i}" data-k="v" aria-label="Volume of pair ${i + 1} in mL" value="${r.v}"></td><td><input data-i="${i}" data-k="p" aria-label="Pressure of pair ${i + 1} in kPa" value="${r.p}"></td></tr>`).join("") +
+    `<tr><td>next</td><td>${st.cur.v || "—"}</td><td>${st.cur.p || "—"}</td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rows[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); drawPlot(); }); }
+function pairs() { return st.rows.map(r => ({ v: Number(r.v), p: Number(r.p) })).filter(r => r.v > 0 && r.p > 0); }
+function drawPlot() { const c = $("#pplot"); if (!c) return; const gg = c.getContext("2d"), W = c.width, H = c.height; gg.fillStyle = "#0f2b45"; gg.fillRect(0, 0, W, H); gg.strokeStyle = "#2b5578"; gg.strokeRect(46, 10, W - 56, H - 38);
+  gg.fillStyle = "#a9c3d6"; gg.font = "12px Inter, Arial"; gg.fillText("P (kPa) against 1/V (mL⁻¹), your data", 50, H - 8); const P = pairs(); if (P.length < 2) { gg.fillText("Record at least two pairs.", 70, 40); return; }
+  const xs = P.map(p => 1 / p.v), ys = P.map(p => p.p), x0 = 0, x1 = Math.max(...xs) * 1.1, y1 = Math.max(...ys) * 1.1, X = x => 46 + (W - 56) * (x - x0) / (x1 - x0), Y = y => 10 + (H - 38) * (1 - y / y1);
+  gg.fillText(y1.toFixed(0), 4, 18); gg.fillText("0", 30, H - 28); gg.fillStyle = "#ffb547"; P.forEach(p => { gg.beginPath(); gg.arc(X(1 / p.v), Y(p.p), 4, 0, 7); gg.fill(); });
+  if (P.length >= 2) { const f = vpBoyleFit(P); gg.strokeStyle = "#7fd1a8"; gg.lineWidth = 1.5; gg.beginPath(); gg.moveTo(X(0), Y(f.b)); gg.lineTo(X(x1), Y(f.b + f.m * x1)); gg.stroke(); gg.fillStyle = "#7fd1a8"; gg.fillText("best line: slope " + f.m.toFixed(0) + " kPa·mL, R² " + f.r2.toFixed(4), 54, 26); } }
+function check() { const P = pairs(); const gr = vpBoyleGrade(S, { pts: P, k: Number(num($("#ans").value)) });
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason + " Your PV values vary by " + (gr.spread * 100).toFixed(1) + "% from smallest to largest; the small upward drift at small volumes comes from the air in the sensor tubing, which the syringe scale doesn't include." : "❌ " + gr.reason;
+  if (gr.ok) mark("calc"); }
+placePlunger(); showP();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, syringe: { p: [-.14, 1.16, .18], t: [-.16, 1.0, -.12] }, sensor: { p: [.12, 1.2, .18], t: [.1, 1.0, -.12] } },
+  ACTIONS: {
+    syringe: () => [...VOLS.map(v => ["Set to " + v + " mL", () => setVol(v)]), ["Read the volume", readSyr], ["Look closely", () => focus("syringe")]],
+    sensor: () => [["Read the pressure", readP], [st.sealed ? "Open the valve" : "Close the valve (seal the air)", toggleValve], ["Look closely", () => focus("sensor")]],
+    waste: () => [["Information", () => info("No chemicals are used. Open the valve and return the plunger to 20 mL when you finish.")]],
+  },
+  NAMES: { syringe: "Syringe 20 mL", sensor: "Gas pressure sensor and valve", waste: "Bench" },
+  PICK: { syringe: syr, sensor: sen },
+  NEXT: { open: "sensor", first: "syringe", more: "syringe" },
+  ORDER: ["syringe", "sensor"],
+  WORDS: { syringe: "syringe plunger volume gas air", sensor: "pressure sensor gauge valve kpa" },
+  SEARCH_HINT: "syringe, sensor",
+  sub(k) { if (k === "sensor") return "Display: " + st.disp + " kPa. Valve " + (st.sealed ? "closed." : "open."); if (k === "syringe") return "Plunger near the " + st.Vset + " mL mark. Read it yourself."; return ""; },
+  FIELDS: [{ id: "minPts", label: "Pairs the student must record", num: true, options: [[5, "5 pairs"], [6, "6 pairs"], [8, "8 pairs"]] }],
+  inv() { return { chem: [["syringe", "#e8eef2", "Air", "sealed in the syringe"]], equip: [["syringe", "#cfe6ff", "Syringe 20 mL", "0.5 mL marks, read to 0.1"], ["sensor", "#2f6fb7", "Gas pressure sensor", "0.1 kPa, with valve"]],
+    safety: "Goggles are required. Never push the plunger below 5 mL or pull it beyond 20 mL with the valve closed: the syringe can pop apart. No chemical waste." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Air at room temperature (${S.T.toFixed(1)} °C) sealed in a syringe connected to a pressure sensor by a short tube. Read the volume and the pressure for each setting; the table fills as you record. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Pair</th><th scope="col">Volume (mL)</th><th scope="col">Pressure (kPa)</th></tr></thead><tbody></tbody></table>
+    <canvas id="pplot" width="420" height="200" style="border-radius:8px;max-width:100%" aria-label="Plot of pressure against one over volume from your data"></canvas></div><button class="btn sm" id="clr" style="margin-top:6px">Clear the table</button>`; $("#clr").onclick = clearRows; drawTable(); drawPlot(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">At constant temperature and amount of gas, P × V is constant (Boyle's law), so P plotted against 1/V is a straight line through the origin. Calculate P × V for each of your pairs and give their average.</p>
+    <label for="ans">Average P × V (kPa·mL)</label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { showP(); },
 };
 };
 
