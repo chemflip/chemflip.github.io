@@ -60,6 +60,38 @@ table.dt input{width:110px}
 @media (max-width:900px){.side{position:absolute;top:50px;bottom:0;z-index:6}#left{left:0}#right{right:0}#bottom{max-height:50vh}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Appearance (Dr. Mo 2026-12-13): panel colours and text size; the room/bench look is in core.part.html. Lighting never changes, so solution colours stay true. */
+#look{position:fixed;top:54px;right:12px;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 70px);overflow:auto;background:#0f2b45;border:1px solid #2b5578;border-radius:14px;padding:12px 14px;z-index:30;box-shadow:0 12px 34px rgba(0,0,0,.45);display:none}
+#look.open{display:block}#look h3{margin:0 0 8px;font-size:15px}#look fieldset{border:0;margin:0 0 10px;padding:0}#look legend{font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#9ec3dc;margin-bottom:5px;padding:0}
+#look .opts{display:flex;flex-wrap:wrap;gap:6px}#look .opt{display:flex;align-items:center;gap:6px;border:1px solid #2b5578;border-radius:10px;padding:5px 9px;cursor:pointer;font-size:13.5px;background:#123352}
+#look .opt input{margin:0;accent-color:#5FB3D9}#look .opt:has(input:checked){border-color:#59b8ff;background:#18456d}#look .opt:focus-within{outline:3px solid #7cc6ff;outline-offset:1px}
+#look .chip{width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.35);flex:none}#look .note{font-size:12.5px;color:#a9c3d6;margin:6px 0 10px}
+body[data-ts=l] :is(#top,.side,#bottom,#ctx,#hint,#look,#toast,#read .box){zoom:1.15}body[data-ts=xl] :is(#top,.side,#bottom,#ctx,#hint,#look,#toast,#read .box){zoom:1.3}
+body[data-panels=light]{--bg:#e9eef2;--panel:rgba(255,255,255,.97);--txt:#1A1A1A}
+body[data-panels=light] #top{background:#fff;border-color:#C9D6DE}
+body[data-panels=light] :is(.pill,.btn,#look .opt){background:#f2f6f9;border-color:#b3c6d2;color:#0E2841}body[data-panels=light] .btn:hover{background:#e2edf4}
+body[data-panels=light] .btn.pri{background:#156082;border-color:#156082;color:#fff}body[data-panels=light] .btn.pri:hover{background:#0f4f6c}
+body[data-panels=light] :is(select,input){background:#fff;color:#1A1A1A;border-color:#b3c6d2}
+body[data-panels=light] :is(.side,#bottom){border-color:#C9D6DE}body[data-panels=light] :is(.side h2,#look legend){color:#156082}
+body[data-panels=light] .inv li button{color:#1A1A1A}body[data-panels=light] .inv li button:is(:hover,[aria-pressed=true]){background:#e3eff6;border-color:#b3c6d2}
+body[data-panels=light] :is(#ctx,#look,#toast,#read .box){background:#fff;border-color:#b3c6d2;color:#1A1A1A}body[data-panels=light] :is(#ctx .sub,#look .note){color:#4a5a64}
+body[data-panels=light] #look .opt:has(input:checked){background:#d9ebf5;border-color:#156082}
+body[data-panels=light] #hint{background:rgba(255,255,255,.95);color:#0E2841;border-color:#b3c6d2}
+body[data-panels=light] #steps li{color:#4a5a64}body[data-panels=light] #steps li.now{color:#0E2841}body[data-panels=light] #steps li.done{color:#23704a}
+body[data-panels=light] .safety{background:#fff4df;color:#1A1A1A}body[data-panels=light] .haz{color:#8a4d00}
+body[data-panels=light] #bottom .bar{background:#f2f6f9}body[data-panels=light] #bottom .tab{color:#3d5566}body[data-panels=light] #bottom .tab[aria-selected=true]{background:#d9ebf5;color:#0E2841}
+body[data-panels=light] table.dt :is(th,td){border-color:#b3c6d2}body[data-panels=light] table.dt th{background:#eef4f8}
+body[data-panels=light] #prog{background:#dde6ec}body[data-panels=light] .tag{background:#ece6ff;color:#3b2f63;border-color:#a99be0}
+body[data-panels=light] [style*="#0f2b45"]{background:#fff!important;color:#1A1A1A!important;border-color:#b3c6d2!important}
+body[data-panels=light] [style*="rgba(10,30,50"]{background:rgba(255,255,255,.96)!important;color:#0E2841!important;border-color:#b3c6d2!important}
+body[data-panels=light] [style*="#10283d"]{background:#e3eff6!important}
+body[data-panels=light] :is([style*="color:#9ab"],[style*="color:#b8cbd8"]){color:#4a5a64!important}body[data-panels=light] [style*="color:#ffcf8a"]{color:#8a4d00!important}
+body[data-panels=contrast]{--bg:#000;--panel:#000;--txt:#fff}
+body[data-panels=contrast] :is(#top,.side,#bottom,#bottom .bar,#ctx,#look,#hint,#toast,#read .box,[style*="#0f2b45"],[style*="rgba(10,30,50"]){background:#000!important;border-color:#fff!important;color:#fff!important}
+body[data-panels=contrast] :is(.pill,.btn,select,input,#look .opt){background:#000;border:2px solid #fff;color:#fff}body[data-panels=contrast] .btn.pri{background:#ffd400;color:#000;border-color:#ffd400}
+body[data-panels=contrast] :is(#steps li,#ctx .sub,#look .note,.side h2,#look legend,#bottom .tab,[style*="color:#9ab"],[style*="color:#b8cbd8"]){color:#fff!important}body[data-panels=contrast] #steps li.now{color:#ffd400}
+body[data-panels=contrast] #bottom .tab[aria-selected=true],body[data-panels=contrast] #look .opt:has(input:checked){background:#ffd400;color:#000}body[data-panels=contrast] table.dt :is(th,td){border-color:#fff}body[data-panels=contrast] table.dt th{background:#000}
 </style>
 </head>
 <body>
@@ -74,11 +106,21 @@ table.dt input{width:110px}
     <button class="btn sm pri" id="guide" title="Show me what to do next">💡 Next step</button>
     <span class="sp"></span>
     <label class="pill" for="mode">View <select id="mode" aria-label="View mode"><option value="focus">Focused experiment</option><option value="explore">Explore the lab</option></select></label>
+    <button class="btn sm" id="tg-look" aria-expanded="false" aria-controls="look" title="Change how the lab looks">🎨 Appearance</button>
     <label class="pill" for="quality">Graphics <select id="quality" aria-label="Graphics quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
     <label class="pill" for="hands"><input type="checkbox" id="hands" checked> Hands</label>
     <button class="btn sm" id="fs" title="Full screen" aria-label="Full screen">⛶</button>
     <button class="btn sm" id="tg-right" aria-expanded="true" aria-controls="right">Procedure ☰</button>
   </div>
+  <div id="look" role="dialog" aria-label="Appearance" aria-modal="false">
+  <h3>Appearance</h3>
+  <fieldset><legend>Lab room</legend><div class="opts" id="lk-room"></div></fieldset>
+  <fieldset><legend>Bench top</legend><div class="opts" id="lk-bench"></div></fieldset>
+  <fieldset><legend>Panels</legend><div class="opts" id="lk-panels"></div></fieldset>
+  <fieldset><legend>Text size</legend><div class="opts" id="lk-ts"></div></fieldset>
+  <p class="note">The lab lighting stays neutral white in every style, so solution and indicator colours look the same. Saved on this device.</p>
+  <div style="display:flex;gap:8px;justify-content:space-between"><button class="btn sm" id="lk-reset">Reset to default</button><button class="btn sm pri" id="lk-done">Done</button></div>
+</div>
   <aside class="side" id="left" aria-label="Inventory">
     <h2>Chemicals (this experiment)</h2>
     <ul class="inv" id="chem"></ul>
@@ -1414,6 +1456,35 @@ $("#fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() 
 function applyQ(qq) { const pr = { low: .75, medium: 1, high: Math.min(2, devicePixelRatio), ultra: Math.min(2.5, devicePixelRatio) }[qq]; R.setPixelRatio(pr); R.shadowMap.enabled = qq !== "low"; key.castShadow = qq !== "low";
   scene.environment = qq === "low" ? null : ENV; scene.traverse(m => { if (!m.isMesh || m.userData.keep) return; if (qq === "low" && m.material === M.glass) { m.material = glassLow; m.userData.wasGlass = true; } else if (qq !== "low" && m.userData.wasGlass) m.material = M.glass; }); resize(); }
 const rec = (navigator.hardwareConcurrency || 4) <= 4 || /CrOS|Mobi|Android/.test(navigator.userAgent) ? "low" : devicePixelRatio > 1.5 ? "high" : "medium";
+// ------------------------------------------------------------ appearance (Dr. Mo 2026-12-13): room, bench, panels, text size; per viewer (localStorage); lights untouched so colours stay true
+const LOOK_ROOMS = { standard: ["Standard", "#b9c3ca", "#eef2f4", "#a9bfcd", 0xdfe7ec, 0xf4f6f7], bright: ["Bright white", "#e2e6e9", "#fbfcfc", "#dbe3e8", 0xf1f4f6, 0xffffff],
+  wood: ["Warm wood", "#9c7652", "#efe7da", "#b4875c", 0xe8e0d3, 0xf7f2ea], evening: ["Evening", "#4a535b", "#5d6973", "#3c4b57", 0x2a333b, 0x6b767e] };
+const LOOK_BENCH = { epoxy: ["Black epoxy", "#353c43"], white: ["White resin", "#e6e9eb"], stone: ["Grey stone", "#8a9198"] };
+const LOOK_PANELS = { match: "Match SciFlip", dark: "Dark", light: "Light", contrast: "High contrast" }, LOOK_TS = { n: "Normal", l: "Large", xl: "Extra large" };
+const LOOK0 = { room: "standard", bench: "epoxy", panels: "match", ts: "n" };
+let LOOK = Object.assign({}, LOOK0); try { Object.assign(LOOK, JSON.parse(localStorage.getItem("sf_imm_look") || "{}")); } catch (e) {}
+const _qpTheme = new URLSearchParams(location.search).get("theme");
+const LOOK_ORIG = { floor: M.floor.map, wall: M.wall.map, epoxy: M.epoxy.map, cab: M.cab.map, er: M.epoxy.roughness };
+function lookSurfaces() { const r = LOOK_ROOMS[LOOK.room] || LOOK_ROOMS.standard, b = (LOOK_BENCH[LOOK.bench] || LOOK_BENCH.epoxy)[1], old = [M.floor.map, M.wall.map, M.epoxy.map, M.cab.map], rep = t => t && t.repeat ? [t.repeat.x, t.repeat.y] : null, o0 = LOOK_ORIG;
+  if (LOOK.room === "standard") { M.floor.map = o0.floor; M.wall.map = o0.wall; M.cab.map = o0.cab; } else {
+  M.floor.map = tex((g, w, h) => { noise(g, w, h, 26, r[1]); g.strokeStyle = LOOK.room === "wood" ? "rgba(60,35,15,.35)" : "rgba(90,105,115,.35)"; g.lineWidth = 3; if (LOOK.room === "wood") { for (let y = 0; y < h; y += 32) g.strokeRect(0, y, w, 32); } else g.strokeRect(0, 0, w, h); }, 256, 256, rep(o0.floor));
+  M.wall.map = tex((g, w, h) => { noise(g, w, h, 10, r[2]); g.fillStyle = "rgba(120,140,150,.18)"; g.fillRect(0, h - 26, w, 26); g.fillStyle = "rgba(14,96,130,.35)"; g.fillRect(0, h - 30, w, 4); }, 256, 256, rep(o0.wall));
+  M.cab.map = tex((g, w, h) => { noise(g, w, h, 8, r[3]); g.strokeStyle = "rgba(40,60,75,.55)"; g.lineWidth = 4; for (let x = 0; x < w; x += 64) g.strokeRect(x + 4, 6, 56, h - 12); }, 256, 256, rep(o0.cab));
+  }
+  if (LOOK.bench === "epoxy") { M.epoxy.map = o0.epoxy; M.epoxy.roughness = o0.er; } else { M.epoxy.map = tex((g, w, h) => noise(g, w, h, LOOK.bench === "white" ? 8 : 18, b), 256, 256, rep(o0.epoxy) || [4, 2]); M.epoxy.roughness = LOOK.bench === "stone" ? .55 : .28; }
+  old.forEach(t => t && t.dispose && !Object.values(o0).includes(t) && t.dispose()); [M.floor, M.wall, M.epoxy, M.cab].forEach(m => m.needsUpdate = true);
+  scene.background.setHex(r[4]); scene.fog.color.setHex(r[4]); ceil.material.color.setHex(r[5]); }
+function lookApply(save) { const p = LOOK.panels === "match" ? (_qpTheme === "light" ? "light" : "dark") : LOOK.panels; document.body.dataset.panels = p; document.body.dataset.ts = LOOK.ts;
+  try { lookSurfaces(); } catch (e) { console.warn("appearance", e); } resize(); if (save) { try { localStorage.setItem("sf_imm_look", JSON.stringify(LOOK)); } catch (e) {} } }
+function lookOpts(id, key, list, chip) { const el = $("#" + id); el.innerHTML = ""; Object.entries(list).forEach(([k, v]) => { const lab = document.createElement("label"); lab.className = "opt";
+  const i = document.createElement("input"); i.type = "radio"; i.name = "lk-" + key; i.value = k; i.checked = LOOK[key] === k; i.onchange = () => { LOOK[key] = k; lookApply(true); }; lab.appendChild(i);
+  if (chip) { const c = document.createElement("span"); c.className = "chip"; c.style.background = chip(k, v); lab.appendChild(c); } lab.appendChild(document.createTextNode(Array.isArray(v) ? v[0] : v)); el.appendChild(lab); }); }
+function lookBuild() { lookOpts("lk-room", "room", LOOK_ROOMS, (k, v) => v[2]); lookOpts("lk-bench", "bench", LOOK_BENCH, (k, v) => v[1]); lookOpts("lk-panels", "panels", LOOK_PANELS); lookOpts("lk-ts", "ts", LOOK_TS); }
+function lookShow(on) { $("#look").classList.toggle("open", on); $("#tg-look").setAttribute("aria-expanded", String(on)); if (on) { lookBuild(); const f = $("#look input:checked"); f && f.focus(); } else $("#tg-look").focus(); }
+$("#tg-look").onclick = () => lookShow(!$("#look").classList.contains("open")); $("#lk-done").onclick = () => lookShow(false);
+$("#lk-reset").onclick = () => { LOOK = Object.assign({}, LOOK0); lookApply(true); lookBuild(); };
+$("#look").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); lookShow(false); } });
+lookApply(false);
 $("#quality").value = rec; $("#quality").onchange = e => applyQ(e.target.value);
 function resize() { const r = $("#stage").getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / Math.max(1, r.height); cam.updateProjectionMatrix(); }
 addEventListener("resize", resize);
