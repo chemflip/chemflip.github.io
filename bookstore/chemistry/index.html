@@ -247,9 +247,11 @@ dialog#lightbox img{display:block;max-width:96vw;max-height:90vh;border-radius:1
    const tier = (T, p) => { const t = (T || []).find(x => p <= x.max); return t ? t.cents : null; }, BP = j.booklet_prices || {};
    const pr = (bw, col) => bw != null || col != null ? `<span class="shelf-pr">Printed: B&amp;W ${bw != null ? $(bw) : "—"} · color ${col != null ? $(col) : "—"} <i>(not available yet)</i></span>` : "";
    const bp = b.digital_pages, v = [`<li><b>SmartBook</b> ${n} chapter${n === 1 ? "" : "s"}${bp ? " · " + bp + " pages" : ""}${b.digital_cents == null ? ' <span class="shelf-pr">Price coming soon</span>' : ""}${b.unfinished ? ' <span class="shelf-pr">On sale when finished (' + b.unfinished + ' chapter' + (b.unfinished === 1 ? '' : 's') + ' to come) · preview now</span>' : buy("SmartBook (digital)", { kind: "digitalbook", book: b.book }, b.digital_cents)}${bp ? pr(tier(j.tiers_bw, bp), tier(j.tiers, bp)) : ""}</li>`];
-   if (sb) v.push(`<li><b>SmartBrief</b> ${sb.pages} pages${buy("SmartBrief (digital)", { product: sb.product }, sb.digital_cents)}${pr((BP.summary || {}).print_bw, (BP.summary || {}).print)}</li>`);
-   if (ss) v.push(`<li><b>SmartSnap</b> ${ss.pages} pages${buy("SmartSnap (digital)", { product: ss.product }, ss.digital_cents)}${pr((BP.micro || {}).print_bw, (BP.micro || {}).print)}</li>`);
-   v.push(`<li><a class="shelf-pv" href="/bookstore/preview/?book=${encodeURIComponent(b.book)}">Preview the first 10 pages</a></li>`);
+   // Dr. Mo 2026-12-16: a preview for every version (the SmartBook's first chapter, 10 pages of the SmartBrief, 5 pages of the SmartSnap)
+   const pv = (q, t) => ` <a class="shelf-pv" href="/bookstore/preview/?book=${encodeURIComponent(b.book)}${q}">${t}</a>`;
+   v[0] = v[0].replace(/<\/li>$/, pv("", "Preview the first chapter") + "</li>");
+   if (sb) v.push(`<li><b>SmartBrief</b> ${sb.pages} pages${buy("SmartBrief (digital)", { product: sb.product }, sb.digital_cents)}${pr((BP.summary || {}).print_bw, (BP.summary || {}).print)}${pv("&v=brief&product=" + encodeURIComponent(sb.product), "Preview 10 pages")}</li>`);
+   if (ss) v.push(`<li><b>SmartSnap</b> ${ss.pages} pages${buy("SmartSnap (digital)", { product: ss.product }, ss.digital_cents)}${pr((BP.micro || {}).print_bw, (BP.micro || {}).print)}${pv("&v=snap&product=" + encodeURIComponent(ss.product), "Preview 5 pages")}</li>`);
    return `<article class="shelf-b" id="buy-${esc(b.book)}"><img class="shelf-c" src="covers/${esc(b.book)}.svg" alt="Cover of ${esc(b.title)}" loading="lazy" width="612" height="792" onerror="this.remove()"><h3>${esc(b.title)}</h3><ul class="shelf-v">${v.join("")}</ul></article>`; }).join("");
   cnt.textContent = books.length + (books.length === 1 ? " book" : " books");
  } catch (e) {}
