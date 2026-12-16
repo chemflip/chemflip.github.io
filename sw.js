@@ -1,11 +1,17 @@
-const C = "chemflip-6e4b6ee226";
+const C = "chemflip-6f66f30e31";
 const FILES = ["/app/", "/manifest.webmanifest", "/icon-192.png?v=2", "/icon-512.png?v=2", "/apple-touch-icon.png?v=2", "/favicon.svg?v=2"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "no-cache" }))))); self.skipWaiting(); });   // no-cache: ask the server (ETag), never a stale browser copy
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;           // never cache API calls (Supabase, Canvas)
   if (!u.pathname.startsWith("/app") && !/\.(png|webmanifest)$/.test(u.pathname)) return;   // website pages and downloads go straight to the network
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match("/app/"))));
+  // 2026-12-16 (Dr. Mo: "open instantly from device"): the saved copy opens at once and the network refreshes it in the background;
+  // a release (new sw.js, new cache name) is downloaded in the background too, so the new version opens on the next visit.
+  e.respondWith(caches.open(C).then(async c => {
+    const hit = await c.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => { if (r && r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);
+    if (hit) { e.waitUntil(net); return hit; }
+    return (await net) || (await c.match("/app/")) || Response.error();
+  }));
 });
