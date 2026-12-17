@@ -1,4 +1,4 @@
-const C = "chemflip-76f9b3ac89";
+const C = "chemflip-672c8ed1c8";
 const FILES = ["/app/", "/manifest.webmanifest", "/icon-192.png?v=2", "/icon-512.png?v=2", "/apple-touch-icon.png?v=2", "/favicon.svg?v=2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "no-cache" }))))); self.skipWaiting(); });   // no-cache: ask the server (ETag), never a stale browser copy
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
