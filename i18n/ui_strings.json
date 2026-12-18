@@ -18608,5 +18608,10 @@
 "🔒 AI & Academic Integrity report",
 "Your course",
 "Create a course in My Courses to see the Immersive Labs for it. Showing ",
-" for now."
+" for now.",
+"Moving personal watermark",
+"The faint watermark with the student's anonymous code and the time drifts slowly across the screen, so a photo or screenshot shows whose copy it was and when. It needs a protection level with a watermark (below). It stays still for students who turn on reduced motion, and it never flashes.",
+"Moderate + full screen, copy and paste blocked, moving watermark, questions shuffled",
+"A faint watermark with an anonymous code and the time moves slowly across the screen (it stays still if you use reduced motion).",
+"moving watermark"
 ]
