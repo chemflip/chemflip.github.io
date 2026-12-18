@@ -18665,5 +18665,12 @@
 "point-biserial",
 "Discrimination compares the top and bottom 27% of students by score: 0.3 or more is good, under 0.2 is weak, below 0 suggests a problem with the question or key. Point-biserial is the correlation between this question and the rest of the test (shown from 5 students): above 0.2 is usually fine.",
 "Rarely chosen",
-"Chosen by strong students: check"
+"Chosen by strong students: check",
+"✨ Draft a question with AI",
+"e.g. limiting reactant with mass data",
+"Topic for the AI draft",
+"Question type for the AI draft",
+"⏳ Drafting…",
+"The AI fills in the question below. Check every fact, number and the answer key before you save: nothing reaches students until you do.",
+"✨ AI draft: check the chemistry, the numbers and the answer key, then edit or save. It's tagged ai-draft so you can find it later."
 ]
