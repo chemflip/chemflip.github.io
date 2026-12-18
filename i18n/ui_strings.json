@@ -18639,5 +18639,12 @@
 " more to move up.",
 " You're in first place.",
 " correct, ",
-" missed ("
+" missed (",
+"Integrity data retention",
+"How long SciFlip keeps the detailed integrity record of submitted assignments (the event timeline and per-question times, pastes and answer changes). After this period only the summary counts stay. Scores, answers, grades and instructors' reviews are never removed.",
+"Keep detailed records for: ",
+"Keep (no automatic removal)",
+"5 years",
+"The detailed timeline was removed on ",
+" under the school's data-retention setting. The summary counts above are kept."
 ]
