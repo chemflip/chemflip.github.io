@@ -756,6 +756,69 @@ if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vl
   const API = { VP_CP, VP_CP_NAMES, vpHeatSetup, vpHeatFinal, vpHeatCurve, vpHeatGrade, vpBoyleSetup, vpBoyleP, vpBoyleFit, vpBoyleGrade, vpGLSetup, vpGLP, vpGLGrade, vpCharlesSetup, vpCharlesV, VP_HYD, VP_H2O, vpMol, vpHydSetup, vpHydWater, vpHydMass, vpHydGrade, vpMgoSetup, vpMgoState, vpMgoHeat, vpMgoWater, vpMgoMass, vpMgoGrade, vpLRSetup, vpLRPpt, vpLRGrade, vpPw, vpButSetup, vpButLoss, vpButGrade, vpRSetup, vpRGrade };
   if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
+
+/* ----- SciFlip Immersive Labs, organic chemistry (Dr. Mo 2026-12-17: "Build organic labs next", then every course). Same deterministic,
+   seeded engine as the general-chemistry labs (vlabengine.js). Never AI. Students read and type every value.
+   1. Melting point and mixed melting point (registry org-1, org-2).
+      Reference melting points (°C, rounded literature values for the pure compounds; CRC Handbook / supplier data):
+        benzophenone 48.5, biphenyl 69.2, naphthalene 80.3, vanillin 81.5, acetanilide 114.3, benzoic acid 122.4,
+        urea 133.0, trans-cinnamic acid 133.5, phenacetin 134.5, salicylic acid 158.6.
+      Model (simple and stated, not a phase diagram):
+      - A pure sample melts over about 1 °C ending near its reference value; the student's unknown is pure or slightly impure (seeded,
+        0–2.5 mol %), and an impurity lowers and widens the range (about 0.9 °C lower onset and 0.4 °C lower clear point per mol %).
+      - The apparatus thermometer reads 0.2–0.8 °C off (seeded, unseen), as real Mel-Temp thermometers do.
+      - Heating faster than 2 °C/min near the melting point makes the readings lag: about +0.25 °C per extra °C/min, and the range widens
+        by about 0.15 °C per extra °C/min. Students are told to heat at 1–2 °C/min near the melting point.
+      - A 1:1 mixed sample with the same compound melts like the unknown (an impure unknown gets a little sharper); with a different compound
+        it melts much lower and over a wide range (onset 10–18 °C below the lower of the two reference values, clear point 2–6 °C below it). */
+(function (G, E0) {
+  const E = E0 || require("./vlabengine.js"), vlRng = E.vlRng, vlRound = E.vlRound;
+  const VO_MP = { benzophenone: ["Benzophenone", 48.5], biphenyl: ["Biphenyl", 69.2], naphthalene: ["Naphthalene", 80.3], vanillin: ["Vanillin", 81.5],
+    acetanilide: ["Acetanilide", 114.3], benzoic: ["Benzoic acid", 122.4], urea: ["Urea", 133.0], cinnamic: ["trans-Cinnamic acid", 133.5],
+    phenacetin: ["Phenacetin", 134.5], salicylic: ["Salicylic acid", 158.6] };
+  // look-alike sets: each unknown comes with candidates whose reference values are within a few degrees, so a mixed melting point decides
+  const VO_MP_SETS = [["urea", "cinnamic", "phenacetin"], ["naphthalene", "vanillin"], ["acetanilide", "benzoic"], ["benzophenone", "biphenyl"], ["salicylic", "benzoic"]];
+  function voMpSetup(seed, opts) {
+    const r = vlRng("mp|" + seed), allow = (opts && opts.compounds && opts.compounds.length ? opts.compounds : Object.keys(VO_MP)).filter(k => VO_MP[k]);
+    const id = allow[Math.floor(r() * allow.length)] || "benzoic", set = VO_MP_SETS.find(s => s.includes(id)) || [id];
+    const cands = Array.from(new Set(set.concat(Object.keys(VO_MP).filter(k => k !== id && Math.abs(VO_MP[k][1] - VO_MP[id][1]) <= 4)))).sort((a, b) => VO_MP[a][1] - VO_MP[b][1]);
+    const imp = opts && opts.pure ? 0 : vlRound(r() < 0.5 ? 0 : 0.5 + r() * 2.0, 2);   // mol % impurity
+    const off = vlRound((r() < 0.5 ? -1 : 1) * (0.2 + r() * 0.6), 2);   // thermometer error, °C (unseen)
+    const eut = { lo: vlRound(10 + r() * 8, 2), hi: vlRound(2 + r() * 4, 2) };
+    return { seed, id, cands: cands.length > 1 ? cands : [id], imp, off, eut, code: 1 + (vlRng("code|" + seed)() * 900 | 0) };
+  }
+  // true (thermodynamic) onset and clear point of a sample: "u" = the unknown; "mix:<id>" = 1:1 with a pure reference standard
+  function voMpTrue(S, sample) {
+    const m = VO_MP[S.id][1];
+    if (sample === "u") return { t1: m - 0.8 - 0.9 * S.imp, t2: m - 0.1 - 0.4 * S.imp };
+    const std = String(sample).slice(4); if (!VO_MP[std]) return null;
+    if (std === S.id) { const i = S.imp / 2; return { t1: m - 0.8 - 0.9 * i, t2: m - 0.1 - 0.4 * i }; }
+    const lo = Math.min(m, VO_MP[std][1]); return { t1: lo - S.eut.lo, t2: lo - S.eut.hi };
+  }
+  // what the apparatus thermometer shows at the moments the sample starts and finishes melting, at a heating rate (°C/min)
+  function voMpShown(S, sample, rate) {
+    const t = voMpTrue(S, sample); if (!t) return null; const x = Math.max(0, (Number(rate) || 2) - 2);
+    return { t1: vlRound(t.t1 + S.off + 0.25 * x, 2), t2: vlRound(t.t2 + S.off + 0.25 * x + 0.15 * x, 2) };
+  }
+  // fraction melted when the thermometer shows T (0 below onset, 1 above the clear point; sintering/shrinking shows at 0–0.05)
+  function voMpFrac(S, sample, rate, T) { const s = voMpShown(S, sample, rate); if (!s) return 0; if (T <= s.t1) return 0; if (T >= s.t2) return 1; return (T - s.t1) / Math.max(0.05, s.t2 - s.t1); }
+  // d: { t1, t2 (student's unknown range), rate (heating rate used), mixes: [{ std, t1, t2, rate }], id (identification) }
+  function voMpGrade(S, d) {
+    if (!(d.t1 > 0 && d.t2 > 0)) return { ok: false, reason: "Record the melting range of your unknown first (first droplet and all liquid)." };
+    if (d.t2 < d.t1) return { ok: false, reason: "The 'all liquid' temperature can't be lower than the 'first droplet' temperature." };
+    const s = voMpShown(S, "u", d.rate), near = Math.abs(d.t1 - s.t1) <= 1.0 && Math.abs(d.t2 - s.t2) <= 1.0;
+    const mixes = (d.mixes || []).filter(x => x.t1 > 0 && x.t2 > 0 && VO_MP[x.std]);
+    const decisive = mixes.some(x => x.std === S.id) || S.cands.filter(c => c !== S.id).every(c => mixes.some(x => x.std === c));
+    const idOk = d.id === S.id, fast = (Number(d.rate) || 2) > 2.5;
+    return { ok: near && idOk && decisive, near, idOk, decisive, fast,
+      reason: !near ? "Your melting range doesn't match what the thermometer showed. Watch the sample closely and record the temperature at the first droplet and when it is all liquid."
+        : !decisive ? "Your range fits more than one compound. Do a mixed melting point with the candidate you think it is (no depression means they're the same)."
+        : !idOk ? "Your readings are good, but check your identification: which mixed sample melted sharply, like your unknown?"
+        : "Correct. A mixed melting point that doesn't drop or widen means the two samples are the same compound." + (fast ? " Next time heat at 1–2 °C/min near the melting point: faster heating makes the readings high." : "") };
+  }
+  const API = { VO_MP, VO_MP_SETS, voMpSetup, voMpTrue, voMpShown, voMpFrac, voMpGrade };
+  if (typeof module !== "undefined") module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis, typeof vlRng !== "undefined" ? { vlRng, vlGauss, vlRound } : null);
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
@@ -764,7 +827,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -2521,6 +2584,131 @@ return {
     <label for="pw">Water vapour pressure used (kPa)</label> <input id="pw" inputmode="decimal" style="width:80px"> <label for="ans">R (L·kPa·mol⁻¹·K⁻¹)</label> <input id="ans" inputmode="decimal" style="width:90px">
     <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
+};
+};
+
+// ---------- Organic 1: melting point and mixed melting point (vborg.js: reference values, impurity, heating-rate lag, mixtures)
+EXPS.meltpt = function () {
+const CFG0 = { title: "Melting Point and Mixed Melting Point", guide: "guided", compounds: Object.keys(VO_MP), steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_meltpt") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|meltpt", S = voMpSetup(SEED, { compounds: CFG.compounds }), ACC = 12;   // 1 s on screen = 12 s in the lab
+const RATES = [[0, "Off (the fan cools the block)"], [1, "Very slow (about 1 °C/min)"], [2, "Slow (about 2 °C/min)"], [5, "Medium (about 5 °C/min)"], [10, "Fast (about 10 °C/min)"]];
+const st = { T: 24 + vlRng(SEED + "|room")() * 2, rate: 0, cap: null, watch: null, rough: null, noted: null, n: 0,
+  rec: { t1: "", t2: "", rate: "", mix: {} } };
+const STEPS0 = [
+  ["load", "Tap the open end of a capillary tube into your unknown and pack 2–3 mm of solid at the bottom."],
+  ["insert", "Put the capillary in the melting-point apparatus."],
+  ["rough", "Heat fast (about 10 °C/min) to find the approximate melting point."],
+  ["cool", "Let the block cool at least 15 °C below that temperature and load a fresh capillary (a melted sample is never reused)."],
+  ["range", "Heat at 1–2 °C/min near the melting point. Record the temperature of the first droplet and when the sample is all liquid."],
+  ["mix", "Grind a little of your unknown 1:1 with a reference compound it could be, and load a capillary with the mixture."],
+  ["mixrange", "Record the melting range of the mixture."],
+  ["calc", "Identify your unknown."]];
+const NAME = k => VO_MP[k][0];
+// ---------- bench
+const mt = new THREE.Group(); mt.position.set(0, TOP, -.16); scene.add(mt); mt.name = "apparatus";
+const body = new THREE.MeshStandardMaterial({ color: 0x3a6b8f, roughness: .45 });
+box(.17, .16, .17, body, 0, .08, 0, mt); box(.17, .05, .1, body, 0, .185, -.035, mt);
+const face = box(.15, .09, .01, M.dark, 0, .11, .088, mt); face.rotation.x = -.15;
+const md = display(.09, .032, mt, 0, .13, .095, -.15); const eye = cyl(.012, .015, .05, M.dark, 0, .2, .035, mt); eye.rotation.x = 1.2;
+const dial = cyl(.018, .018, .012, M.steel, .055, .07, .09, mt); dial.rotation.x = Math.PI / 2; const knob = box(.004, .02, .004, M.red, .055, .07, .097, mt);
+const capIn = cyl(.0012, .0012, .06, glassLow, -.02, .23, -.03, mt); capIn.visible = false; const capFill = cyl(.0011, .0011, .004, M.white, -.02, .203, -.03, mt); capFill.visible = false;
+const vial = bottle(-.42, .18, "sample", [["Unknown", 60, true], ["#" + S.code, 52]], M.blueCap, M.glass, .07);
+const solid = cyl(.026, .026, .012, M.white, 0, .008, 0, vial);
+const STD = S.cands.map((k, i) => { const b = bottle(.26 + i * .09, .24, "std" + i, [[NAME(k), k.length > 9 ? 34 : 44, true], ["reference", 40]], M.green, M.glass, .07); cyl(.026, .026, .012, M.white, 0, .008, 0, b); return b; });
+const caps = new THREE.Group(); caps.position.set(-.2, TOP, .24); scene.add(caps); caps.name = "caps";
+box(.07, .02, .03, M.white, 0, .01, 0, caps); for (let i = 0; i < 6; i++) cyl(.0012, .0012, .08, glassLow, -.025 + i * .01, .035, 0, caps).rotation.z = Math.PI / 2 - .05;
+const wg = new THREE.Group(); wg.position.set(.04, TOP, .26); scene.add(wg); wg.name = "watch";
+const wgl = lathe([[0, 0], [.04, .004], [.05, .01]], glassLow); wg.add(wgl); const wsol = cyl(.016, .016, .003, M.white, 0, .004, 0, wg); wsol.visible = false;
+// ---------- what the apparatus shows
+function shown() { return st.T; }
+function capState() { if (!st.cap) return null; const f = st.cap.done ? 1 : voMpFrac(S, st.cap.sample, Math.max(1, st.rate || 2), shown()); return f; }
+function sampleName(s) { return s === "u" ? "your unknown" : "the 1:1 mixture with " + NAME(s.slice(4)); }
+// ---------- actions
+function loadFrom(sample) { if (!PPE.on) return need(); if (st.cap && !st.cap.out) return toast("Take the capillary out of the apparatus first.", "bad");
+  if (sample !== "u" && !st.watch) return toast("Grind your unknown with a reference compound on the watch glass first.", "bad");
+  handTo(handR, wp(sample === "u" ? vial : wg, .06), { dur: .45, hold: .9, done: () => { st.cap = { sample, out: true, done: false, at: null, used: false }; st.n++;
+    log("Tapped a new capillary into " + sampleName(sample) + ", turned it over and dropped it through a glass tube to pack 2–3 mm of solid at the bottom."); if (sample === "u") mark("load"); else mark("mix"); toast("Now put it in the apparatus."); } }); }
+function insert() { if (!PPE.on) return need(); if (!st.cap) return toast("Load a capillary first.", "bad"); if (!st.cap.out) return toast("A capillary is already in the apparatus.", "bad");
+  if (st.cap.used) return toast("This capillary has already melted. Load a fresh one.", "bad");
+  handTo(handR, wp(mt, .24), { dur: .4, hold: .5, done: () => { st.cap.out = false; capIn.visible = capFill.visible = true; mark("insert"); log("Put the capillary in the apparatus (" + sampleName(st.cap.sample) + "). The block reads " + shown().toFixed(1) + " °C.");
+    if (st.rough != null && st.cap.sample === "u" && shown() <= st.rough - 15) mark("cool"); } }); }
+function remove() { if (!st.cap || st.cap.out) return toast("No capillary in the apparatus.", "bad"); handTo(handR, wp(mt, .24), { dur: .3, hold: .3, done: () => { capIn.visible = capFill.visible = false; if (st.cap.done) { log("Took out the melted capillary and put it in the glass waste."); st.cap = null; } else { st.cap.out = true; log("Took the capillary out."); } } }); }
+function setRate(r) { handTo(handL, wp(dial), { dur: .3, hold: .3, done: () => { st.rate = r; knob.rotation.z = -r / 10 * 2.4; log(r ? "Set the heater to " + RATES.find(x => x[0] === r)[1].toLowerCase() + " (block at " + shown().toFixed(1) + " °C)." : "Turned the heater off; the fan cools the block."); } }); }
+function grind(k) { if (!PPE.on) return need(); handTo(handR, wp(wg, .05), { dur: .5, hold: 1.0, done: () => { st.watch = k; wsol.visible = true; log("Ground about equal amounts of your unknown and " + NAME(k) + " together on a clean watch glass."); toast("Load a capillary with the mixture."); } }); }
+function watch(which) { if (!st.cap || st.cap.out) return toast("Put a capillary in the apparatus first.", "bad"); st.noted = null;
+  const what = which === "t1" ? "the first droplet of liquid" : "the moment the sample is completely liquid";
+  openReading({ title: "Look through the magnifier", note: "Watch " + sampleName(st.cap.sample) + ". Record the temperature at " + what + ". The display reads to 0.1 °C. Heating: " + (RATES.find(x => x[0] === st.rate) || RATES[0])[1].toLowerCase() + ".",
+    label: "Temperature at " + (which === "t1" ? "the first droplet" : "all liquid") + " (°C)", example: "121.8", dec: 1, decMsg: "Record to 0.1 °C (e.g. 121.8).", live: true,
+    extra: [["Note the temperature now", () => { st.noted = shown().toFixed(1); }], ["Slower", () => setRate(Math.max(0, [0, 1, 2, 5, 10][Math.max(0, [0, 1, 2, 5, 10].indexOf(st.rate) - 1)]))], ["Faster", () => setRate([0, 1, 2, 5, 10][Math.min(4, [0, 1, 2, 5, 10].indexOf(st.rate) + 1)])]],
+    draw: c => drawView(c),
+    record: v => { const cap = st.cap; if (!cap) return; const f = capState(), smp = cap.sample, r = cap.rateAt || st.rate || 2;
+      const tgt = smp === "u" ? st.rec : (st.rec.mix[smp.slice(4)] = st.rec.mix[smp.slice(4)] || { t1: "", t2: "", rate: "" });
+      tgt[which] = v.toFixed(1); tgt.rate = String(r);
+      if (which === "t1" && f <= 0) log("Note: recorded the first droplet at " + v.toFixed(1) + " °C before the sample had started to melt.");
+      if (which === "t2" && f < 1) log("Note: recorded 'all liquid' at " + v.toFixed(1) + " °C while some solid was still left.");
+      log("Recorded " + (which === "t1" ? "the first droplet" : "all liquid") + " at " + v.toFixed(1) + " °C for " + sampleName(smp) + " (heating at about " + r + " °C/min).");
+      if (smp === "u" && st.rec.t1 && st.rec.t2 && Number(st.rec.rate) <= 2.5) mark("range");
+      if (smp !== "u" && tgt.t1 && tgt.t2) mark("mixrange"); drawTable(); } });
+}
+// the magnifier: the capillary against the lit block; solid turns to clear liquid as it melts
+function drawView(c) { const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#1a2229"; g.fillRect(0, 0, W, H);
+  const gr = g.createRadialGradient(W * .4, H / 2, 10, W * .4, H / 2, H * .7); gr.addColorStop(0, "#f2e7c9"); gr.addColorStop(1, "#6b5d45"); g.fillStyle = gr; g.beginPath(); g.arc(W * .4, H / 2, H * .45, 0, 7); g.fill();
+  const x = W * .4 - 14, top = H * .12, bot = H * .86; g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.strokeRect(x, top, 28, bot - top);
+  const f = capState() || 0, col = (bot - top) * .28, y0 = bot - col;
+  if (st.cap) { const melt = Math.max(0, Math.min(1, f)), solidH = col * (1 - melt) * (melt > 0 ? .92 : 1), liqH = col * melt * .78;
+    g.fillStyle = "rgba(200,230,255,.55)"; g.fillRect(x + 2, bot - liqH, 24, liqH);
+    const rr = vlRng("grain|" + st.n); g.fillStyle = "#fbfbf6"; for (let i = 0; i < 260 * (1 - melt); i++) { const gx = x + 3 + rr() * 22, gy = bot - liqH - rr() * solidH; g.fillRect(gx, gy, 2 + rr() * 2, 2 + rr() * 2); }
+    if (melt > 0 && melt < 1) { g.fillStyle = "rgba(220,240,255,.9)"; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + 6 + i * 4, bot - liqH - 2, 2, 0, 7); g.fill(); } } }
+  else { g.fillStyle = "#c9d6de"; g.font = "600 14px Inter, Arial"; g.fillText("No capillary", x - 20, H / 2); }
+  g.fillStyle = "#0e1a22"; g.fillRect(W * .66, H * .3, W * .3, H * .4); g.fillStyle = "#9cf7b8"; g.font = "700 30px 'DejaVu Sans Mono', monospace"; g.textAlign = "right"; g.fillText(shown().toFixed(1), W * .94, H * .55);
+  g.font = "500 12px Inter, Arial"; g.fillText("°C", W * .94, H * .66); g.textAlign = "left"; g.fillStyle = "#dce6ec"; g.font = "500 12px Inter, Arial";
+  g.fillText("Heater: " + (RATES.find(x => x[0] === st.rate) || RATES[0])[1], 12, H - 10); if (st.noted) g.fillText("You noted " + st.noted + " °C", W * .66, H * .8); }
+// ---------- data table and identification
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  const row = (lab, a, b, rate) => `<tr><th scope="row">${lab}</th><td>${a || "—"}</td><td>${b || "—"}</td><td>${rate ? rate + " °C/min" : "—"}</td></tr>`;
+  tb.innerHTML = row("Unknown #" + S.code, R.t1, R.t2, R.rate) + S.cands.map(k => { const m = R.mix[k] || {}; return row("1:1 with " + NAME(k), m.t1, m.t2, m.rate); }).join("")
+    + (st.rough != null ? `<tr><th scope="row">Quick run (fast heating)</th><td colspan="3">melted near ${st.rough.toFixed(0)} °C</td></tr>` : ""); }
+function check() { const R = st.rec, mixes = Object.entries(R.mix).map(([k, m]) => ({ std: k, t1: Number(m.t1), t2: Number(m.t2), rate: Number(m.rate) }));
+  const gr = voMpGrade(S, { t1: Number(R.t1), t2: Number(R.t2), rate: Number(R.rate) || 2, mixes, id: $("#cmpd").value });
+  $("#calc-msg").innerHTML = (gr.ok ? "✅ " : "❌ ") + gr.reason; if (gr.ok) mark("calc"); }
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.45, .95], t: [0, .97, -.03] }, app: { p: [.02, 1.22, .3], t: [0, 1.05, -.16] }, samples: { p: [-.05, 1.25, .62], t: [-.05, .96, .22] } },
+  ACTIONS: {
+    apparatus: () => [["Look through the magnifier: first droplet", () => watch("t1")], ["Look through the magnifier: all liquid", () => watch("t2")],
+      ...RATES.map(([r, t]) => ["Heater: " + t, () => setRate(r)]), [st.cap && !st.cap.out ? "Take the capillary out" : "Put the capillary in", st.cap && !st.cap.out ? remove : insert], ["Look closely", () => focus("app")]],
+    sample: () => [["Load a capillary with the unknown", () => loadFrom("u")], ["Information", () => info("Unknown #" + S.code + ": a white organic solid. Avoid skin contact and dust.")]],
+    caps: () => [["Load a capillary with the unknown", () => loadFrom("u")], ["Load a capillary with the mixture", () => loadFrom("mix:" + st.watch)]],
+    watch: () => [...S.cands.map(k => ["Grind the unknown 1:1 with " + NAME(k), () => grind(k)]), ["Load a capillary with the mixture", () => loadFrom("mix:" + st.watch)]],
+    ...Object.fromEntries(S.cands.map((k, i) => ["std" + i, () => [["Grind with the unknown on the watch glass", () => grind(k)], ["Information", () => info(NAME(k) + " (pure reference standard). Reference melting point " + VO_MP[k][1].toFixed(1) + " °C.")]]])),
+  },
+  NAMES: Object.assign({ apparatus: "Melting-point apparatus", sample: "Unknown solid", caps: "Capillary tubes", watch: "Watch glass" }, Object.fromEntries(S.cands.map((k, i) => ["std" + i, NAME(k) + " (reference)"]))),
+  PICK: Object.assign({ apparatus: mt, sample: vial, caps, watch: wg }, Object.fromEntries(STD.map((b, i) => ["std" + i, b]))),
+  NEXT: { load: "sample", insert: "apparatus", rough: "apparatus", cool: "apparatus", range: "apparatus", mix: "watch", mixrange: "apparatus" },
+  ORDER: ["apparatus", "sample", "caps", "watch"].concat(S.cands.map((k, i) => "std" + i)),
+  WORDS: Object.assign({ apparatus: "melting point apparatus mel-temp heater block magnifier thermometer", sample: "unknown solid vial", caps: "capillary tube", watch: "watch glass mortar grind mix" }, Object.fromEntries(S.cands.map((k, i) => ["std" + i, NAME(k).toLowerCase() + " reference standard"]))),
+  SEARCH_HINT: "apparatus, unknown, capillary",
+  sub(k) { if (k === "apparatus") return "Block " + shown().toFixed(1) + " °C · " + (RATES.find(x => x[0] === st.rate) || RATES[0])[1] + (st.cap && !st.cap.out ? " · capillary in" : ""); if (k === "watch") return st.watch ? "Mixture with " + NAME(st.watch) : "Clean"; return ""; },
+  FIELDS: [{ id: "compounds", label: "Possible unknowns (one is chosen per student; its look-alike candidates come with it)", type: "checks", options: Object.keys(VO_MP).map(k => [k, VO_MP[k][0] + " (" + VO_MP[k][1].toFixed(1) + " °C)"]) }],
+  validate(f) { return f.compounds && f.compounds.length ? "" : "Choose at least one compound."; },
+  inv() { return { chem: [["sample", "#f6f6f2", "Unknown #" + S.code, "white solid"], ...S.cands.map((k, i) => ["std" + i, "#f6f6f2", NAME(k), "reference standard"])],
+    equip: [["apparatus", "#3a6b8f", "Melting-point apparatus", "heated block, magnifier, 0.1 °C display"], ["caps", "#eef6fb", "Capillary tubes", "one end sealed"], ["watch", "#eef6fb", "Watch glass", "for grinding mixtures"], ["waste", "#f0c419", "Glass waste", "used capillaries"]],
+    safety: "Goggles are required. The block gets hot (above 150 °C): don't touch it, and let it cool before you leave. Used capillaries go in the glass waste. Avoid skin contact with the solids." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Melting ranges you recorded (first droplet → all liquid). You read every temperature yourself through the magnifier. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Sample</th><th scope="col">First droplet (°C)</th><th scope="col">All liquid (°C)</th><th scope="col">Heating rate</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">A pure compound melts sharply (about 1 °C). An impurity lowers and widens the range. A 1:1 mixture with a <i>different</i> compound melts much lower and over a wide range; with the <i>same</i> compound it melts like your unknown.</p>
+    <table class="dt" style="min-width:0;margin-bottom:8px"><thead><tr><th scope="col">Candidate</th><th scope="col">Reference melting point (°C)</th></tr></thead><tbody>${S.cands.map(k => `<tr><td>${NAME(k)}</td><td>${VO_MP[k][1].toFixed(1)}</td></tr>`).join("")}</tbody></table>
+    <label for="cmpd">My unknown is</label> <select id="cmpd">${S.cands.map(k => `<option value="${k}">${NAME(k)}</option>`).join("")}</select>
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame(dt, adt) { const sim = Math.min(adt, .25) * ACC / 60;   // minutes of lab time this frame
+    if (st.rate > 0) st.T = Math.min(250, st.T + st.rate * sim); else st.T = Math.max(22, st.T - Math.max(1.5, (st.T - 22) * .12) * sim * 1.5);   // fan cooling, about 8 °C/min near 70 °C
+    md.set(shown().toFixed(1), "°C");
+    if (st.cap && !st.cap.out && !st.cap.done) { const f = capState(); if (f > 0 && st.cap.rateAt == null) st.cap.rateAt = st.rate || 2;
+      if (f >= 1) { st.cap.done = st.cap.used = true; if (st.cap.sample === "u" && (st.cap.rateAt || st.rate) >= 5 && st.rough == null) { st.rough = shown(); mark("rough"); log("Quick run: the sample melted near " + shown().toFixed(0) + " °C."); drawTable(); } }
+      capFill.scale.y = Math.max(.2, 1 - (f || 0) * .2); capFill.material = f >= 1 ? glassLow : M.white; }
+    if (st.rough != null && st.cap && st.cap.out && !st.cap.used && st.cap.sample === "u" && shown() <= st.rough - 15) mark("cool");
+    if (READ.o && READ.o.live) READ.o.draw($("#zoom")); },
 };
 };
 
