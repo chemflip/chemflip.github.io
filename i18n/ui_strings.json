@@ -18590,5 +18590,15 @@
 "stays in full screen. Leaving it is noted with the time.",
 "tab or window, and for how long (time without an internet connection is not counted).",
 "Your camera and microphone are off for",
-"was taken. They are never proof, never change your grade by themselves, and your instructor reviews them and talks with you before any decision. If you have an approved accommodation, tell your instructor before you start."
+"was taken. They are never proof, never change your grade by themselves, and your instructor reviews them and talks with you before any decision. If you have an approved accommodation, tell your instructor before you start.",
+"Give each student their own numbers (random values)",
+"Students get different numbers and SciFlip works out each one's answer, so copying a classmate's answer doesn't help.",
+"Three students' versions",
+"Student A",
+"Student B",
+"Student C",
+"Smallest",
+"Decimals",
+"+ value",
+"Write {name} in the question where each value goes (for example {m} g). The formula uses the names, numbers, + − × ÷ ^, brackets, sqrt, ln, log and exp. Each student's numbers and answer are worked out by SciFlip's server and stay the same if they reopen the question; the formula is never sent to students."
 ]
