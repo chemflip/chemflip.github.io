@@ -18660,5 +18660,10 @@
 "This is your last open question: try it again.",
 " Each correct answer adds 1 point; a wrong answer adds nothing. After a wrong answer, choose Try again later for a second chance, or Show the answer (that question then closes without a point and goes to Review my mistakes, practice only). Not sure? Skip it: skipped questions come back later.",
 "Every concept of the SmartBook in a short sentence, with its key terms and equations in place, and one worked example for each key skill.",
-"Every concept of the SmartBook, one short line each, with its key terms and equations in place: no examples, pictures or questions, so you review everything in less time."
+"Every concept of the SmartBook, one short line each, with its key terms and equations in place: no examples, pictures or questions, so you review everything in less time.",
+"Fewer than 20 students: treat these statistics as rough signals.",
+"point-biserial",
+"Discrimination compares the top and bottom 27% of students by score: 0.3 or more is good, under 0.2 is weak, below 0 suggests a problem with the question or key. Point-biserial is the correlation between this question and the rest of the test (shown from 5 students): above 0.2 is usually fine.",
+"Rarely chosen",
+"Chosen by strong students: check"
 ]
