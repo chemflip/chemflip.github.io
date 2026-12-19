@@ -25,7 +25,7 @@
    "screenshots": [
     "/img/app/practice-phone-answer.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "flashcards",
@@ -43,7 +43,7 @@
    "screenshots": [
     "/img/app/flash-phone-back.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "mechanisms",
@@ -61,7 +61,7 @@
    "screenshots": [
     "/img/app/mech-phone.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "offline",
@@ -75,7 +75,7 @@
    "desc": "Without internet: flashcards, practice and saved untimed homework. Work is sent at the next online sign-in; the server checks deadlines when it arrives.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "student-dashboard",
@@ -93,7 +93,7 @@
    "screenshots": [
     "/img/app/s-home.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "instructor-dashboard",
@@ -111,7 +111,7 @@
    "screenshots": [
     "/img/app/i-home.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "homework",
@@ -129,7 +129,7 @@
    "screenshots": [
     "/img/app/homework.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "step",
@@ -147,7 +147,7 @@
    "screenshots": [
     "/img/app/step.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "quizzes",
@@ -165,7 +165,7 @@
    "screenshots": [
     "/img/app/exam-export.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "labs",
@@ -183,7 +183,7 @@
    "screenshots": [
     "/img/app/lab-phone.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "gradebook",
@@ -201,7 +201,7 @@
    "screenshots": [
     "/img/app/gradebook.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "analytics",
@@ -221,7 +221,7 @@
     "/img/app/analytics.webp",
     "/img/app/analytics-perf.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "live-board",
@@ -239,7 +239,7 @@
    "screenshots": [
     "/img/app/lb-projector.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "calendar",
@@ -257,7 +257,7 @@
    "screenshots": [
     "/img/app/calendar.webp"
    ],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "canvas",
@@ -271,7 +271,7 @@
    "desc": "Students can open SciFlip from Canvas and grades can go back to Canvas, once your school's Canvas administrator adds SciFlip.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "ai-tutor",
@@ -285,7 +285,7 @@
    "desc": "Step-by-step help with chemistry questions and explanations of mistakes after grading. It is off during every graded assignment, quiz, exam and Class Marathon, and instructors choose when review opens.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "chemflip-ta",
@@ -299,7 +299,7 @@
    "desc": "An AI teaching assistant for instructors that drafts homework, quizzes and messages inside SciFlip. Drafts stay unpublished until the instructor confirms them. Part of Instructor Professional.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "smartbooks",
@@ -313,7 +313,7 @@
    "desc": "Original chemistry textbooks you read inside SciFlip, with SmartBrief review books and SmartSnap study guides.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "make-my-book",
@@ -327,7 +327,7 @@
    "desc": "Choose the chapters you need and order a printed copy in full color or black and white, priced by its page count, with a free personalized cover.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "live-classes",
@@ -341,7 +341,7 @@
    "desc": "Teach live online classes in SciFlip with a shared chemistry whiteboard, and move sessions between courses.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "marathon",
@@ -355,7 +355,7 @@
    "desc": "A class-wide practice challenge with a start and end time, a live ranking, optional question sets and instructor-approved extra credit.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "question-bank",
@@ -369,7 +369,7 @@
    "desc": "Search the whole bank by course, chapter, topic, format and type, write your own questions, and reuse them in homework, quizzes and exams.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "integrity",
@@ -383,7 +383,7 @@
    "desc": "Start codes, honor statements and one question at a time, enforced by the server. Timing and answer-pattern flags go to the instructor as signals, never accusations.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "planning",
@@ -397,7 +397,7 @@
    "desc": "Build a syllabus and course schedule from your course's own data and publish it to students when you are ready. Part of Instructor Professional.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "slides",
@@ -411,7 +411,7 @@
    "desc": "Build lecture slides from your course's chapters and keep them in a deck library. Part of Instructor Professional.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "lab-videos",
@@ -425,7 +425,7 @@
    "desc": "Narrated lab animations with subtitles in six languages. Part of Instructor Professional.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "learning-analytics",
@@ -439,7 +439,7 @@
    "desc": "See which topics each class and student struggle with, and how they change over the term.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "curriculum",
@@ -453,7 +453,7 @@
    "desc": "Reorder, hide or add chapters so SciFlip follows the way you teach your course.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "faculty-hub",
@@ -467,7 +467,7 @@
    "desc": "Faculty groups for departments and committees: messages, meetings with Zoom, Google Meet or Teams links, votes, forms, shared documents, a teaching-resource exchange, projects and a calendar.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "languages",
@@ -481,7 +481,7 @@
    "desc": "English, Spanish, German, French, Persian and Arabic, with chemical formulas kept left to right in every language.",
    "shots": [],
    "screenshots": [],
-   "video": "/media/chemflip-demo.mp4"
+   "video": "/media/sciflip-demo.mp4"
   },
   {
    "id": "android",
