@@ -292,6 +292,123 @@ function vlYield(nTheo, Mprod, seed) { const r = vlRng("yield|" + seed), loss = 
 if (typeof module !== "undefined") module.exports = { vlHash, vlRng, vlGauss, vlRound, VL_CHEM, VL_IND, vlPH, vlIndColor, vlTitrationSetup, vlTrialNew, vlTrialSol, vlTrialPH, vlTrialVeq, vlBurettereading, vlMeter, vlCurve,
   vlTitrationGrade, VL_METALS, vlDensitySample, vlDilute, vlAbsorbance, vlCalorimetry, VL_PH2O, vlGasVolume, vlFirstOrder, vlArrhenius, vlYield };
 
+/* ========== Kinetics on the virtual bench (Part 151, Dr. Mo 2026-12-22) ==========
+   Six of the nine experiments that have an engine model but no workspace are kinetics: crystal violet twice,
+   rate law, activation energy, ester hydrolysis, Arrhenius. They are one experiment with different questions
+   asked of it, so this is one model rather than six.
+
+   Everything here is DETERMINISTIC (Part 151: outcomes never come from AI). A student's run is seeded from
+   their own id and the trial, so it is the same every time they open it, different from their neighbour's,
+   and reproducible for the instructor marking it.
+
+   The science it has to get right:
+     * with the hydroxide in large excess the reaction is pseudo-first order in the dye, so
+       [A] = [A]₀ e^(−k_obs·t) and ln A falls linearly with slope −k_obs;
+     * Beer's law makes absorbance stand in for concentration, A = εbc, so the same line can be read off the
+       instrument without the student ever knowing a concentration;
+     * k_obs = k·[OH⁻]^m, which is what makes the rate-law experiment work: vary [OH⁻], get m from the slope
+       of log k_obs against log [OH⁻];
+     * k itself follows Arrhenius, so varying temperature and plotting ln k against 1/T gives −Ea/R.
+   Those four facts have to agree with each other, or a student doing the whole sequence gets contradictory
+   answers from the same bench. The tests check exactly that agreement, not each formula alone.
+
+   The noise is deliberately small and deliberately present: a run with no scatter teaches that real data is
+   clean, and a run with too much makes the experiment unmarkable. It never makes a reading negative or
+   non-monotonic beyond what measurement error would. */
+
+const VK = {
+  // crystal violet + hydroxide, the standard teaching system
+  Ea: 48000,                 // J/mol, within the range reported for this reaction
+  // Pre-exponential set so that k(298 K) is about 0.29 M⁻¹s⁻¹, which with 0.020 M hydroxide gives a
+  // half-life near two minutes — a crystal violet run that finishes inside a teaching period. An earlier
+  // value put the half-life at 72 minutes: internally consistent, and useless at a bench.
+  A_pre: 7.5e7,
+  m: 1,                      // order in hydroxide
+  eps_b: 8.5e4,              // ε·b, so a 1.2e-5 M dye solution reads about 1.0 absorbance
+  noiseA: 0.004,             // absorbance noise, about what a teaching spectrophotometer gives
+  tempK: 0.3,                // the water bath is not perfectly steady either
+};
+
+/** The rate constant the bench is actually using, before anything is measured. */
+function vkRate(tempC, ohM, o) {
+  const c = Object.assign({}, VK, o || {});
+  const k = c.A_pre * Math.exp(-c.Ea / (8.314462618 * (tempC + 273.15)));
+  return { k, kobs: k * Math.pow(ohM, c.m) };
+}
+
+/**
+ * One run: absorbance readings at the given times.
+ * `seed` should include the student, so two students get different scatter from the same chemistry.
+ */
+function vkRun(seed, opts) {
+  const o = Object.assign({ tempC: 25, ohM: 0.020, dyeM: 1.2e-5, times: null, trial: 1 }, opts || {});
+  const c = Object.assign({}, VK, o.cfg || {});
+  const rng = typeof vlRng === "function" ? vlRng("kin|" + seed + "|" + o.trial) : (() => 0.5);
+  // the bath sits a little off the dial, the same amount all run — a systematic offset, not noise per point
+  const tempC = o.tempC + (rng() - 0.5) * 2 * c.tempK;
+  const { k, kobs } = vkRate(tempC, o.ohM, c);
+  const A0 = c.eps_b * o.dyeM;
+  // A real protocol does not use one fixed clock for every condition: it says "read for about three
+  // half-lives". With a fixed set of times a cold, dilute run barely moves before the last reading, noise
+  // swamps the change, and the student gets an unmarkable line through no fault of their own. So unless the
+  // times are given, they are spread over three half-lives of whatever this run is actually doing.
+  const halfLife = Math.log(2) / kobs;
+  const span = 3 * halfLife;
+  const times = o.times || Array.from({ length: 10 }, (_, i) => Math.round((span * i) / 9));
+  const points = times.map((t) => {
+    const ideal = A0 * Math.exp(-kobs * t);
+    const err = (rng() + rng() + rng() - 1.5) * 2 * c.noiseA;      // roughly normal, bounded
+    const a = ideal + err;
+    return { t, a: Math.max(0.001, Math.round(a * 1000) / 1000) };  // an absorbance is never negative
+  });
+  return { points, truth: { k, kobs, tempC, A0, ohM: o.ohM, order: c.m, Ea: c.Ea } };
+}
+
+/** Least squares on (x, y). Returns slope, intercept and r². */
+function vkFit(xs, ys) {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 2) return null;
+  let sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
+  const mx = sx / n, my = sy / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  if (!sxx) return null;
+  const slope = sxy / sxx;
+  return { slope, intercept: my - slope * mx, r2: syy ? (sxy * sxy) / (sxx * syy) : 1, n };
+}
+
+/** What a student gets by plotting ln A against t: the slope is −k_obs. */
+function vkFromRun(run) {
+  const pts = (run.points || []).filter((p) => p.a > 0);
+  const fit = vkFit(pts.map((p) => p.t), pts.map((p) => Math.log(p.a)));
+  return fit ? { kobs: -fit.slope, r2: fit.r2, fit } : null;
+}
+
+/** The rate-law experiment: several hydroxide concentrations, order from log k_obs against log [OH⁻]. */
+function vkOrder(seed, ohList, opts) {
+  const runs = (ohList || []).map((oh, i) => ({ oh, run: vkRun(seed, Object.assign({}, opts, { ohM: oh, trial: 100 + i })) }));
+  const got = runs.map((r) => ({ oh: r.oh, kobs: (vkFromRun(r.run) || {}).kobs })).filter((r) => r.kobs > 0);
+  const fit = vkFit(got.map((r) => Math.log(r.oh)), got.map((r) => Math.log(r.kobs)));
+  return { runs, points: got, order: fit ? fit.slope : null, r2: fit ? fit.r2 : null };
+}
+
+/** The activation-energy experiment: several temperatures, Ea from the slope of ln k against 1/T. */
+function vkArrhenius(seed, tempList, opts) {
+  const runs = (tempList || []).map((tC, i) => ({ tC, run: vkRun(seed, Object.assign({}, opts, { tempC: tC, trial: 200 + i })) }));
+  const got = runs.map((r) => {
+    const m = vkFromRun(r.run);
+    // the student divides by [OH⁻] to get k, exactly as they would at the bench
+    const oh = (opts && opts.ohM) || 0.020;
+    return { tC: r.tC, T: r.tC + 273.15, k: m ? m.kobs / oh : null };
+  }).filter((r) => r.k > 0);
+  const fit = vkFit(got.map((r) => 1 / r.T), got.map((r) => Math.log(r.k)));
+  return { runs, points: got, Ea: fit ? -fit.slope * 8.314462618 : null, r2: fit ? fit.r2 : null, fit };
+}
+
+if (typeof module !== "undefined" && module.exports)
+  module.exports = { VK, vkRate, vkRun, vkFit, vkFromRun, vkOrder, vkArrhenius };
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -827,7 +944,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -2710,6 +2827,183 @@ return {
     if (st.rough != null && st.cap && st.cap.out && !st.cap.used && st.cap.sample === "u" && shown() <= st.rough - 15) mark("cool");
     if (READ.o && READ.o.live) READ.o.draw($("#zoom")); },
 };
+};
+
+// ---------- Kinetics: the fading of crystal violet in hydroxide (Part 173.8)
+// The chemistry is shared/vlkinetics.js (gated by tools/verify_vlkinetics.js) and is used unchanged here:
+// this file is the bench, not the science. Hydroxide sits in large excess, so the dye decays
+// pseudo-first-order and ln A against time is a straight line whose slope is −k_obs.
+//
+// Three things the student can change, which is what makes this kinetics rather than one decay curve:
+// the hydroxide concentration (order in OH⁻), the bath temperature (activation energy), and when they read.
+EXPS.kinetics = function () {
+const CFG0 = { title: "Kinetics: The Fading of Crystal Violet", guide: "guided", oh: "0.010,0.020,0.040", temp: "25,35,45", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_kinetics") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|kinetics";
+const OHS = String(CFG.oh).split(",").map(Number).filter(x => x > 0 && x <= 0.2);
+const TEMPS = String(CFG.temp).split(",").map(Number).filter(x => x >= 15 && x <= 60);
+const st = { oh: OHS[0], temp: TEMPS[0], inside: false, zeroed: false, t0: 0, A: null, msg: "",
+             run: null, trial: 0, rec: [], runs: [] };
+const STEPS0 = [
+  ["zero", "Zero the spectrophotometer at 590 nm with the blank."],
+  ["mix", "Mix the dye with hydroxide and start the clock."],
+  ["read", "Record the absorbance as the dye fades — at least six readings."],
+  ["plot", "Plot ln A against time; a straight line means first order in the dye."],
+  ["order", "Repeat at another hydroxide concentration to find the order in hydroxide."],
+  ["calc", "Report k_obs for your run."]];
+
+// ---------- bench
+const spec = new THREE.Group(); spec.position.set(.20, TOP, -.12); scene.add(spec); spec.name = "spec";
+box(.36, .12, .28, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .06, 0, spec);
+box(.36, .02, .07, M.dark, 0, .11, .12, spec);
+box(.016, .002, .016, new THREE.MeshBasicMaterial({ color: 0x050505 }), .1, .121, -.04, spec);
+const sd = display(.14, .036, spec, -.06, .1215, .121, -1.0);
+const bath = new THREE.Group(); bath.position.set(-.30, TOP, -.16); scene.add(bath); bath.name = "bath";
+box(.30, .10, .22, new THREE.MeshStandardMaterial({ color: 0xc7d2da, roughness: .5 }), 0, .05, 0, bath);
+box(.26, .05, .18, liqMat(new THREE.Color().setRGB(.72, .86, .95, THREE.SRGBColorSpace), .35), 0, .075, 0, bath);
+const sdB = display(.10, .030, bath, 0, .105, .115, -1.0);
+// The dye bottle is visibly violet: on the bench a student should be able to tell the two apart without
+// reading the labels, which is how they are told apart in a real lab.
+const violetM = new THREE.MeshStandardMaterial({ color: 0x6b1f8a, roughness: .35, transparent: true, opacity: .85 });
+const dye = bottle(-.52, .20, "dye", [["Crystal violet", 70, true], ["1.2 × 10⁻⁵ M", 56, false]], M.white, violetM, .13);
+const naoh = bottle(-.52, .02, "naoh", [["Sodium hydroxide", 66, true], ["0.10 M", 56, false]], M.orange, M.glass, .13);   // orange cap: corrosive
+const cuv = new THREE.Group(); cuv.position.set(-.06, TOP + .03, .20); scene.add(cuv); cuv.name = "cuv";
+box(.03, .012, .03, M.white, 0, .006, 0, cuv);
+const cuvGlass = box(.0125, .045, .0125, M.glass, 0, .0225, 0, cuv); cuvGlass.castShadow = false;
+const cuvHome = cuv.position.clone();
+let cuvLiq = null;
+
+// ---------- the chemistry, asked for once per trial so a reading never invents its own number
+function clockNow() { return st.run ? (performance.now() - st.t0) / 1000 : 0; }
+function startRun() {
+  st.trial++;
+  st.run = vkRun(SEED + "|oh" + st.oh + "|T" + st.temp, { tempC: st.temp, ohM: st.oh, trial: st.trial });
+  st.t0 = performance.now(); st.rec = [];
+  if (cuvLiq) cuv.remove(cuvLiq);
+  cuvLiq = box(.0105, .034, .0105, liqMat(new THREE.Color().setRGB(.42, .10, .55, THREE.SRGBColorSpace), .85), 0, .018, 0, cuv);
+}
+// Absorbance now, read off the run's own curve rather than recomputed, so every reading a student takes
+// sits on the line their data will be fitted to. Past the last tabulated point the decay simply continues.
+function absNow() {
+  if (!st.run) return null;
+  const t = clockNow(), p = st.run.points;
+  if (t <= p[0].t) return p[0].a;
+  const last = p[p.length - 1];
+  if (t >= last.t) return Math.max(.001, Math.round(last.a * Math.exp(-st.run.truth.kobs * (t - last.t)) * 1000) / 1000);
+  let i = 0; while (i < p.length - 2 && p[i + 1].t < t) i++;
+  const f = (t - p[i].t) / Math.max(1e-9, p[i + 1].t - p[i].t);
+  return Math.round((p[i].a + f * (p[i + 1].a - p[i].a)) * 1000) / 1000;
+}
+function fade() {
+  if (!cuvLiq || !st.run) return;
+  const a = absNow(), f = Math.max(.05, a / Math.max(1e-9, st.run.truth.A0));
+  cuvLiq.material.opacity = .12 + .73 * f;
+}
+function showSpec() {
+  sd.set(st.A == null ? "-.---" : st.A, "λ 590 nm  " + (st.inside ? (st.run ? Math.round(clockNow()) + " s" : "no run") : "no cuvette"));
+  sdB.set(st.temp.toFixed(0) + " °C", "bath");
+}
+showSpec();
+
+// ---------- actions
+function zero() { if (!PPE.on) return need();
+  if (!st.inside) return toast("Put the cuvette in the holder first.", "bad");
+  if (st.run) return toast("Zero before starting a run, not during one.", "bad");
+  handTo(handR, wp(spec, .13), { dur: .3, hold: .2, done: () => { st.zeroed = true; st.A = "0.000"; showSpec(); mark("zero"); log("Zeroed the spectrophotometer at 590 nm with the blank."); toast("Zeroed: the blank reads 0.000."); } }); }
+function insert() { if (!PPE.on) return need();
+  handTo(handR, wp(cuv, .03), { dur: .4, hold: .4, done: () => { st.inside = true; cuv.position.set(.20 + .1, TOP + .085, -.12 - .04); showSpec(); log("Wiped the cuvette and put it in the sample holder."); } }); }
+function takeOut() { if (!st.inside) return toast("The sample holder is empty."); cuv.position.copy(cuvHome); st.inside = false; showSpec(); log("Took the cuvette out."); }
+function mix() { if (!PPE.on) return need();
+  if (!st.zeroed) return toast("Zero the spectrophotometer with the blank before the first run.", "bad");
+  handTo(handR, wp(dye, .10), { dur: .4, hold: .3, done: () =>
+    handTo(handR, wp(naoh, .10), { dur: .4, hold: .3, done: () => {
+      startRun(); fade(); showSpec(); mark("mix");
+      log("Mixed crystal violet with " + st.oh.toFixed(3) + " M hydroxide at " + st.temp + " °C and started the clock (trial " + st.trial + ").");
+      toast("Clock started. Read the absorbance as the dye fades.");
+    } }) }); }
+function readA() {
+  if (!st.inside) return toast("Put the cuvette in the holder first.", "bad");
+  if (!st.run) return toast("Mix the dye and hydroxide first.", "bad");
+  const t = Math.round(clockNow());
+  openReading({ title: "Read the spectrophotometer", note: "Record the absorbance to three decimal places. The clock reads " + t + " s.",
+    label: "Absorbance", example: "0.742", dec: 3, decMsg: "Record absorbance to three decimal places (e.g. 0.742).",
+    draw: c => drawDigital(c, (absNow() || 0).toFixed(3), "Spectrophotometer · λ 590 nm", "Clock " + t + " s · " + st.oh.toFixed(3) + " M OH⁻ · " + st.temp + " °C"),
+    record: v => { st.rec.push({ t, a: v }); st.A = v.toFixed(3); fade(); showSpec(); drawTable();
+      if (st.rec.length >= 6) mark("read");
+      log("Recorded A = " + v.toFixed(3) + " at " + t + " s (student reading)."); } }); }
+function endRun() {
+  if (!st.run) return toast("No run in progress.");
+  if (st.rec.length < 4) return toast("Take at least four readings before ending the run.", "bad");
+  st.runs.push({ oh: st.oh, temp: st.temp, pts: st.rec.slice() });
+  if (st.runs.length >= 2 && new Set(st.runs.map(r => r.oh)).size >= 2) mark("order");
+  log("Ended the run at " + st.oh.toFixed(3) + " M hydroxide, " + st.temp + " °C (" + st.rec.length + " readings).");
+  st.run = null; st.A = null; showSpec(); drawTable(); toast("Run saved. Change a condition and mix again, or plot what you have.");
+}
+function fitOf(pts) { return pts.length >= 3 ? vkFit(pts.map(p => p.t), pts.map(p => Math.log(p.a))) : null; }
+
+return {
+  CFG, STEPS0,
+  lab: { st, absNow },                  // what window.__lab exposes, so a test can drive the bench
+  ACTIONS: {
+    spec: () => [["Zero with the blank", zero], ["Read the absorbance", readA], ["Information", () => info("A single-beam spectrophotometer at 590 nm, where crystal violet absorbs most strongly. It reads absorbance to 0.001.")]],
+    cuv: () => (st.inside ? [["Take the cuvette out", takeOut]] : [["Wipe it and put it in the holder", insert]]).concat([["Information", () => info("A 1.00 cm cuvette. Hold it by the frosted sides and wipe the clear sides before every reading.")]]),
+    dye: () => [["Mix a run with hydroxide", mix], ["Information", () => info("Crystal violet, 1.2 × 10⁻⁵ M. Intensely coloured, so a very dilute solution reads about 1.0 absorbance.")]],
+    naoh: () => [["Mix a run with the dye", mix], ["Information", () => info("Sodium hydroxide, 0.10 M, diluted at the bench to the concentration you choose. It is in large excess, so its concentration barely changes as the dye fades.")]],
+    bath: () => [["Information", () => info("A water bath holding the run at the temperature you set. Rate constants depend on temperature, so a drifting bath is a drifting rate.")]],
+    waste: () => [["Information", () => info("Crystal violet is a dye and a mild irritant: the dilute solutions go in the aqueous waste container, not the sink.")]],
+  },
+  NAMES: { spec: "Spectrophotometer", cuv: "Cuvette", dye: "Crystal violet (1.2 × 10⁻⁵ M)", naoh: "Sodium hydroxide (0.10 M)", bath: "Water bath", waste: "Aqueous waste" },
+  PICK: { spec, cuv, dye, naoh, bath },
+  NEXT: { zero: "spec", mix: "dye", read: "spec", order: "naoh" },
+  ORDER: ["dye", "naoh", "cuv", "spec", "bath"],
+  WORDS: { spec: "spectrophotometer absorbance 590 colorimeter", cuv: "cuvette cell", dye: "crystal violet dye", naoh: "sodium hydroxide base naoh", bath: "water bath temperature" },
+  SEARCH_HINT: "crystal violet, hydroxide, spectrophotometer",
+  sub(k) {
+    if (k === "spec") return (st.zeroed ? "zeroed" : "not zeroed") + ", " + (st.inside ? "cuvette inside" : "holder empty") + (st.run ? ", clock " + Math.round(clockNow()) + " s" : "") + ".";
+    if (k === "cuv") return st.inside ? "In the sample holder." : (st.run ? "Holding a fading run." : "Clean and empty.");
+    if (k === "bath") return st.temp + " °C.";
+    return "";
+  },
+  FIELDS: [
+    { id: "oh", label: "Hydroxide concentrations (M)", options: [["0.010,0.020,0.040", "0.010, 0.020, 0.040 M"], ["0.020", "0.020 M only (one condition)"], ["0.005,0.010,0.020,0.040", "0.005 to 0.040 M (four)"]] },
+    { id: "temp", label: "Bath temperatures (°C)", options: [["25,35,45", "25, 35, 45 °C"], ["25", "25 °C only"], ["20,30,40,50", "20 to 50 °C (four)"]] },
+  ],
+  warn(f) { return f && f.oh === "0.020" && f.temp === "25" ? "Note: with one concentration and one temperature the students can find k_obs but not the order in hydroxide or the activation energy." : ""; },
+  inv() { return {
+    chem: [["dye", "#6b1f8a", "Crystal violet", "1.2 × 10⁻⁵ M"], ["naoh", "#eef2f6", "Sodium hydroxide", "0.10 M, diluted at the bench"]],
+    equip: [["spec", "#dfe5ea", "Spectrophotometer", "590 nm, A to 0.001"], ["cuv", "#cfe0ea", "Cuvette", "1.00 cm"], ["bath", "#c7d2da", "Water bath", TEMPS.join(", ") + " °C"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles are required. Sodium hydroxide is corrosive — rinse any splash at once. Crystal violet stains skin and clothing; dilute solutions go to aqueous waste, not the sink." }; },
+  renderData(el) {
+    el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Crystal violet fading in hydroxide at 590 nm. Hydroxide is in large excess, so the dye decays pseudo-first order: ln A against time is a straight line of slope −k<sub>obs</sub>.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">t (s)</th><th scope="col">A</th><th scope="col">ln A</th></tr></thead><tbody id="dtb"></tbody></table>
+      <div><canvas id="plot" width="420" height="230" style="border-radius:8px;max-width:100%" aria-label="Graph of ln absorbance against time for your recorded readings"></canvas><br>
+      <button class="btn" id="plot-btn">Plot ln A against t</button> <span id="fit-msg" style="font-size:13px"></span></div></div>`;
+    drawTable();
+    $("#plot-btn").onclick = () => { const f = fitOf(st.rec); if (!f) return toast("Record at least three readings first.", "bad");
+      $("#fit-msg").textContent = "slope " + f.slope.toExponential(3) + " s⁻¹ · r² " + f.r2.toFixed(4);
+      mark("plot"); log("Plotted ln A against t: slope " + f.slope.toExponential(3) + " s⁻¹, r² " + f.r2.toFixed(4) + "."); };
+  },
+  renderCalc(el) {
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">From your line, k<sub>obs</sub> = −slope. Report it for the run you plotted.</p>
+      <label for="ans">k<sub>obs</sub> (s⁻¹)</label> <input id="ans" inputmode="decimal" style="width:140px"> <button class="btn pri" id="check">Check my result</button><div id="ck" style="margin-top:8px;font-size:13.5px"></div>`;
+    $("#check").onclick = () => {
+      const v = Number($("#ans").value); const truth = st.runs.length ? null : (st.run && st.run.truth.kobs);
+      const t = truth || (st.runs.length ? vkRate(st.runs[st.runs.length - 1].temp, st.runs[st.runs.length - 1].oh).kobs : null);
+      if (!Number.isFinite(v) || v <= 0) { $("#ck").textContent = "Type your k_obs as a positive number, for example 5.8e-3."; return; }
+      if (!t) { $("#ck").textContent = "Finish a run first."; return; }
+      const off = Math.abs(v - t) / t;
+      $("#ck").textContent = off <= 0.10 ? "Within 10 % of the value this run was generated from — that is a good fit."
+        : off <= 0.25 ? "Within 25 %. Check whether your first or last readings are the ones pulling the line."
+        : "That is more than 25 % away. Check that you took the natural log, and that your times are in seconds.";
+      mark("calc"); log("Reported k_obs = " + v.toExponential(3) + " s⁻¹.");
+    };
+  },
+};
+function drawTable() {
+  const tb = $("#dtb"); if (!tb) return;
+  tb.innerHTML = st.rec.map(r => "<tr><td>" + r.t + "</td><td>" + r.a.toFixed(3) + "</td><td>" + Math.log(r.a).toFixed(3) + "</td></tr>").join("") ||
+    '<tr><td colspan="3" style="color:#9ab">No readings yet.</td></tr>';
+}
 };
 
 const X = EXPS[EXP]();
