@@ -647,6 +647,47 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Solubility product of calcium hydroxide on the virtual bench (Part 151 / 173; registry gen-53, gen-54) ==========
+   Ca(OH)2(s) ⇌ Ca2+(aq) + 2 OH-(aq). The hydroxide in a filtered saturated solution is titrated with standard HCl
+   (phenolphthalein), once for a solution saturated in pure water and once for one saturated in 0.0500 M CaCl2.
+   DETERMINISTIC, never AI. The model's facts:
+     * Ksp = 5.02 × 10⁻⁶ at 25 °C (a standard tabulated value), with concentrations used in place of activities.
+       Real solutions this concentrated deviate from that ideal; the model does not, and the bench says so.
+     * In pure water [Ca2+] = s and [OH-] = 2s, so 4s³ = Ksp. With a common ion, (c + s)(2s)² = Ksp, solved
+       numerically (the single positive root). Nothing else dissolves or precipitates.
+     * OH- + H+ → H2O, 1 : 1. Phenolphthalein is pink while any hydroxide remains and colourless once the acid
+       delivered equals or exceeds it. Whatever volume the student delivers is what is recorded: overshooting the
+       end point gives a larger volume and a larger Ksp, as at a real bench. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VY = { KSP: 5.02e-6, CA: 0.0500, ALIQ: 25.00, DROP: 0.05 };
+  /* Molar solubility of Ca(OH)2 with `c` mol/L of Ca2+ already present: the positive root of 4s²(c + s) = Ksp. */
+  function vySol(c) { c = c > 0 ? c : 0; let lo = 0, hi = Math.cbrt(VY.KSP / 4); for (let i = 0; i < 80; i++) { const s = (lo + hi) / 2; if (4 * s * s * (c + s) > VY.KSP) hi = s; else lo = s; } return (lo + hi) / 2; }
+  function vySetup(seed) {
+    const r = rngOf("ksp|" + seed);
+    return { seed, hcl: rnd(0.0480 + 0.0040 * r(), 4),            // mol/L, printed on the bottle
+      oh: { water: 2 * vySol(0), cacl2: 2 * vySol(VY.CA) } };     // mol/L of hydroxide in each filtered saturated solution
+  }
+  /* What the 25 mL pipette really delivers on the n-th use (within 0.12 %), and where a freshly filled burette stands. */
+  function vyAliquot(S, n) { return rnd(VY.ALIQ * (1 + (rngOf("kspp|" + S.seed + "|" + n)() - 0.5) * 0.0024), 3); }
+  function vyBurStart(S, n) { return rnd(0.20 + 1.6 * rngOf("kspb|" + S.seed + "|" + n)(), 2); }
+  /* Hydroxide left (mol) in a flask that received nOH moles after `v` mL of the student's HCl; never negative. */
+  function vyLeft(S, nOH, v) { return Math.max(0, nOH - S.hcl * v / 1000); }
+  function vyEquiv(S, nOH) { return nOH / S.hcl * 1000; }   // mL of HCl at the equivalence point
+  /* Grading from the student's OWN readings. d = { v0, v1 (burette, mL), answer }; kind "water" or "cacl2".
+     [OH-] = c(HCl) × (v1 - v0) ÷ 25.00; [Ca2+] = [OH-] ÷ 2 (+ 0.0500 with the common ion); Ksp = [Ca2+][OH-]². */
+  function vyOwn(S, kind, d) { const dv = d.v1 - d.v0; if (!(dv > 0)) return null; const oh = S.hcl * dv / VY.ALIQ, ca = oh / 2 + (kind === "cacl2" ? VY.CA : 0); return { dv, oh, s: oh / 2, ca, ksp: ca * oh * oh }; }
+  function vyGrade(S, kind, d) {
+    const o = vyOwn(S, kind, d); if (!o || !isFinite(d.v0) || !isFinite(d.v1)) return { ok: false, reason: "Record the starting and final burette readings for this titration first (the final reading is the larger one)." };
+    const err = Math.abs(d.answer - o.ksp) / o.ksp;
+    return { ok: err <= 0.03, own: o.ksp, s: o.s, accuracy: rnd((o.ksp - VY.KSP) / VY.KSP, 4),
+      reason: err <= 0.03 ? "follows from your own data." : (Math.abs(d.answer - o.s * o.oh * o.oh) / o.ksp <= 0.03 && kind === "cacl2" ? "leaves out the 0.0500 M of Ca²⁺ already in the solution." : "doesn't follow from your own data (about " + o.ksp.toExponential(2) + " from your readings).") };
+  }
+  const API = { VY, vySol, vySetup, vyAliquot, vyBurStart, vyLeft, vyEquiv, vyOwn, vyGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1182,7 +1223,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3767,6 +3808,112 @@ return {
   renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Standard: assume all of its SCN⁻ became FeSCN²⁺, so [FeSCN²⁺]<sub>std</sub> = 0.00200 M × 1.00 mL ÷ 10.00 mL. For each mixture, [FeSCN²⁺] = A ÷ A<sub>std</sub> × [FeSCN²⁺]<sub>std</sub>. Starting concentrations: [Fe³⁺]₀ = 0.00200 M × 5.00 ÷ 10.00 and [SCN⁻]₀ = 0.00200 M × mL of KSCN ÷ 10.00. Subtract [FeSCN²⁺] from each, then K<sub>c</sub> = [FeSCN²⁺] ÷ ([Fe³⁺][SCN⁻]). Average the five values.</p>
     <label for="ans">Average K<sub>c</sub></label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { showSpec(); },
+};
+};
+
+// ---------- Experiment 21: Ksp of calcium hydroxide and the common-ion effect (shared/vlksp.js, gated by tools/verify_vlksp.js; used unchanged
+// here: this file is the bench, not the science). Two filtered saturated solutions (in water, in 0.0500 M CaCl2), a 25 mL pipette, a burette
+// of standard HCl and phenolphthalein. The student reads the burette and decides where the end point is.
+EXPS.ksp = function () {
+const CFG0 = { title: "Solubility Product of Calcium Hydroxide", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_ksp") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|ksp", S = vySetup(SEED), HCL = S.hcl.toFixed(4);
+const KIND = { water: { name: "Ca(OH)₂ saturated in water", k: "w" }, cacl2: { name: "Ca(OH)₂ saturated in 0.0500 M CaCl₂", k: "c" } };
+const st = { bur: null, nFill: 0, nPip: 0, flask: null, rec: { w0: "", w1: "", c0: "", c1: "" } };
+const STEPS0 = [
+  ["fill", "Rinse the burette with the standard HCl and fill it. Note the HCl concentration on the bottle."],
+  ["w0", "Pipette 25.00 mL of the solution saturated in water into the flask and add phenolphthalein. Record the starting burette reading."],
+  ["w1", "Titrate, swirling, until the pink colour just disappears. Record the final burette reading, then empty and rinse the flask."],
+  ["c0", "Pipette 25.00 mL of the solution saturated in 0.0500 M CaCl₂ into the flask and add phenolphthalein. Record the starting reading."],
+  ["c1", "Titrate to the end point and record the final burette reading."],
+  ["calc", "Calculate [OH⁻], [Ca²⁺] and Ksp for each solution, and compare the two solubilities."]];
+const LBL = { w0: "Water: starting burette reading (mL)", w1: "Water: final burette reading (mL)", c0: "CaCl₂: starting burette reading (mL)", c1: "CaCl₂: final burette reading (mL)" };
+// ---------- bench
+const stand = new THREE.Group(); stand.position.set(.1, TOP, -.1); scene.add(stand); stand.name = "burette";
+box(.16, .012, .22, M.dark, 0, .006, .04, stand); cyl(.005, .005, .78, M.steel, 0, .39, -.05, stand); box(.03, .02, .06, M.dark, 0, .52, -.02, stand);
+const BL = .5, BY = .2;   // burette: 50 mL over 0.5 m, tip at BY
+{ const t = cyl(.0065, .0065, BL + .06, M.glass, 0, BY + .03 + (BL + .06) / 2, .02, stand, 20, true); t.castShadow = false; t.renderOrder = 2; cyl(.0065, .0015, .03, M.glass, 0, BY + .015, .02, stand, 16).castShadow = false; box(.03, .008, .008, M.blueCap, 0, BY + .034, .02, stand); }
+const burLq = cyl(.0055, .0055, 1, liqMat(0xe8f1fb, .6), 0, BY + .04, .02, stand, 16); burLq.renderOrder = 1; burLq.visible = false;
+const flask = new THREE.Group(); flask.position.set(.1, TOP + .012, -.08); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.034, 0], [.036, .003], [.012, .075], [.012, .1], [.014, .102]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+const flLq = new THREE.Mesh(liquidIn(FP, 27, .002).g, liqMat(0xffffff, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq);
+const bW = bottle(-.42, -.2, "sat_w", [["Ca(OH)₂ saturated", 40, true], ["in water", 44, true, "#0E2841"], ["filtered, 25.0 °C", 34, true]], M.blueCap);
+const bC = bottle(-.28, -.2, "sat_c", [["Ca(OH)₂ saturated", 40, true], ["in 0.0500 M CaCl₂", 40, true, "#0E2841"], ["filtered, 25.0 °C", 34, true]], M.green);
+const bH = bottle(-.14, -.2, "hcl", [["Hydrochloric acid", 42, true], ["HCl  " + HCL + " M", 44, true, "#0E2841"], ["standardised", 34, true]], M.red);
+const ind = new THREE.Group(); ind.position.set(.34, TOP, .06); scene.add(ind); ind.name = "ind";
+cyl(.014, .016, .05, M.amber, 0, .025, 0, ind); cyl(.006, .006, .03, M.dark, 0, .065, 0, ind);
+{ const lb = new THREE.Mesh(new THREE.PlaneGeometry(.05, .02), new THREE.MeshBasicMaterial({ map: label([["Phenolphthalein", 62, true]], .05, .02, "#fff") })); lb.position.set(0, .012, .03); lb.rotation.x = -.5; ind.add(lb); }
+// ---------- state
+function left() { return st.flask ? vyLeft(S, st.flask.n, st.flask.v) : 0; }
+function colourName() { if (!st.flask) return "empty"; if (!st.flask.ind) return "colourless (no indicator)"; const l = left(); return l <= 0 ? "colourless" : l < S.hcl * 0.2 / 1000 ? "very pale pink" : "pink"; }
+function place() { burLq.visible = st.bur != null && st.bur < 50; if (st.bur != null) { const h = Math.max(.0001, (50 - st.bur) / 50 * BL + .01); burLq.scale.y = h; burLq.position.y = BY + .03 + h / 2; }
+  flLq.visible = !!st.flask; if (st.flask) { const c = colourName(); flLq.material.color.set(c === "pink" ? 0xff5fa8 : c === "very pale pink" ? 0xffd3e6 : 0xffffff); flLq.material.opacity = c === "pink" ? .7 : .5; } }
+// ---------- actions
+function fillBur() { if (!PPE.on) return need(); if (st.flask && st.flask.v > 0) return toast("A titration is under way. Finish it and empty the flask before refilling the burette.", "bad");
+  handTo(handR, wp(stand, .75), { dur: .5, hold: .9, done: () => { st.bur = vyBurStart(S, ++st.nFill); place(); mark("fill"); log("Rinsed the burette twice with the " + HCL + " M HCl, filled it, and ran a little through the tip to clear the air bubble."); toast("Burette filled. Read it yourself."); } }); }
+function pipette(kind) { if (!PPE.on) return need(); if (st.flask) return toast("The flask already holds a sample. Empty and rinse it first.", "bad");
+  handTo(handL, wp(flask, .14), { dur: .5, hold: .8, done: () => { const v = vyAliquot(S, ++st.nPip); st.flask = { kind, n: v / 1000 * S.oh[kind], ind: false, v: 0 }; place(); log("Pipetted 25.00 mL of " + KIND[kind].name + " into the clean flask with a volumetric pipette."); } }); }
+function addInd() { if (!PPE.on) return need(); if (!st.flask) return toast("There is no sample in the flask.", "bad"); if (st.flask.ind) return toast("The indicator is already in.");
+  handTo(handR, wp(flask, .14), { dur: .4, hold: .5, done: () => { st.flask.ind = true; place(); log("Added two drops of phenolphthalein. The solution is " + colourName() + "."); } }); }
+function deliver(dv) { if (!PPE.on) return need(); if (st.bur == null) return toast("Fill the burette first.", "bad"); if (!st.flask) return toast("Put a sample in the flask under the burette first.", "bad"); if (st.bur + dv > 50.001) return toast("The burette is nearly empty. Finish this titration's reading before refilling.", "bad");
+  const before = colourName(); st.bur = vlRound(st.bur + dv, 2); st.flask.v = vlRound(st.flask.v + dv, 2); place(); const after = colourName();
+  if (!st.flask.ind && st.flask.v === dv) toast("Note: there is no indicator in the flask, so you will not see the end point.", "bad");
+  if (before !== after) { log("After " + st.flask.v.toFixed(2) + " mL delivered, the solution turned " + after + "."); toast("The solution is now " + after + "."); } }
+function readBur() { if (st.bur == null) return toast("The burette is empty.", "bad"); if (!st.flask) return toast("Pipette a sample into the flask first, so this reading belongs to a titration.", "bad");
+  const k = KIND[st.flask.kind].k + (st.flask.v > 0 ? "1" : "0");
+  openReading({ title: "Read the burette", note: "Eye level with the bottom of the meniscus. The scale reads downward; 0.1 mL marks, estimate to 0.01 mL. This reading goes in: " + LBL[k] + ".", label: "Burette reading (mL)", example: "11.35", dec: 2, decMsg: "Read a burette to 0.01 mL (e.g. 11.35).",
+    draw: c => drawMeniscus(c, st.bur, { down: true, minor: .1, labelEvery: 1, span: 3, foot: "50 mL burette · " + HCL + " M HCl" }),
+    record: v => { st.rec[k] = v.toFixed(2);
+      if (k.endsWith("0")) { if (st.flask.ind) mark(k); else toast("Recorded. Add the indicator before you titrate."); }
+      else if (st.flask.ind && left() <= 0) mark(k); else toast("Recorded. Note: the solution is not colourless yet, so this is not the end point.");
+      log("Recorded " + LBL[k] + ": " + v.toFixed(2) + " (student reading)."); drawTable(); } }); }
+function swirl() { if (!st.flask) return toast("The flask is empty."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6 }); log("Swirled the flask. The solution is " + colourName() + "."); }
+function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); st.flask = null; place(); log("Poured the flask into aqueous waste and rinsed it three times with distilled water."); toast("Flask emptied and rinsed."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function sci(s) { return Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); }
+function nv(k) { return st.rec[k] === "" ? NaN : Number(st.rec[k]); }
+function check() { const out = [], g = {}; let all = true;
+  for (const [kind, id, k] of [["water", "#ansW", "w"], ["cacl2", "#ansC", "c"]]) { const raw = $(id).value.trim(), nm = "Ksp, " + (kind === "water" ? "in water" : "in 0.0500 M CaCl₂");
+    if (raw === "") { all = false; out.push("• " + nm + ": not entered yet."); continue; } const a = sci(raw); if (!isFinite(a) || a <= 0) { all = false; out.push("❌ " + nm + ": enter a number such as 5.1e-6 or 5.1×10^-6."); continue; }
+    const r = vyGrade(S, kind, { v0: nv(k + "0"), v1: nv(k + "1"), answer: a }); g[kind] = r; if (!r.ok) all = false;
+    out.push((r.ok ? "✅ " : "❌ ") + nm + (r.own == null ? ": " + r.reason : " " + r.reason + (r.ok ? " Compared with the tabulated " + VY.KSP.toExponential(2) + ", your value is " + (r.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(r.accuracy * 100).toFixed(0) + "% — graded separately." : ""))); }
+  if (all) { out.push("Molar solubility from your data: " + g.water.s.toFixed(4) + " mol/L in water and " + g.cacl2.s.toFixed(4) + " mol/L with the common ion, while your two Ksp values differ by " + (Math.abs(g.water.own - g.cacl2.own) / g.water.own * 100).toFixed(0) + "%."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, left, colourName },
+  FOCI: { bench: { p: [-.04, 1.55, 1.0], t: [-.04, 1.05, -.05] }, burette: { p: [.16, 1.5, .5], t: [.1, 1.3, -.08] }, flask: { p: [.16, 1.2, .3], t: [.1, 1.02, -.08] } },
+  ACTIONS: {
+    hcl: () => [["Rinse and fill the burette", fillBur], ["Information", () => info("Standardised hydrochloric acid, HCl, " + HCL + " M. Use this concentration in your calculation.")]],
+    sat_w: () => [["Pipette 25.00 mL into the flask", () => pipette("water")], ["Information", () => info("Calcium hydroxide stirred with distilled water until saturated at 25.0 °C, then filtered so no solid remains. Corrosive to eyes.")]],
+    sat_c: () => [["Pipette 25.00 mL into the flask", () => pipette("cacl2")], ["Information", () => info("Calcium hydroxide stirred with 0.0500 M calcium chloride until saturated at 25.0 °C, then filtered. It already contains 0.0500 mol/L of Ca²⁺.")]],
+    ind: () => [["Add two drops to the flask", addInd], ["Information", () => info("Phenolphthalein: pink in basic solution, colourless once the hydroxide has been neutralised.")]],
+    burette: () => [["Read the burette", readBur], ["Add 1 mL", () => deliver(1)], ["Add 0.1 mL", () => deliver(.1)], ["Add one drop (0.05 mL)", () => deliver(VY.DROP)], ["Look closely", () => focus("burette")]],
+    flask: () => [["Swirl", swirl], ["Add two drops of phenolphthalein", addInd], ["Empty and rinse", emptyFlask], ["Look closely", () => focus("flask")]],
+    waste: () => [["Empty the flask", emptyFlask]],
+  },
+  NAMES: { hcl: "HCl " + HCL + " M", sat_w: "Saturated Ca(OH)₂ in water", sat_c: "Saturated Ca(OH)₂ in 0.0500 M CaCl₂", ind: "Phenolphthalein", burette: "Burette 50 mL", flask: "Erlenmeyer flask 125 mL", waste: "Aqueous waste" },
+  PICK: { hcl: bH, sat_w: bW, sat_c: bC, ind, burette: stand, flask },
+  NEXT: { fill: "hcl", w0: "sat_w", w1: "burette", c0: "sat_c", c1: "burette" },
+  ORDER: ["hcl", "sat_w", "sat_c", "ind", "burette", "flask"],
+  WORDS: { hcl: "hydrochloric acid hcl titrant bottle", sat_w: "calcium hydroxide saturated water", sat_c: "calcium hydroxide saturated calcium chloride common ion", ind: "phenolphthalein indicator", burette: "burette titrate stopcock", flask: "erlenmeyer flask sample" },
+  SEARCH_HINT: "burette, flask, indicator",
+  sub(k) { if (k === "flask") return st.flask ? "Holds 25.00 mL of " + KIND[st.flask.kind].name + ". Colour: " + colourName() + "." : "Empty and clean."; if (k === "burette") return st.bur == null ? "Empty." : "Filled with HCl. Read it yourself."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["sat_w", "#f4f8fb", "Ca(OH)₂ saturated in water", "filtered"], ["sat_c", "#f4f8fb", "Ca(OH)₂ saturated in 0.0500 M CaCl₂", "filtered"], ["hcl", "#b8322a", "HCl " + HCL + " M", "standardised titrant"], ["ind", "#c98a2b", "Phenolphthalein", "indicator"]],
+    equip: [["burette", "#cfe6ff", "Burette 50 mL", "read to 0.01 mL"], ["flask", "#cfe6ff", "Erlenmeyer flask", "25.00 mL pipette"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required. Saturated calcium hydroxide (limewater) is corrosive to eyes and the acid is an irritant. Rinse any splash with water. Titrated mixtures go to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each titration uses 25.00 mL of filtered saturated solution and your ${HCL} M HCl. This model treats the solutions as ideal (concentrations in place of activities). Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Volume of HCl = final − starting reading. [OH⁻] = M(HCl) × mL of HCl ÷ 25.00 mL. In water, [Ca²⁺] = [OH⁻] ÷ 2. In the CaCl₂ solution, [Ca²⁺] = 0.0500 + [OH⁻] ÷ 2. K<sub>sp</sub> = [Ca²⁺][OH⁻]². The molar solubility is [OH⁻] ÷ 2 in both.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansW">K<sub>sp</sub> from the solution in water</label><br><input id="ansW" style="width:130px" placeholder="5.1e-6"></span>
+    <span><label for="ansC">K<sub>sp</sub> from the solution in CaCl₂</label><br><input id="ansC" style="width:130px" placeholder="5.1e-6"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
 };
 };
 
