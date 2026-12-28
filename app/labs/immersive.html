@@ -133,7 +133,7 @@ body[data-panels=contrast] #bottom .tab[aria-selected=true],body[data-panels=con
   <main id="stage">
     <canvas id="gl" aria-label="First-person view of the lab workstation. Use the inventory and procedure panels or Tab and Enter to act on equipment." tabindex="0"></canvas>
     <div id="cross"></div>
-    <div id="tip" style="position:absolute;pointer-events:none;display:none;background:rgba(10,30,50,.92);border:1px solid #2b5578;border-radius:8px;padding:3px 9px;font-size:13px;z-index:6"></div>
+    <div id="tip" style="position:absolute;pointer-events:none;display:none;background:#ffffff;color:#0E2841;border:1px solid #0E2841;border-radius:8px;padding:5px 11px;font-size:14px;font-weight:600;line-height:1.3;box-shadow:0 3px 12px rgba(0,0,0,.45);max-width:320px;z-index:6"></div>
     <div id="help" class="pill" style="position:absolute;left:12px;top:12px;z-index:5;flex-direction:column;align-items:flex-start;border-radius:12px;padding:8px 12px;gap:2px;font-size:12.5px">
       <b>Mouse</b><span>Drag: look around · Scroll: zoom</span><span>Click: use an object · Double-click: go to it</span><span>Keys: W A S D walk · Tab / Enter choose</span>
       <button class="btn sm" id="help-x" style="margin-top:4px">Got it</button></div>
@@ -978,6 +978,57 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Three volumetric analyses on the virtual bench (Part 151 / 173; registry gen-84, gen-85, gen-86) ==========
+   One burette-and-flask model for three titrations that differ only in their chemistry:
+     vitc  Vitamin C: C6H8O6 + I2 → C6H6O6 + 2 I- + 2 H+ (1 : 1). Standard iodine, starch indicator: the first excess
+           iodine turns starch blue-black. One tablet (label 500 mg) has been dissolved and made up to 250.0 mL.
+     h2o2  Hydrogen peroxide: 2 MnO4- + 5 H2O2 + 6 H+ → 2 Mn2+ + 5 O2 + 8 H2O (5 H2O2 : 2 MnO4-), in sulfuric acid.
+           Permanganate is its own indicator (first lasting pale pink). 10.00 mL of pharmacy peroxide (label 3 %)
+           has been diluted to 250.0 mL. WITHOUT acid the reaction is 2 MnO4- + 3 H2O2 → 2 MnO2 + 3 O2 + 2 OH- + 2 H2O:
+           brown manganese dioxide forms, three H2O2 per two permanganate, and there is no clean end point.
+     hard  Water hardness: Ca2+ and Mg2+ each bind one EDTA (1 : 1) at pH 10. Eriochrome Black T is wine red while
+           any metal ion is free and blue once all of it is bound. Without the pH 10 buffer the indicator does not
+           change colour.
+   DETERMINISTIC, never AI. Reactions go to completion; colours follow from the moles left in the flask.
+   Molar masses: ascorbic acid 176.12, H2O2 34.014, CaCO3 100.09 g/mol. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VR = { DROP: 0.05, M: { vitc: 176.12, h2o2: 34.014, hard: 100.09 },
+    vitc: { title: "Vitamin C by iodine titration", titrant: "I₂", tname: "Iodine solution", aliq: 25.00, ratio: 1, need: ["starch"], ind: "starch" },
+    h2o2: { title: "Hydrogen peroxide by permanganate titration", titrant: "KMnO₄", tname: "Potassium permanganate", aliq: 25.00, ratio: 2.5, need: ["acid"], ind: null },
+    hard: { title: "Water hardness by EDTA titration", titrant: "EDTA", tname: "EDTA solution", aliq: 50.00, ratio: 1, need: ["buffer", "ebt"], ind: "ebt" } };
+  function vrSetup(exp, seed) { const r = rngOf("vol|" + exp + "|" + seed);
+    if (exp === "vitc") { const mg = rnd(485 + 30 * r(), 1); return { exp, seed, ct: rnd(0.00980 + 0.00040 * r(), 5), truth: mg, conc: mg / 1000 / VR.M.vitc / 0.2500 }; }           // mg per tablet; mol/L in the 250.0 mL flask
+    if (exp === "h2o2") { const pct = rnd(2.85 + 0.30 * r(), 3); return { exp, seed, ct: rnd(0.01950 + 0.00100 * r(), 5), truth: pct, conc: pct * 10 / VR.M.h2o2 * 10.00 / 250.0 }; }   // % w/v in the bottle; mol/L after dilution
+    const h = rnd(120 + 130 * r(), 1); return { exp, seed, ct: rnd(0.00990 + 0.00020 * r(), 5), truth: h, conc: h / 1000 / VR.M.hard };                                         // mg CaCO3 per litre; mol/L of Ca + Mg
+  }
+  function vrAliquot(S, n) { return rnd(VR[S.exp].aliq * (1 + (rngOf("volp|" + S.seed + "|" + n)() - 0.5) * 0.0020), 3); }
+  function vrBurStart(S, n) { return rnd(0.20 + 1.6 * rngOf("volb|" + S.seed + "|" + n)(), 2); }
+  /* A flask: n = moles of analyte pipetted, prep = { starch|acid|buffer|ebt: true }, v = mL of titrant delivered. */
+  function vrRatio(S, f) { return S.exp === "h2o2" && !f.prep.acid ? 1.5 : VR[S.exp].ratio; }                       // moles of analyte consumed per mole of titrant
+  function vrLeft(S, f) { return Math.max(0, f.n - S.ct * f.v / 1000 * vrRatio(S, f)); }                            // analyte left, mol
+  function vrExcess(S, f) { return Math.max(0, S.ct * f.v / 1000 - f.n / vrRatio(S, f)); }                          // titrant in excess, mol
+  function vrEquiv(S, f) { return f.n / vrRatio(S, f) / S.ct * 1000; }                                              // mL at equivalence
+  function vrState(S, f) { const left = vrLeft(S, f), ex = vrExcess(S, f), drop = S.ct * VR.DROP / 1000;
+    if (S.exp === "vitc") return f.prep.starch ? (ex > 0 ? { colour: "blue-black", end: true } : { colour: "colourless", end: false }) : { colour: ex > 10 * drop ? "pale yellow" : "colourless", end: false };
+    if (S.exp === "h2o2") { if (!f.prep.acid) return { colour: f.v > 0 ? "brown and cloudy" : "colourless", end: false }; return ex <= 0 ? { colour: "colourless", end: false } : { colour: ex <= 2 * drop ? "pale pink" : "purple", end: true }; }
+    if (!f.prep.ebt) return { colour: "colourless", end: false }; if (!f.prep.buffer) return { colour: "wine red", end: false };
+    return left <= 0 ? { colour: "blue", end: true } : left < 0.02 * f.n ? { colour: "purple", end: false } : { colour: "wine red", end: false }; }
+  /* From the student's OWN volumes (mL, one per completed trial). a1 = mmol of analyte in the aliquot, a2 = the reported quantity. */
+  function vrOwn(S, vols) { const v = vols.filter(x => x > 0); if (!v.length) return null; const vbar = v.reduce((a, b) => a + b, 0) / v.length, mmolT = S.ct * vbar, a1 = mmolT * VR[S.exp].ratio;
+    const a2 = S.exp === "vitc" ? a1 * (250.0 / 25.00) * VR.M.vitc : S.exp === "h2o2" ? a1 * (250.0 / 25.00) / 10.00 * VR.M.h2o2 / 10 : a1 * VR.M.hard / (VR.hard.aliq / 1000);
+    return { n: v.length, vbar, spread: Math.max(...v) - Math.min(...v), mmolT, a1, a2 }; }
+  function vrGrade(S, vols, ans) { const o = vrOwn(S, vols); if (!o) return { ok: false, reason: "Record the starting and final burette readings of at least one titration first." };
+    const near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.02 * Math.abs(b), r = { a1: near(ans.a1, o.a1), a2: near(ans.a2, o.a2) }, hint = {};
+    if (S.exp === "h2o2" && !r.a1 && near(ans.a1, o.mmolT)) hint.a1 = "That is the millimoles of permanganate. Five H₂O₂ react with two MnO₄⁻, so multiply by 5 ÷ 2.";
+    if (S.exp !== "hard" && !r.a2 && near(ans.a2, o.a2 / 10)) hint.a2 = "Only 25.00 mL of the 250.0 mL solution was titrated: multiply by 10 for the whole flask.";
+    if (S.exp === "hard" && !r.a2 && near(ans.a2, o.a2 * VR.hard.aliq / 1000)) hint.a2 = "That is the milligrams in your 50.00 mL sample. Hardness is per litre: divide by 0.05000 L.";
+    return { ok: r.a1 && r.a2, parts: r, hint, own: o, accuracy: rnd((o.a2 - S.truth) / S.truth, 4) }; }
+  const API = { VR, vrSetup, vrAliquot, vrBurStart, vrRatio, vrLeft, vrExcess, vrEquiv, vrState, vrOwn, vrGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1513,7 +1564,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -5001,6 +5052,130 @@ return {
   frame() {},
 };
 };
+
+// ---------- Experiments 29-31: vitamin C (iodine), hydrogen peroxide (permanganate) and water hardness (EDTA). One bench for three titrations
+// (shared/vlvol.js, gated by tools/verify_vlvol.js; used unchanged here: this file is the bench, not the science). A burette of standard
+// titrant, a pipette, a flask and the reagents each method needs. The student reads the burette and decides where the end point is.
+(function () {
+const HEX = { colourless: 0xffffff, "blue-black": 0x1a1f4a, "pale yellow": 0xf6eeb0, "pale pink": 0xffd3e6, purple: 0x7a2a8a, "brown and cloudy": 0x7a5230, "wine red": 0xa02a4a, blue: 0x2f6fd0 };
+const CF = {
+  vitc: { title: "Vitamin C by Iodine Titration", burCol: 0x8a4a1a, cap: "amber", tLines: c => [["Iodine solution", 42, true], ["I₂  " + c + " M", 44, true, "#0E2841"], ["standardised today", 32, true]], tInfo: c => "Standardised iodine solution (iodine dissolved in potassium iodide), " + c + " M. Stains skin and clothing.",
+    sName: "Vitamin C tablet solution", sLow: "vitamin C tablet solution", sLines: [["Vitamin C tablet", 42, true], ["1 tablet in 250.0 mL", 38, true, "#0E2841"], ["made up today", 32, true]], sInfo: "One vitamin C tablet (label: 500 mg of ascorbic acid, 176.12 g/mol) dissolved in distilled water and made up to 250.0 mL in a volumetric flask. Ascorbic acid is slowly oxidised by air, so it is titrated promptly.",
+    adds: [{ k: "starch", name: "Starch indicator", lab: "Starch 1 %", act: "Add 1 mL of starch indicator", col: 0xeef1f4, info: "Starch forms a blue-black complex with iodine, so the first excess of iodine is easy to see." }],
+    endText: "the first blue-black colour that lasts", a1: "Ascorbic acid in the 25.00 mL aliquot (mmol)", a2: "Vitamin C in the whole tablet (mg)", a2u: "mg", dp: 0,
+    calc: c => "mmol I₂ = " + c + " × mean volume (mL). C₆H₈O₆ + I₂ → C₆H₆O₆ + 2 HI, so mmol of ascorbic acid = mmol I₂. The aliquot is 25.00 mL of 250.0 mL, so the tablet holds 10 times as much; × 176.12 mg/mmol.",
+    truth: g => "Compared with what this tablet really contains, your result is " + g + ". The label claims 500 mg.",
+    miss: { starch: "A trial was titrated without starch, so the end point could not be seen." },
+    safety: "Goggles and gloves are required. Iodine solution stains and irritates. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-84" },
+  h2o2: { title: "Hydrogen Peroxide by Permanganate Titration", burCol: 0x5a1a6a, cap: "dark", tLines: c => [["Potassium permanganate", 38, true], ["KMnO₄  " + c + " M", 42, true, "#0E2841"], ["standardised", 32, true]], tInfo: c => "Standardised potassium permanganate, " + c + " M. A strong oxidiser; stains skin brown. The solution is so dark that the burette is read at the TOP of the meniscus.",
+    sName: "Diluted hydrogen peroxide", sLow: "diluted hydrogen peroxide", sLines: [["Hydrogen peroxide", 42, true], ["10.00 mL → 250.0 mL", 38, true, "#0E2841"], ["from the 3 % bottle", 32, true]], sInfo: "10.00 mL of pharmacy hydrogen peroxide (label: 3 % w/v, H₂O₂ 34.014 g/mol) pipetted into a 250.0 mL volumetric flask and made up to the mark with distilled water.",
+    adds: [{ k: "acid", name: "Sulfuric acid 3 M", lab: "H₂SO₄ 3 M", act: "Add 10 mL of 3 M sulfuric acid", col: 0xb8322a, info: "The reaction needs acid: 2 MnO₄⁻ + 5 H₂O₂ + 6 H⁺ → 2 Mn²⁺ + 5 O₂ + 8 H₂O. Corrosive." }],
+    endText: "the first pale pink that lasts 30 seconds", a1: "H₂O₂ in the 25.00 mL aliquot (mmol)", a2: "H₂O₂ in the original bottle (% w/v)", a2u: "%", dp: 2,
+    calc: c => "mmol MnO₄⁻ = " + c + " × mean volume (mL). 2 MnO₄⁻ react with 5 H₂O₂, so mmol H₂O₂ = mmol MnO₄⁻ × 5 ÷ 2. The aliquot is 25.00 mL of 250.0 mL (× 10), and that came from 10.00 mL of the bottle: mol/L = mmol ÷ 10.00 mL. Grams per 100 mL = mol/L × 34.014 ÷ 10.",
+    truth: g => "Compared with what this bottle really contains, your result is " + g + ". The label claims 3 %; peroxide slowly decomposes in storage.",
+    miss: { acid: "A trial was titrated without sulfuric acid. Without acid, permanganate is reduced only to brown manganese dioxide and reacts with fewer H₂O₂, so far more titrant is used and the 5 : 2 ratio does not apply." },
+    safety: "Goggles and gloves are required. 3 M sulfuric acid is corrosive; potassium permanganate is a strong oxidiser and stains. Oxygen bubbles off during the titration. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-85" },
+  hard: { title: "Water Hardness by EDTA Titration", burCol: 0xe8f1fb, cap: "blueCap", tLines: c => [["EDTA solution", 44, true], ["Na₂EDTA  " + c + " M", 40, true, "#0E2841"], ["standardised", 32, true]], tInfo: c => "Standardised disodium EDTA, " + c + " M. One EDTA binds one Ca²⁺ or Mg²⁺ ion.",
+    sName: "Tap water sample", sLow: "tap water sample", sLines: [["Tap water", 46, true], ["sample W", 44, true, "#0E2841"], ["collected today", 32, true]], sInfo: "A tap water sample. Its hardness (calcium and magnesium ions together) is what you find, reported as milligrams of CaCO₃ (100.09 g/mol) per litre.",
+    adds: [{ k: "buffer", name: "pH 10 buffer", lab: "Buffer pH 10", act: "Add 2 mL of pH 10 buffer", col: 0x2e8b57, info: "Ammonia–ammonium chloride buffer, pH 10. EDTA binds the metal ions completely, and the indicator changes colour, only near this pH. Irritant; pungent." },
+           { k: "ebt", name: "Eriochrome Black T", lab: "EBT indicator", act: "Add 3 drops of Eriochrome Black T", col: 0x3a2a5a, info: "Eriochrome Black T is wine red while it is bound to Mg²⁺ or Ca²⁺ and blue when free, which happens once EDTA has taken all of the metal ions." }],
+    endText: "the last trace of red is gone and the solution is pure blue", a1: "Ca²⁺ + Mg²⁺ in the 50.00 mL sample (mmol)", a2: "Hardness (mg CaCO₃ per litre)", a2u: "mg/L", dp: 0,
+    calc: c => "mmol EDTA = " + c + " × mean volume (mL) = mmol of Ca²⁺ + Mg²⁺ (1 : 1). Expressed as calcium carbonate: mg = mmol × 100.09. Per litre: divide by the sample volume, 0.05000 L.",
+    truth: g => "Compared with the true hardness of this sample, your result is " + g + ". Above about 120 mg/L water is usually called hard.",
+    miss: { buffer: "A trial was titrated without the pH 10 buffer, so the indicator could not change colour.", ebt: "A trial was titrated without indicator, so the end point could not be seen." },
+    safety: "Goggles and gloves are required. The pH 10 buffer contains ammonia: irritant, use it in the hood or with good ventilation. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-86" } };
+function make(EXP) { return function () {
+const C = CF[EXP], V = VR[EXP], CFG0 = { title: C.title, guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_" + EXP) || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|" + EXP, S = vrSetup(EXP, SEED), CT = S.ct.toFixed(5), AL = V.aliq.toFixed(2), preps = C.adds.map(a => a.name.toLowerCase()).join(" and ");
+const st = { bur: null, nFill: 0, nPip: 0, flask: null, t: 0, rec: [0, 1, 2].map(() => ({ v0: "", v1: "", end: null, missing: [] })) };
+const STEPS0 = [
+  ["fill", "Rinse and fill the burette with the " + V.tname.toLowerCase() + ". Note its concentration on the bottle."],
+  ["t1a", "Trial 1: pipette " + AL + " mL of the " + C.sLow + " into the flask, add the " + preps + ", and record the starting burette reading."],
+  ["t1b", "Titrate, swirling, to " + C.endText + ". Record the final reading, then empty and rinse the flask."],
+  ["t2a", "Trial 2: repeat with a fresh " + AL + " mL portion and record the starting reading."],
+  ["t2b", "Titrate to the same end point and record the final reading. (A third trial is optional.)"],
+  ["calc", "Use the mean volume of your trials to calculate the two results."]];
+// ---------- bench
+const stand = new THREE.Group(); stand.position.set(.1, TOP, -.1); scene.add(stand); stand.name = "burette";
+box(.16, .012, .22, M.dark, 0, .006, .04, stand); cyl(.005, .005, .78, M.steel, 0, .39, -.05, stand); box(.03, .02, .06, M.dark, 0, .52, -.02, stand);
+const BL = .5, BY = .2; { const t = cyl(.0065, .0065, BL + .06, M.glass, 0, BY + .03 + (BL + .06) / 2, .02, stand, 20, true); t.castShadow = false; t.renderOrder = 2; cyl(.0065, .0015, .03, M.glass, 0, BY + .015, .02, stand, 16).castShadow = false; box(.03, .008, .008, M.blueCap, 0, BY + .034, .02, stand); }
+const burLq = cyl(.0055, .0055, 1, liqMat(C.burCol, .75), 0, BY + .04, .02, stand, 16); burLq.renderOrder = 1; burLq.visible = false;
+const flask = new THREE.Group(); flask.position.set(.1, TOP + .012, -.08); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.038, 0], [.04, .003], [.013, .085], [.013, .11], [.015, .112]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+const flLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xffffff, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq); let drawn = -1;
+const bS = bottle(-.4, -.2, "sample", C.sLines, M.blueCap), bT = bottle(-.26, -.2, "titrant", C.tLines(CT), M[C.cap] || M.dark);
+const AD = {}; C.adds.forEach((a, i) => { const g = new THREE.Group(); g.position.set(.3 + i * .1, TOP, .08); scene.add(g); g.name = "add_" + a.k; cyl(.014, .016, .05, new THREE.MeshStandardMaterial({ color: a.col, roughness: .5 }), 0, .025, 0, g); cyl(.006, .006, .03, M.dark, 0, .065, 0, g);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.06, .02), new THREE.MeshBasicMaterial({ map: label([[a.lab, 70, true]], .06, .02, "#fff") })); lb.position.set(0, .012, .034); lb.rotation.x = -.5; g.add(lb); AD[a.k] = g; });
+// ---------- state
+function state() { return st.flask ? vrState(S, st.flask) : { colour: "empty", end: false }; }
+function place() { burLq.visible = st.bur != null && st.bur < 50; if (st.bur != null) { const h = Math.max(.0001, (50 - st.bur) / 50 * BL + .01); burLq.scale.y = h; burLq.position.y = BY + .03 + h / 2; }
+  const f = st.flask, Vm = f ? f.vol + f.v : 0; flLq.visible = Vm > 0; if (Vm > 0) { if (Math.abs(Vm - drawn) > .5) { flLq.geometry.dispose(); flLq.geometry = liquidIn(FP, Vm, .002).g; drawn = Vm; } const c = state().colour; flLq.material.color.set(HEX[c] == null ? 0xffffff : HEX[c]); flLq.material.opacity = c === "colourless" ? .5 : .78; } }
+// ---------- actions
+function fillBur() { if (!PPE.on) return need(); if (st.flask && st.flask.v > 0) return toast("A titration is under way. Finish it and empty the flask before refilling the burette.", "bad");
+  handTo(handR, wp(stand, .75), { dur: .5, hold: .9, done: () => { st.bur = vrBurStart(S, ++st.nFill); place(); mark("fill"); log("Rinsed the burette twice with the " + CT + " M " + V.titrant + " solution, filled it, and cleared the air bubble from the tip."); toast("Burette filled. Read it yourself."); } }); }
+function pipette() { if (!PPE.on) return need(); if (st.flask) return toast("The flask already holds a sample. Empty and rinse it first.", "bad");
+  handTo(handL, wp(flask, .14), { dur: .5, hold: .8, done: () => { const v = vrAliquot(S, ++st.nPip); st.flask = { n: v / 1000 * S.conc, vol: v, prep: {}, v: 0 }; place(); log("Pipetted " + AL + " mL of the " + C.sLow + " into the clean flask with a volumetric pipette."); } }); }
+function add(a) { if (!PPE.on) return need(); const f = st.flask; if (!f) return toast("There is no sample in the flask.", "bad"); if (f.prep[a.k]) return toast("That is already in the flask.");
+  handTo(handR, wp(flask, .14), { dur: .4, hold: .5, done: () => { f.prep[a.k] = true; f.vol += a.k === "acid" ? 10 : a.k === "buffer" ? 2 : 1; place(); log(a.act.replace(/^Add/, "Added") + ". The solution is " + state().colour + "."); } }); }
+function deliver(dv) { if (!PPE.on) return need(); const f = st.flask; if (st.bur == null) return toast("Fill the burette first.", "bad"); if (!f) return toast("Put a sample in the flask under the burette first.", "bad"); if (st.bur + dv > 50.001) return toast("The burette is nearly empty. Record this trial as it stands, then refill for the next one.", "bad");
+  const before = state().colour; st.bur = vlRound(st.bur + dv, 2); f.v = vlRound(f.v + dv, 2); place(); const after = state().colour, miss = V.need.filter(k => !f.prep[k]);
+  if (miss.length && f.v === dv) toast("Note: the flask has no " + miss.map(k => C.adds.find(a => a.k === k).name.toLowerCase()).join(" or ") + ".", "bad");
+  if (before !== after) { log("After " + f.v.toFixed(2) + " mL delivered, the solution turned " + after + "."); toast("The solution is now " + after + "."); } }
+function readBur() { if (st.bur == null) return toast("The burette is empty.", "bad"); const f = st.flask; if (!f) return toast("Pipette a sample into the flask first, so this reading belongs to a titration.", "bad");
+  const k = f.v > 0 ? "v1" : "v0", r = st.rec[st.t], L = "Trial " + (st.t + 1) + ": " + (k === "v0" ? "starting" : "final") + " burette reading (mL)";
+  openReading({ title: "Read the burette", note: (EXP === "h2o2" ? "The permanganate is too dark to see the bottom of the meniscus: read the top edge. " : "Eye level with the bottom of the meniscus. ") + "The scale reads downward; 0.1 mL marks, estimate to 0.01 mL. This reading goes in: " + L + ".", label: "Burette reading (mL)", example: "11.35", dec: 2, decMsg: "Read a burette to 0.01 mL (e.g. 11.35).",
+    draw: c => drawMeniscus(c, st.bur, { down: true, minor: .1, labelEvery: 1, span: 3, foot: "50 mL burette · " + CT + " M " + V.titrant }),
+    record: v => { r[k] = v.toFixed(2); const miss = V.need.filter(x => !f.prep[x]);
+      if (k === "v0") { if (!miss.length && st.t < 2) mark("t" + (st.t + 1) + "a"); else if (miss.length) toast("Recorded. The flask is not ready to titrate yet."); }
+      else { r.end = state().end; r.missing = miss; if (r.end && st.t < 2) mark("t" + (st.t + 1) + "b"); else if (!r.end) toast("Recorded. Note: the solution is not at the end point (" + C.endText + ")."); }
+      log("Recorded " + L + ": " + v.toFixed(2) + " (student reading)."); drawTable(); } }); }
+function swirl() { if (!st.flask) return toast("The flask is empty."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6 }); log("Swirled the flask. The solution is " + state().colour + "."); }
+function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); st.flask = null; if (st.rec[st.t].v1 !== "" && st.t < 2) st.t++; place(); drawTable(); log("Poured the flask into aqueous waste and rinsed it three times with distilled water."); toast("Flask emptied and rinsed." + (st.rec[st.t].v0 === "" ? " Ready for trial " + (st.t + 1) + "." : "")); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = st.rec.map((r, i) => `<tr><th scope="row">Trial ${i + 1}${i === 2 ? " (optional)" : ""}</th><td><input data-i="${i}" data-k="v0" aria-label="Trial ${i + 1} starting reading" value="${r.v0}" inputmode="decimal"></td><td><input data-i="${i}" data-k="v1" aria-label="Trial ${i + 1} final reading" value="${r.v1}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); }); }
+function vols() { return st.rec.map(r => r.v0 !== "" && r.v1 !== "" && Number(r.v1) > Number(r.v0) ? Number(r.v1) - Number(r.v0) : 0); }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { a1: val("#ansA1"), a2: val("#ansA2") }, g = vrGrade(S, vols(), ans), out = [];
+  if (!g.parts) { $("#calc-msg").textContent = g.reason; return; } if (g.own.n < 2) { $("#calc-msg").textContent = "One titration is not enough to trust: complete a second trial, then use the mean of your volumes."; return; }
+  const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
+  row("a1", C.a1.replace(/ \(mmol\)$/, ""), g.own.a1.toFixed(4) + " mmol from a mean volume of " + g.own.vbar.toFixed(2) + " mL"); row("a2", C.a2.replace(/ \([^)]*\)$/, ""), g.own.a2.toFixed(C.dp) + " " + C.a2u);
+  if (g.ok) { out.push("Your " + g.own.n + " trials span " + g.own.spread.toFixed(2) + " mL" + (g.own.spread > 0.10 ? "; good titrations agree within about 0.10 mL." : ".") + " " + C.truth((g.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy * 100).toFixed(1) + "% — graded separately"));
+    const used = st.rec.filter(r => r.v0 !== "" && r.v1 !== ""); new Set(used.flatMap(r => r.missing)).forEach(k => out.push(C.miss[k])); if (used.some(r => r.end === false && !r.missing.length)) out.push("A final reading was recorded before the solution reached the end point, so that volume is too small.");
+    mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, state, EXP },
+  FOCI: { bench: { p: [-.04, 1.55, 1.0], t: [-.04, 1.05, -.05] }, burette: { p: [.16, 1.5, .5], t: [.1, 1.3, -.08] }, flask: { p: [.16, 1.2, .3], t: [.1, 1.02, -.08] } },
+  ACTIONS: Object.assign({
+    titrant: () => [["Rinse and fill the burette", fillBur], ["Information", () => info(C.tInfo(CT))]],
+    sample: () => [["Pipette " + AL + " mL into the flask", pipette], ["Information", () => info(C.sInfo)]],
+    burette: () => [["Read the burette", readBur], ["Add 1 mL", () => deliver(1)], ["Add 0.1 mL", () => deliver(.1)], ["Add one drop (0.05 mL)", () => deliver(VR.DROP)], ["Look closely", () => focus("burette")]],
+    flask: () => [["Swirl", swirl]].concat(C.adds.map(a => [a.act, () => add(a)]), [["Empty and rinse", emptyFlask], ["Look closely", () => focus("flask")]]),
+    waste: () => [["Empty the flask", emptyFlask]],
+  }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, () => [[a.act, () => add(a)], ["Information", () => info(a.info)]]]))),
+  NAMES: Object.assign({ titrant: V.titrant + " " + CT + " M", sample: C.sName, burette: "Burette 50 mL", flask: "Erlenmeyer flask 250 mL", waste: "Aqueous waste" }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name]))),
+  PICK: Object.assign({ titrant: bT, sample: bS, burette: stand, flask }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, AD[a.k]]))),
+  NEXT: { fill: "titrant", t1a: "sample", t1b: "burette", t2a: "sample", t2b: "burette" },
+  ORDER: ["titrant", "sample"].concat(C.adds.map(a => "add_" + a.k), ["burette", "flask"]),
+  WORDS: Object.assign({ titrant: V.tname.toLowerCase() + " titrant bottle", sample: C.sLow + " sample", burette: "burette titrate stopcock", flask: "erlenmeyer flask sample" }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name.toLowerCase() + " " + a.lab.toLowerCase()]))),
+  SEARCH_HINT: "burette, flask, sample",
+  sub(k) { if (k === "flask") return st.flask ? "Trial " + (st.t + 1) + ". Colour: " + state().colour + "." : "Empty and clean. Next: trial " + (st.t + 1) + "."; if (k === "burette") return st.bur == null ? "Empty." : "Filled with " + V.titrant + ". Read it yourself."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["sample", "#dff0ff", C.sName, AL + " mL portions"], ["titrant", "#" + C.burCol.toString(16).padStart(6, "0"), V.titrant + " " + CT + " M", "standardised titrant"]].concat(C.adds.map(a => ["add_" + a.k, "#" + a.col.toString(16).padStart(6, "0"), a.name, ""])),
+    equip: [["burette", "#cfe6ff", "Burette 50 mL", "read to 0.01 mL"], ["flask", "#cfe6ff", "Erlenmeyer flask", AL + " mL pipette"], ["waste", "#f0c419", "Aqueous waste", ""]], safety: C.safety }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each trial uses ${AL} mL of the ${C.sLow} and your ${CT} M ${V.titrant}. Reactions are taken to go to completion. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Titration</th><th scope="col">Starting reading (mL)</th><th scope="col">Final reading (mL)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Volume used = final − starting reading; use the mean of your trials. ${C.calc(CT)}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansA1">${C.a1}</label><br><input id="ansA1" inputmode="decimal" style="width:120px"></span><span><label for="ansA2">${C.a2}</label><br><input id="ansA2" inputmode="decimal" style="width:120px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+}; }; }
+EXPS.vitc = make("vitc"); EXPS.h2o2 = make("h2o2"); EXPS.hard = make("hard");
+})();
 
 const X = EXPS[EXP]();
 CFG = X.CFG;
