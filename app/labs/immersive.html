@@ -1879,6 +1879,53 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Separation of a mixture on the virtual bench (Part 151 / 173; registry intro-5) ==========
+   A dry mixture of iron filings, sand and table salt, about 5 g. Iron is pulled out with a magnet, the salt is
+   dissolved in water and filtered away from the sand, the sand is dried, and the salt is recovered by evaporating
+   the water. Each part is weighed, and the percent of each by mass and the percent recovery are calculated.
+   DETERMINISTIC, never AI. The model's facts:
+     * Physical properties only: iron is magnetic; sodium chloride dissolves in water (about 36 g per 100 mL, so
+       25 mL dissolves all of it) and sand and iron do not; nothing reacts, so mass is conserved.
+     * The model's own numbers (shown after the check, never graded): the bagged magnet has lifted 85 %, 97 % and
+       100 % of the iron after one, two and three passes, and iron left behind stays with the sand; sand that is not
+       rinsed on the filter keeps 6 % of the salt, in the solution wetting it; the paper of sand is 25 %, 3 % and 0 %
+       heavier with water after zero, one and two ten-minute dryings; salt heated gently once is still damp (10 %
+       heavier) and dry after a second heating; boiling hard to dryness dries it at once but spatters away 8 %.
+     * Each student's mixture: 4.6-5.4 g, 15-30 % iron, 20-40 % salt, the rest sand. Balance to 0.0001 g. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VSM = { PASS: [0, 0.85, 0.97, 1], KEEP: 0.06, WET: [1.25, 1.03, 1], DAMP: [null, 1.10, 1], SPAT: 0.92, PARTS: ["fe", "sand", "salt"], NAME: { fe: "iron", sand: "sand", salt: "salt" } };
+  const at = (a, n) => a[Math.min(n || 0, a.length - 1)];
+  function vsmSetup(seed) { const r = rngOf("sep|" + seed), tot = 4.6 + 0.8 * r(), pf = 0.15 + 0.15 * r(), ps = 0.20 + 0.20 * r(), fe = rnd(tot * pf, 4), salt = rnd(tot * ps, 4), sand = rnd(tot - fe - salt, 4);
+    return { seed, fe, salt, sand, mix: rnd(fe + salt + sand, 4) }; }
+  /* f = { passes, rinse, dries, gentle, strong } - what the student really did */
+  function vsmIron(S, f) { return S.fe * at(VSM.PASS, f.passes); }
+  function vsmSand(S, f) { return (S.sand + (S.fe - vsmIron(S, f)) + (f.rinse ? 0 : VSM.KEEP * S.salt)) * at(VSM.WET, f.dries); }
+  function vsmSaltDry(S, f) { return S.salt * (f.rinse ? 1 : 1 - VSM.KEEP) * (f.strong ? VSM.SPAT : 1); }
+  function vsmSalt(S, f) { if (!f.strong && !(f.gentle > 0)) return null; return vsmSaltDry(S, f) * (f.strong ? 1 : at(VSM.DAMP, f.gentle)); }   // null: still a solution
+  /* From the student's OWN four masses. d = { mix, fe, sand, salt } in g */
+  function vsmOwn(d) { if (!(d.mix > 0)) return null; const o = { pct: {}, n: 0 }; let sum = 0; VSM.PARTS.forEach(k => { if (d[k] >= 0 && isFinite(d[k])) { o.pct[k] = 100 * d[k] / d.mix; sum += d[k]; o.n++; } else o.pct[k] = null; }); o.rec = o.n === 3 ? 100 * sum / d.mix : null; return o; }
+  /* ans = { fe, sand, salt (percent by mass), rec (percent recovery), how: { fe, sand, salt } property used } */
+  function vsmGrade(d, ans) { const o = vsmOwn(d); if (!o) return { ok: false, reason: "Weigh the mixture first: every percent is a share of that mass." };
+    const parts = {}, hint = {}, need = VSM.PARTS.filter(k => o.pct[k] === null);
+    VSM.PARTS.forEach(k => { if (o.pct[k] === null) return; parts[k] = isFinite(ans[k]) && Math.abs(ans[k] - o.pct[k]) <= 0.3;
+      if (!parts[k]) hint[k] = isFinite(ans[k]) && Math.abs(ans[k] * 100 - o.pct[k]) <= 0.3 ? "That is the fraction. Multiply by 100 for the percent." : isFinite(ans[k]) && Math.abs(ans[k] - d[k]) <= 0.005 ? "That is the mass in grams. Divide it by the mass of the mixture and multiply by 100." : "Percent by mass = mass of the part ÷ mass of the mixture × 100."; });
+    if (o.rec !== null) { parts.rec = isFinite(ans.rec) && Math.abs(ans.rec - o.rec) <= 0.4; if (!parts.rec) hint.rec = "Percent recovery = (iron + sand + salt recovered) ÷ mass of the mixture × 100. It is also the sum of your three percents."; }
+    const KEY = { fe: "mag", sand: "insol", salt: "sol" }, how = ans.how || {}; VSM.PARTS.forEach(k => { parts["how_" + k] = how[k] === KEY[k]; });
+    return { ok: !need.length && Object.values(parts).every(Boolean) && "rec" in parts, parts, hint, own: o, need }; }
+  /* what went wrong, for the explanation after the check */
+  function vsmNotes(f) { const n = [];
+    if ((f.passes || 0) < 3) n.push("The magnet was passed through " + (f.passes || 0) + " time" + (f.passes === 1 ? "" : "s") + ": some iron stayed behind and was weighed with the sand, so your iron is low and your sand high.");
+    if (!f.rinse) n.push("The sand was not rinsed on the filter: the liquid wetting it still held salt, which dried onto the sand. Your sand is high and your salt low.");
+    if ((f.dries || 0) < 2) n.push("The sand was not dried to constant mass: it was still damp when weighed, so its mass includes water.");
+    if (f.strong) n.push("The salt solution was boiled hard to dryness and spattered: salt was thrown out of the dish, so your salt is low.");
+    else if ((f.gentle || 0) < 2) n.push("The salt was weighed while still damp, so its mass includes water.");
+    return n; }
+  const API = { VSM, vsmSetup, vsmIron, vsmSand, vsmSalt, vsmSaltDry, vsmOwn, vsmGrade, vsmNotes };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2414,7 +2461,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -7762,6 +7809,104 @@ return {
     el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">R<sub>f</sub> = distance moved by the spot ÷ distance moved by the solvent front. Give each to two decimal places.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aR", "R<sub>f</sub>, red")}${inp("aY", "R<sub>f</sub>, yellow")}${inp("aB", "R<sub>f</sub>, blue")}${inp("aU1", "R<sub>f</sub>, unknown lower")}${inp("aU2", "R<sub>f</sub>, unknown upper")}
     ${sel("aD1", "Unknown contains…")}${sel("aD2", "…and")}<button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 55: separation of a mixture (shared/vlsep.js, gated by tools/verify_vlsep.js; used unchanged here: this file is the
+// bench, not the science). Iron filings, sand and salt: magnet, dissolve, filter, dry, evaporate; four weighings on one balance.
+EXPS.sep = function () {
+const CFG0 = { title: "Separation of a Mixture", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_sep") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|sep", S = vsmSetup(SEED), KEYS = ["mix", "fe", "sand", "salt"], KN = { mix: "Mixture", fe: "Iron", sand: "Sand", salt: "Salt" };
+const st = { on: null, disp: "0.0000", nW: 0, f: { passes: 0, rinse: false, dries: 0, gentle: 0, strong: false }, weighed: false, ironOff: false, wet: false, filtered: false, drying: false, evap: false, rec: Object.fromEntries(KEYS.map(k => [k, ""])) };
+const STEPS0 = [
+  ["weigh", "Weigh the dry mixture."],
+  ["iron", "Take the iron out with the magnet and weigh it."],
+  ["filter", "Dissolve the salt in water and filter the sand from the solution."],
+  ["sand", "Dry the sand and weigh it."],
+  ["salt", "Evaporate the water from the filtrate and weigh the salt."],
+  ["calc", "Calculate the percent of each part and the percent recovery."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.02, "balance");
+const vial = bottle(-.2, -.28, "mixture", [["Mixture", 36, true], ["iron, sand", 30, true, "#0E2841"], ["and salt", 30, true]], M.dark, M.plastic, .08);
+const magnet = box(.05, .018, .02, M.red, -.2, TOP + .012, .14, scene); magnet.name = "magnet";
+const beaker = new THREE.Group(); beaker.position.set(0, TOP, .02); scene.add(beaker); beaker.name = "beaker"; const bg = cyl(.04, .037, .09, M.glass, 0, .045, 0, beaker, 24, true); bg.castShadow = false; bg.renderOrder = 2;
+const bliq = cyl(.036, .036, .03, liqMat(0xcfc7b2, .7), 0, .018, 0, beaker, 20); bliq.visible = false; bliq.castShadow = false;
+const funnel = new THREE.Group(); funnel.position.set(.16, TOP, .02); scene.add(funnel); funnel.name = "funnel"; cyl(.012, .03, .08, M.steel, 0, .04, 0, funnel, 12); const cone = cyl(.045, .006, .05, M.glass, 0, .125, 0, funnel, 24, true); cone.castShadow = false;
+const fsand = cyl(.03, .008, .02, new THREE.MeshStandardMaterial({ color: 0xc9b27a, roughness: 1 }), 0, .118, 0, funnel, 16); fsand.visible = false;
+const wash = bottle(.3, -.28, "wash", [["Distilled", 34, true], ["water", 34, true, "#0E2841"]], M.blueCap, M.plastic, .12);
+const oven = box(.16, .12, .12, M.steel, .42, TOP + .06, -.12, scene); oven.name = "oven";
+const plate = new THREE.Group(); plate.position.set(.36, TOP, .16); scene.add(plate); plate.name = "dish"; box(.14, .03, .14, M.dark, 0, .015, 0, plate); const dish = cyl(.045, .025, .025, M.white, 0, .045, 0, plate, 24, true);
+const dliq = cyl(.036, .026, .012, liqMat(0xe8f2f8, .6), 0, .042, 0, plate, 20); dliq.visible = false; dliq.castShadow = false;
+function place() { bliq.visible = st.wet && !st.filtered; fsand.visible = st.filtered && !st.sandOff; dliq.visible = st.filtered; if (st.filtered) dliq.material.color.set(st.f.strong || st.f.gentle ? 0xffffff : 0xe8f2f8); magnet.material = st.f.passes && !st.ironOff ? M.dark : M.red; }
+// ---------- actions
+function show(k, m) { st.on = k; st.disp = vpBalance(m, SEED, ++st.nW).toFixed(4); bal.d.set(st.disp + " g"); focus("balance"); read(); }
+function read() { const k = st.on; openReading({ title: "Read the balance", note: !k ? "The pan is empty." : KN[k] + (k === "mix" ? " on a tared weighing boat." : k === "fe" ? " on a tared watch glass." : k === "sand" ? " on its filter paper; the balance was zeroed with a matching paper." : " in the evaporating dish; the balance was zeroed with the empty dish."), label: "Mass (g)", example: "5.0321", dec: 4, decMsg: "Record the analytical balance to 0.0001 g.",
+  draw: c => drawDigital(c, (k ? st.disp : "0.0000") + " g", "Analytical balance, 0.0001 g", k ? KN[k] + " on the pan" : "Pan empty"),
+  record: k ? v => { st.rec[k] = v.toFixed(4); mark({ mix: "weigh", fe: "iron", sand: "sand", salt: "salt" }[k]); log("Recorded the mass of the " + KN[k].toLowerCase() + ": " + v.toFixed(4) + " g (student reading)."); drawTable(); } : null }); }
+function weighMix() { if (!PPE.on) return need(); if (st.f.passes || st.wet) return toast("The mixture has already been taken apart.", "bad");
+  handTo(handR, wp(vial, .12), { dur: .45, hold: .5, done: () => handTo(handR, wp(bal.g, .14), { dur: .5, hold: .7, done: () => { st.weighed = true; log("Tipped all of the mixture from the vial onto a tared weighing boat on the balance."); show("mix", S.mix); } }) }); }
+function pass() { if (!PPE.on) return need(); if (!st.weighed || st.rec.mix === "") return toast("Weigh the whole mixture and record its mass first.", "bad"); if (st.ironOff) return toast("The iron has already been weighed and set aside.", "bad"); if (st.wet) return toast("The mixture is already in water.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { st.f.passes++; st.on = null; bal.d.set("0.0000 g"); const left = 1 - VSM.PASS[Math.min(st.f.passes, 3)]; log("Spread the mixture on paper and passed the magnet, inside a plastic bag, slowly through it (pass " + st.f.passes + "). " + (left > .1 ? "Dark filings cling to the bag; plenty of dark specks are still in the mixture." : left > 0 ? "More filings cling to the bag; a few dark specks are still in the mixture." : "No more filings jump to the bag.")); place(); } }); }
+function ironOff() { if (!PPE.on) return need(); if (!st.f.passes) return toast("Pass the magnet through the mixture first.", "bad"); if (st.ironOff) { return show("fe", vsmIron(S, st.f)); }
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { st.ironOff = true; log("Held the bag over a tared watch glass on the balance and pulled the magnet out: the iron filings dropped onto the glass."); place(); show("fe", vsmIron(S, st.f)); } }); }
+function dissolve() { if (!PPE.on) return need(); if (!st.ironOff) return toast("Take the iron out and weigh it first: it is much easier from the dry mixture.", "bad"); if (st.wet) return toast("The rest of the mixture is already in the water.");
+  handTo(handR, wp(beaker, .14), { dur: .5, hold: .9, done: () => { st.wet = true; st.on = null; bal.d.set("0.0000 g"); log("Tipped the rest of the mixture into the beaker, added 25 mL of distilled water and stirred for a minute. The white grains disappeared; the sand settled to the bottom."); place(); } }); }
+function filter() { if (!PPE.on) return need(); if (!st.wet) return toast("Dissolve the salt in water first.", "bad"); if (st.filtered) return toast("The mixture has already been filtered.");
+  handTo(handR, wp(beaker, .14), { dur: .45, hold: .5, done: () => handTo(handR, wp(funnel, .2), { dur: .5, hold: .9, done: () => { st.filtered = true; mark("filter"); log("Poured the mixture down a stirring rod into a folded filter paper in the funnel. A clear liquid ran through into the evaporating dish; the sand stayed on the paper."); place(); } }) }); }
+function rinse() { if (!PPE.on) return need(); if (!st.filtered) return toast("Filter the mixture first.", "bad"); if (st.f.rinse) return toast("The beaker and the sand have already been rinsed."); if (st.f.dries || st.sandOff || st.f.gentle || st.f.strong) return toast("It is too late to rinse: the sand or the filtrate has already been heated.", "bad");
+  handTo(handR, wp(wash, .16), { dur: .45, hold: .5, done: () => handTo(handR, wp(funnel, .2), { dur: .5, hold: .8, done: () => { st.f.rinse = true; log("Rinsed the beaker and then the sand on the paper with three small portions of distilled water, letting each run through into the dish."); } }) }); }
+function dry() { if (!PPE.on) return need(); if (!st.filtered) return toast("There is nothing to dry yet.", "bad");
+  handTo(handR, wp(oven, .14), { dur: .5, hold: .8, done: () => { st.f.dries++; st.sandOff = true; if (st.on === "sand") { st.on = null; bal.d.set("0.0000 g"); } log("Opened the filter paper on a watch glass and put it in the oven at 110 °C. The lab clock moved on 10 min (drying " + st.f.dries + ")."); place(); } }); }
+function weighSand() { if (!PPE.on) return need(); if (!st.filtered) return toast("Filter the mixture first.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { st.sandOff = true; log("Put the paper of sand on the balance" + (st.f.dries ? ", cooled," : ", straight from the funnel,") + " with the balance zeroed on a matching filter paper."); place(); show("sand", vsmSand(S, st.f)); } }); }
+function heat(strong) { if (!PPE.on) return need(); if (!st.filtered) return toast("The dish is empty: filter the mixture first.", "bad"); if (st.f.strong) return toast("The dish is already dry."); if (strong && st.f.gentle) return toast("The dish has already been taken nearly to dryness on gentle heat.", "bad");
+  handTo(handR, wp(plate, .12), { dur: .5, hold: .9, done: () => { if (st.on === "salt") { st.on = null; bal.d.set("0.0000 g"); } if (strong) { st.f.strong = true; log("Turned the hot plate to full and boiled the filtrate hard to dryness. Near the end it crackled and spat white grains out of the dish. A white solid is left."); } else { st.f.gentle++; log(st.f.gentle === 1 ? "Heated the filtrate gently, lowering the heat as white crystals appeared, until no liquid could be seen. The solid still looks damp." : "Heated the solid gently again until it no longer steamed. It is a dry white solid."); } place(); } }); }
+function weighSalt() { if (!PPE.on) return need(); const m = st.filtered ? vsmSalt(S, st.f) : null; if (m === null) return toast("The dish holds liquid, not salt. Evaporate the water first.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { log("Let the dish cool and put it on the balance, zeroed beforehand with the empty dish."); show("salt", m); } }); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row" style="text-align:left">${KN[k]}</th><td><input data-k="${k}" aria-label="mass of ${KN[k].toLowerCase()} in grams" value="${st.rec[k]}" inputmode="decimal" style="width:90px"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, d = {}; KEYS.forEach(k => d[k] = st.rec[k] === "" ? NaN : Number(st.rec[k]));
+  const ans = { fe: v("#aFe"), sand: v("#aSand"), salt: v("#aSalt"), rec: v("#aRec"), how: { fe: $("#hFe").value, sand: $("#hSand").value, salt: $("#hSalt").value } }, g = vsmGrade(d, ans), out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  VSM.PARTS.forEach(k => { const nm = "Percent " + VSM.NAME[k]; if (g.own.pct[k] === null) return; out.push(!isFinite(ans[k]) ? "• " + nm + ": not entered yet." : g.parts[k] ? "✅ " + nm + " follows from your own masses." : "❌ " + nm + " doesn't follow from your own masses (about " + g.own.pct[k].toFixed(1) + " %). " + g.hint[k]); });
+  if ("rec" in g.parts) out.push(!isFinite(ans.rec) ? "• Percent recovery: not entered yet." : g.parts.rec ? "✅ Percent recovery follows from your own masses." : "❌ Percent recovery doesn't follow from your own masses (about " + g.own.rec.toFixed(1) + " %). " + g.hint.rec);
+  VSM.PARTS.forEach(k => { const nm = "Property used to separate the " + VSM.NAME[k]; out.push(!ans.how[k] ? "• " + nm + ": not chosen yet." : g.parts["how_" + k] ? "✅ " + nm + ": right." : "❌ " + nm + ": not that. Think about what you did to it on the bench."); });
+  if (g.need.length) out.push("• Still to weigh: " + g.need.map(k => VSM.NAME[k]).join(", ") + ".");
+  if (g.ok) { const notes = vsmNotes(st.f); out.push("Your mixture really held " + (100 * S.fe / S.mix).toFixed(1) + " % iron, " + (100 * S.sand / S.mix).toFixed(1) + " % sand and " + (100 * S.salt / S.mix).toFixed(1) + " % salt. Nothing reacted: each part was separated by a physical property and is the same substance as before, so a careful separation recovers 100 %.");
+    out.push(notes.length ? notes.join(" ") : "Your separation was complete: three passes of the magnet, a rinsed filter, sand dried to constant mass and salt dried gently without spattering."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, balance: { p: [-.42, 1.35, .5], t: [-.42, 1.08, -.02] }, funnel: { p: [.16, 1.4, .6], t: [.16, 1.1, .02] } },
+  ACTIONS: { balance: () => [["Read the balance", read]],
+    mixture: () => [["Tip the whole mixture onto the balance", weighMix], ["Information", () => info("About 5 g of a dry mixture of iron filings, sand and table salt (sodium chloride).")]],
+    magnet: () => [["Pass the bagged magnet through the mixture", pass], ["Drop the iron onto the balance and weigh it", ironOff], ["Information", () => info("A bar magnet inside a plastic bag, so the filings can be dropped off by pulling the magnet out.")]],
+    beaker: () => [["Tip in the rest of the mixture, add 25 mL of water and stir", dissolve], ["Look closely", () => info(!st.wet ? "A clean 100 mL beaker." : st.filtered ? "Empty" + (st.f.rinse ? ", rinsed." : ", with a film of liquid and a few grains of sand.") : "Cloudy water over a layer of sand. No white grains can be seen.")]],
+    funnel: () => [["Filter the mixture into the evaporating dish", filter], ["Put the paper of sand on the balance and weigh it", weighSand], ["Look closely", () => { focus("funnel"); info(st.filtered ? (st.sandOff ? "The funnel is empty." : "Wet sand on the filter paper.") : "A funnel with a folded filter paper, over the evaporating dish."); }]],
+    wash: () => [["Rinse the beaker and the sand on the filter", rinse], ["Information", () => info("Distilled water in a wash bottle.")]],
+    oven: () => [["Dry the paper of sand for 10 minutes", dry], ["Information", () => info("A drying oven at 110 °C. " + (st.f.dries ? "The sand has been dried " + st.f.dries + " time" + (st.f.dries === 1 ? "." : "s.") : ""))]],
+    dish: () => [["Heat gently until no liquid is left", () => heat(false)], ["Boil hard to dryness on full heat", () => heat(true)], ["Let the dish cool and weigh it", weighSalt], ["Look closely", () => info(!st.filtered ? "An empty evaporating dish on a hot plate." : st.f.strong ? "A dry white crust, with white grains scattered on the hot plate around the dish." : st.f.gentle === 0 ? "A clear, colourless liquid." : st.f.gentle === 1 ? "A damp white solid." : "A dry white solid.")]] },
+  NAMES: { balance: "Analytical balance", mixture: "Mixture: iron, sand, salt", magnet: "Magnet in a bag", beaker: "Beaker", funnel: "Funnel and filter paper", wash: "Wash bottle", oven: "Drying oven", dish: "Evaporating dish on a hot plate" },
+  PICK: { balance: bal.g, mixture: vial, magnet, beaker, funnel, wash, oven, dish: plate },
+  NEXT: { weigh: "mixture", iron: "magnet", filter: "beaker", sand: "oven", salt: "dish" },
+  ORDER: ["mixture", "balance", "magnet", "beaker", "funnel", "wash", "oven", "dish"],
+  WORDS: { balance: "balance weigh mass", mixture: "mixture vial iron sand salt", magnet: "magnet iron filings", beaker: "beaker water dissolve stir", funnel: "funnel filter paper sand", wash: "wash bottle rinse water", oven: "oven dry sand", dish: "evaporating dish hot plate heat salt" },
+  SEARCH_HINT: "mixture, magnet, beaker, funnel, oven, dish",
+  sub(k) { return k === "balance" ? (st.on ? KN[st.on] + ": " + st.disp + " g." : "Pan empty.") : k === "mixture" ? (st.weighed ? "Emptied." : "About 5 g.") : k === "magnet" ? (st.ironOff ? "Iron set aside." : st.f.passes + " pass" + (st.f.passes === 1 ? "" : "es") + " so far.") : k === "beaker" ? (st.wet ? (st.filtered ? "Emptied." : "Mixture in water.") : "Clean.") : k === "funnel" ? (st.filtered ? (st.sandOff ? "Paper taken out." : "Wet sand on the paper.") : "Ready.") : k === "wash" ? (st.f.rinse ? "Used to rinse." : "Distilled water.") : k === "oven" ? st.f.dries + " drying" + (st.f.dries === 1 ? "" : "s") + " so far." : !st.filtered ? "Empty." : st.f.strong ? "Dry, spattered." : ["Clear liquid.", "Damp solid.", "Dry solid."][Math.min(st.f.gentle, 2)]; },
+  FIELDS: [],
+  inv() { return { chem: [["mixture", "#8a8478", "Mixture", "iron, sand, salt"], ["wash", "#e8f2f8", "Distilled water", "wash bottle"]], equip: [["balance", "#dfe5ea", "Analytical balance", "0.0001 g"], ["magnet", "#b3261e", "Magnet", "in a bag"], ["beaker", "#dfe5ea", "Beaker", "100 mL"], ["funnel", "#dfe5ea", "Funnel", "filter paper"], ["oven", "#9aa3a9", "Drying oven", "110 °C"], ["dish", "#f4f4f1", "Evaporating dish", "on a hot plate"]],
+    safety: "Goggles and gloves are required. Hot plates, the oven and the evaporating dish stay hot after heating: use tongs. A salt solution spatters when it is boiled dry: lower the heat as crystals appear. Sand and filter paper go into the solid waste." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Record every mass yourself from the balance. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">What was weighed</th><th scope="col">Mass (g)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:80px"></span>`, sel = (id, lab) => `<span><label for="${id}">${lab}</label><br><select id="${id}" style="max-width:230px"><option value="">Choose…</option><option value="mag">attracted by a magnet</option><option value="sol">dissolves in water</option><option value="insol">does not dissolve in water</option><option value="dens">is denser than the others</option></select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Percent by mass = mass of the part ÷ mass of the mixture × 100. Percent recovery = total recovered ÷ mass of the mixture × 100.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aFe", "Iron (%)")}${inp("aSand", "Sand (%)")}${inp("aSalt", "Salt (%)")}${inp("aRec", "Recovery (%)")}${sel("hFe", "Iron was separated because it…")}${sel("hSand", "Sand stayed on the filter because it…")}${sel("hSalt", "Salt passed the filter because it…")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
 };
