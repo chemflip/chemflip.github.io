@@ -1758,7 +1758,33 @@ if (typeof module !== "undefined" && module.exports)
     parts.ox = ans.ox === "zn"; if (!parts.ox) hint.ox = "Oxidation is loss of electrons: which species goes from the element to a positive ion?";
     return { ok: !need.length && Object.values(parts).every(Boolean), parts, hint, own: o, need }; }
   function vacDiffer(S, rec) { const out = []; VAC.MET.concat(["unk"]).forEach(m => VAC.SOLS.forEach(s => { const k = m + "|" + s; if (m !== s && rec[k] && rec[k] !== vacSee(S, m, s)) out.push((m === "unk" ? "X" : VAC.SYM[m]) + " in " + VAC.SALT[s]); })); return out; }
-  const API = { VAC, vacSetup, vacSee, vacOwn, vacGrade, vacDiffer };
+  /* ---------- corrosion of iron (registry gen-83) ----------
+     Six cleaned iron nails stand for one week in six tubes: A dry air over calcium chloride; B boiled water under oil (no
+     oxygen); C tap water open to the air; D 3.5 % salt water; E salt water, wrapped with a zinc strip; F salt water, wrapped
+     with copper wire. The loss in mass of each cleaned nail is the measure of corrosion.
+     The galvanic cases follow the potentials above: a coupled metal with a lower potential than iron (zinc) corrodes in its
+     place; one with a higher potential (copper) speeds the rusting of the iron. The SIZES are the model's own numbers:
+     12.0 mg per week in aerated tap water, ×2.2 in salt water, ×0.03 without oxygen, 0 dry, ×0.01 when protected by a more
+     active metal, ×1.8 when coupled to a less active one; each nail differs by up to 4 %. */
+  const VRU = { TUBES: ["a", "b", "c", "d", "e", "f"], BASE: 12.0, SALT: 2.2, NOO2: 0.03, PROT: 0.01, GALV: 1.8,
+    COND: { a: { water: 0, o2: 1, salt: 0 }, b: { water: 1, o2: 0, salt: 0 }, c: { water: 1, o2: 1, salt: 0 }, d: { water: 1, o2: 1, salt: 1 }, e: { water: 1, o2: 1, salt: 1, with: "zn" }, f: { water: 1, o2: 1, salt: 1, with: "cu" } },
+    NAME: { a: "Dry air (over CaCl₂, stoppered)", b: "Boiled water under oil", c: "Tap water, open to air", d: "Salt water, open to air", e: "Salt water, nail wrapped in zinc", f: "Salt water, nail wrapped in copper" },
+    KEY: { needs: "both", prot: "zn", why: "sacr", cu: "faster" } };
+  function vacRustSetup(seed) { const r = rngOf("rust|" + seed), nails = {}; VRU.TUBES.forEach(t => nails[t] = { m: E.vlRound(2.40 + r() * 0.30, 4), k: 1 + (r() - 0.5) * 0.08 }); return { seed, nails }; }
+  /* mg lost by the nail in tube t after `weeks` weeks. */
+  function vacRustLoss(S, t, weeks) { const c = VRU.COND[t]; let x = VRU.BASE * c.water * (c.o2 ? 1 : VRU.NOO2) * (c.salt ? VRU.SALT : 1);
+    if (c.with) x *= VAC.E0[c.with] < VAC.E0.fe ? VRU.PROT : VRU.GALV; return x * S.nails[t].k * (weeks || 0); }
+  function vacRustMass(S, t, weeks) { return S.nails[t].m - vacRustLoss(S, t, weeks) / 1000; }
+  function vacRustLook(t, weeks) { if (!weeks) return "A clean, bright iron nail."; return { a: "The nail is as bright as when it went in. The drying agent is still dry.", b: "The nail is still bright under the water. There is no rust.", c: "Orange-brown rust covers the nail and has settled in the water.",
+    d: "Thick orange-brown rust covers the nail; the water is cloudy brown.", e: "The iron is bright. The zinc strip is dull and pitted, with a white deposit around it.", f: "Heavy rust covers the iron and fills the bottom of the tube. The copper wire is unchanged." }[t]; }
+  /* d.before[t], d.after[t] in grams (student readings). */
+  function vacRustOwn(d) { const loss = {}; VRU.TUBES.forEach(t => { if (isFinite(d.before[t]) && isFinite(d.after[t])) loss[t] = (d.before[t] - d.after[t]) * 1000; }); return { loss, ratio: loss.c > 0 && isFinite(loss.d) ? loss.d / loss.c : null }; }
+  function vacRustGrade(d, ans) { const o = vacRustOwn(d), parts = {}, hint = {}, need = VRU.TUBES.filter(t => !isFinite(o.loss[t])).map(t => "nail " + t.toUpperCase());
+    ["c", "d", "f"].forEach(t => { if (isFinite(o.loss[t])) { parts["l" + t] = isFinite(ans["l" + t]) && Math.abs(ans["l" + t] - o.loss[t]) <= 0.11; if (!parts["l" + t]) hint["l" + t] = isFinite(ans["l" + t]) && Math.abs(ans["l" + t] * 1000 - o.loss[t]) <= 0.11 ? "Give the loss in milligrams: grams × 1000." : "Loss = mass before − mass after, in milligrams."; } });
+    if (o.ratio !== null) { parts.ratio = isFinite(ans.ratio) && Math.abs(ans.ratio - o.ratio) <= 0.03 * o.ratio; if (!parts.ratio) hint.ratio = "Divide your loss in salt water (D) by your loss in tap water (C)."; }
+    Object.keys(VRU.KEY).forEach(k => parts[k] = ans[k] === VRU.KEY[k]);
+    return { ok: !need.length && o.ratio !== null && Object.values(parts).every(Boolean), parts, hint, own: o, need }; }
+  const API = { VAC, vacSetup, vacSee, vacOwn, vacGrade, vacDiffer, VRU, vacRustSetup, vacRustLoss, vacRustMass, vacRustLook, vacRustOwn, vacRustGrade };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -2340,7 +2366,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -7498,6 +7524,85 @@ return {
 }; }; }
 EXPS.alum = make(A); EXPS.cucyc = make(K);
 })();
+
+// ---------- Experiment 53: corrosion of iron (shared/vlact.js vacRust*, gated by tools/verify_vlact.js; used unchanged here: this file is
+// the bench, not the science). An analytical balance, six labelled tubes in a rack, a jar of cleaned nails. The student weighs each nail,
+// sets up its tube, lets a week pass on the lab clock, then cleans, dries and reweighs each nail.
+EXPS.rust = function () {
+const CFG0 = { title: "Corrosion of Iron", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_rust") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|rust", S = vacRustSetup(SEED), TUBES = VRU.TUBES, U = t => t.toUpperCase();
+const st = { weeks: 0, on: null, phase: null, nW: 0, disp: "0.0000", set: {}, out: {}, rec: { before: Object.fromEntries(TUBES.map(t => [t, ""])), after: Object.fromEntries(TUBES.map(t => [t, ""])) } };
+const STEPS0 = [
+  ["before", "Weigh each of the six cleaned nails and record its mass."],
+  ["setup", "Set up the six tubes, each with its own nail."],
+  ["week", "Leave the rack for one week."],
+  ["after", "Take each nail out, look at it, clean off the rust, dry it and weigh it again."],
+  ["calc", "Calculate the losses in mass and explain what speeds and what prevents corrosion."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.02, "balance");
+const rack = new THREE.Group(); rack.position.set(.12, TOP, .1); scene.add(rack); rack.name = "rack"; box(.5, .02, .09, M.plastic, 0, .01, 0, rack); box(.5, .008, .09, M.plastic, 0, .09, 0, rack);
+const LIQ = { a: null, b: 0xeef6fb, c: 0xe6f1f7, d: 0xe6f1f7, e: 0xe6f1f7, f: 0xe6f1f7 }, RUSTY = { c: 0xb86a2e, d: 0x9a4b1e, f: 0x8a3d14 }, T3 = {};
+TUBES.forEach((t, i) => { const g = new THREE.Group(); g.position.set(-.2 + i * .08, .02, 0); rack.add(g); g.name = "tube_" + t; const gl = cyl(.017, .017, .15, M.glass, 0, .075, 0, g, 20, true); gl.castShadow = false; gl.renderOrder = 2;
+  const lq = cyl(.0155, .0155, .1, liqMat(0xe6f1f7, .5), 0, .052, 0, g, 18), nail = cyl(.003, .003, .09, new THREE.MeshStandardMaterial({ color: 0x8d9299, roughness: .35, metalness: .8 }), .004, .05, 0, g, 10), top = cyl(.0155, .0155, .012, new THREE.MeshStandardMaterial({ color: 0xd9b24a, roughness: .5 }), 0, .108, 0, g, 18);
+  nail.rotation.z = .12; lq.visible = nail.visible = top.visible = false; lq.castShadow = top.castShadow = false; T3[t] = { g, lq, nail, top }; });
+const jar = bottle(-.2, -.3, "nails", [["Iron nails", 36, true], ["cleaned", 34, true, "#0E2841"], ["A to F", 36, true]], M.dark, M.plastic, .09);
+function place() { TUBES.forEach(t => { const x = T3[t], on = !!st.set[t]; x.lq.visible = on && LIQ[t] !== null; x.top.visible = on && t === "b"; x.nail.visible = on && !st.out[t]; if (on && LIQ[t] !== null) x.lq.material.color.set(st.weeks && RUSTY[t] ? 0xd9b98f : LIQ[t]); x.nail.material.color.set(st.weeks && RUSTY[t] ? RUSTY[t] : 0x8d9299); }); }
+// ---------- actions
+const next = () => TUBES.find(t => st.rec.before[t] === "");
+function show(t, phase) { st.on = t; st.phase = phase; st.disp = vpBalance(vacRustMass(S, t, phase === "after" ? st.weeks : 0), SEED, ++st.nW).toFixed(4); bal.d.set(st.disp + " g"); }
+function takeNail() { if (!PPE.on) return need(); if (st.weeks) return toast("The clean nails have all been used.", "bad"); const t = next(); if (!t) return toast("All six nails have been weighed. Set up the tubes.");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { show(t, "before"); log("With forceps, took clean nail " + U(t) + " from the jar and put it on the balance."); focus("balance"); read(); } }); }
+function read() { const t = st.on, ph = st.phase; openReading({ title: "Read the balance", note: !t ? "The pan is empty." : "Nail " + U(t) + (ph === "before" ? ", clean, before the experiment." : ", after one week, cleaned of rust and dried."), label: "Mass (g)", example: "2.5321", dec: 4, decMsg: "Record the analytical balance to 0.0001 g.",
+  draw: c => drawDigital(c, (t ? st.disp : "0.0000") + " g", "Analytical balance, 0.0001 g", t ? "Nail " + U(t) + " on the pan" : "Pan empty"),
+  record: t ? v => { st.rec[ph][t] = v.toFixed(4); if (TUBES.every(q => st.rec.before[q] !== "")) mark("before"); if (TUBES.every(q => st.rec.after[q] !== "")) mark("after"); log("Recorded the mass of nail " + U(t) + " " + (ph === "before" ? "before" : "after") + ": " + v.toFixed(4) + " g (student reading)."); drawTable(); } : null }); }
+const HOW = { a: "Put a layer of anhydrous calcium chloride in the dry tube, a plug of cotton wool over it, nail A on the wool, and stoppered the tube.", b: "Put nail B in the tube, covered it with freshly boiled, cooled distilled water and floated a layer of oil on top.", c: "Put nail C in the tube and half covered it with tap water, leaving the tube open.",
+  d: "Put nail D in the tube and half covered it with 3.5 % salt water, leaving the tube open.", e: "Wrapped a strip of zinc tightly round nail E, put it in the tube and half covered it with 3.5 % salt water.", f: "Wound bare copper wire tightly round nail F, put it in the tube and half covered it with 3.5 % salt water." };
+function setup(t) { if (!PPE.on) return need(); if (st.set[t]) return toast("Tube " + U(t) + " is already set up."); if (st.weeks) return toast("The week has already passed.", "bad"); if (st.rec.before[t] === "") return toast("Weigh nail " + U(t) + " and record its mass before it goes into the tube.", "bad");
+  handTo(handR, wp(T3[t].g, .2), { dur: .5, hold: .8, done: () => { st.set[t] = true; if (st.on === t) { st.on = null; bal.d.set("0.0000 g"); } log(HOW[t]); if (TUBES.every(q => st.set[q])) mark("setup"); place(); } }); }
+function week() { if (!PPE.on) return need(); if (st.weeks) return toast("One week has already passed."); if (!TUBES.every(t => st.set[t])) return toast("Set up all six tubes first.", "bad"); st.weeks = 1; mark("week"); log("Left the rack undisturbed on the bench. The lab clock moved on one week."); toast("One week later."); place(); }
+function takeOut(t) { if (!PPE.on) return need(); if (!st.weeks) return toast("Nothing has happened yet: the nails have only just gone in.", "bad"); if (st.out[t]) { show(t, "after"); focus("balance"); return read(); }
+  handTo(handR, wp(T3[t].g, .2), { dur: .5, hold: .9, done: () => { st.out[t] = true; show(t, "after"); log("Took nail " + U(t) + " out. " + vacRustLook(t, 1) + " " + (t === "e" ? "Unwound the zinc. " : t === "f" ? "Unwound the copper wire. " : "") + "Rubbed off the loose rust, rinsed the nail with water and then acetone, dried it and put it on the balance."); place(); focus("balance"); read(); } }); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = TUBES.map(t => `<tr><th scope="row" style="text-align:left">${U(t)}. ${VRU.NAME[t]}</th>${["before", "after"].map(p => `<td><input data-k="${p}|${t}" aria-label="nail ${U(t)} ${p}" value="${st.rec[p][t]}" inputmode="decimal" style="width:90px"></td>`).join("")}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { const [p, t] = e.target.dataset.k.split("|"); st.rec[p][t] = num(e.target.value); saved(); }); }
+function check() { const v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, n = x => x === "" ? NaN : Number(x), d = { before: {}, after: {} }; TUBES.forEach(t => { d.before[t] = n(st.rec.before[t]); d.after[t] = n(st.rec.after[t]); });
+  const ans = { lc: v("#aLc"), ld: v("#aLd"), lf: v("#aLf"), ratio: v("#aRatio"), needs: $("#aNeeds").value, prot: $("#aProt").value, why: $("#aWhy").value, cu: $("#aCu").value }, g = vacRustGrade(d, ans), o = g.own, out = [];
+  [["lc", "c", "Loss of nail C"], ["ld", "d", "Loss of nail D"], ["lf", "f", "Loss of nail F"]].forEach(([k, t, nm]) => { if (isFinite(o.loss[t])) out.push(!isFinite(ans[k]) ? "• " + nm + ": not entered yet." : g.parts[k] ? "✅ " + nm + " follows from your own weighings." : "❌ " + nm + " doesn't follow from your own weighings (about " + o.loss[t].toFixed(1) + " mg). " + (g.hint[k] || "")); });
+  if (o.ratio !== null) out.push(!isFinite(ans.ratio) ? "• Salt water ÷ tap water: not entered yet." : g.parts.ratio ? "✅ The ratio follows from your own losses." : "❌ The ratio doesn't follow from your own losses (about " + o.ratio.toFixed(2) + "). " + g.hint.ratio);
+  [["needs", "What rusting needs", "Compare tubes A, B and C: which has water, which has air, which has both?"], ["prot", "The metal that protects iron", "Compare the nails from tubes D, E and F."], ["why", "Why it protects", "Think about which of the two metals is more active."], ["cu", "The effect of copper", "Compare the losses of nails D and F."]].forEach(([k, nm, h]) => out.push(!ans[k] ? "• " + nm + ": not chosen yet." : g.parts[k] ? "✅ " + nm + ": right." : "❌ " + nm + ": not that. " + h));
+  if (g.need.length) out.push("• Still to weigh, before and after: " + g.need.join(", ") + ".");
+  if (g.ok) { out.push("Rusting needs both water and oxygen (A had no water, B no oxygen; neither rusted) and is faster in salt water, which carries the current between the places where iron dissolves and where oxygen is reduced. Zinc is more active than iron (−0.76 V against −0.44 V), so it corroded and the iron did not: this is how galvanised steel and sacrificial anodes work. Copper is less active (+0.34 V), so in contact with it the iron corroded faster. Your losses for B and E are about the size of the balance's own uncertainty: no measurable corrosion."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const tubeAct = t => () => [["Set up this tube with nail " + U(t), () => setup(t)], ["Take out the nail, clean it, dry it and weigh it", () => takeOut(t)], ["Look closely", () => info("Tube " + U(t) + ": " + VRU.NAME[t] + ". " + (st.set[t] ? (st.out[t] ? "The nail has been taken out." : vacRustLook(t, st.weeks)) : "Not set up yet."))]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, balance: { p: [-.42, 1.35, .5], t: [-.42, 1.08, -.02] }, rack: { p: [.12, 1.4, .68], t: [.12, 1.1, .1] } },
+  ACTIONS: Object.assign({ balance: () => [["Read the balance", read]], nails: () => [["Take the next clean nail to the balance", takeNail], ["Information", () => info("Six iron nails, degreased and rubbed bright with emery paper, stamped A to F. They are handled with forceps: grease from fingers protects iron.")]],
+    rack: () => [["Leave the rack for one week", week], ["Look closely", () => focus("rack")], ["Information", () => info("A rack of six tubes, A to F, one for each set of conditions. " + (st.weeks ? "One week has passed." : "The experiment has not started."))]] }, Object.fromEntries(TUBES.map(t => ["tube_" + t, tubeAct(t)]))),
+  NAMES: Object.assign({ balance: "Analytical balance", nails: "Cleaned iron nails", rack: "Rack of six tubes" }, Object.fromEntries(TUBES.map(t => ["tube_" + t, "Tube " + U(t) + ": " + VRU.NAME[t]]))),
+  PICK: Object.assign({ balance: bal.g, nails: jar, rack }, Object.fromEntries(TUBES.map(t => ["tube_" + t, T3[t].g]))),
+  NEXT: { before: "nails", setup: "tube_a", week: "rack", after: "tube_a" },
+  ORDER: ["nails", "balance"].concat(TUBES.map(t => "tube_" + t), ["rack"]),
+  WORDS: Object.assign({ balance: "balance weigh mass", nails: "iron nails jar", rack: "rack week wait" }, Object.fromEntries(TUBES.map(t => ["tube_" + t, "tube " + t + " " + VRU.NAME[t].toLowerCase()]))),
+  SEARCH_HINT: "nails, balance, a tube, rack",
+  sub(k) { if (k === "balance") return st.on ? "Nail " + U(st.on) + ": " + st.disp + " g." : "Pan empty."; if (k === "rack") return st.weeks ? "One week has passed." : TUBES.filter(t => st.set[t]).length + " of 6 tubes set up."; if (k === "nails") { const t = next(); return t ? "Next: nail " + U(t) + "." : "All weighed."; } const t = k.slice(5); return !st.set[t] ? "Not set up." : st.out[t] ? "Nail taken out." : vacRustLook(t, st.weeks); },
+  FIELDS: [],
+  inv() { return { chem: [["nails", "#8d9299", "Iron nails", "six, cleaned"]].concat(TUBES.map(t => ["tube_" + t, LIQ[t] === null ? "#f4f4f1" : "#e6f1f7", "Tube " + U(t), VRU.NAME[t]])), equip: [["balance", "#dfe5ea", "Analytical balance", "0.0001 g"], ["rack", "#cfd6da", "Rack", "six tubes"]],
+    safety: "Goggles and gloves are required. Anhydrous calcium chloride is an irritant and gets hot with water. Acetone, used to dry the nails, is flammable: no flames. Rusty water and the zinc and copper go into the metal waste container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Mass of each nail before it went in and, one week later, after cleaning and drying. Record every value yourself from the balance. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Tube and conditions</th><th scope="col">Before (g)</th><th scope="col">After (g)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:90px"></span>`, sel = (id, lab, o) => `<span><label for="${id}">${lab}</label><br><select id="${id}" style="max-width:260px"><option value="">Choose…</option>${o.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("")}</select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Loss in mass = before − after, in milligrams (1 g = 1000 mg). Then say what your six nails show.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aLc", "Loss of nail C (mg)")}${inp("aLd", "Loss of nail D (mg)")}${inp("aLf", "Loss of nail F (mg)")}${inp("aRatio", "Loss D ÷ loss C")}
+    ${sel("aNeeds", "Iron rusts when it has…", [["water", "water only"], ["air", "air only"], ["both", "both water and oxygen"], ["salt", "salt only"]])}${sel("aProt", "Iron was protected by…", [["zn", "zinc"], ["cu", "copper"], ["salt", "salt"], ["none", "neither metal"]])}
+    ${sel("aWhy", "It protects because it…", [["coat", "is harder than iron"], ["sacr", "is more active and corrodes in place of the iron"], ["less", "is less active than iron"], ["dry", "dries the water"]])}${sel("aCu", "In contact with copper, iron rusts…", [["faster", "faster"], ["same", "at the same rate"], ["slower", "more slowly"], ["not", "not at all"]])}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
 
 const X = EXPS[EXP]();
 CFG = X.CFG;
