@@ -1484,6 +1484,155 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Mixing solutions on the virtual bench: precipitation, gas and complex-ion reactions (Part 151 / 173) ==========
+   One model for the labs in which labelled solutions are mixed and the student records what is seen:
+     precip  - solubility rules and net ionic equations (registry gen-10): four cations × four anions on a spot plate,
+               and an unknown anion identified from the student's own observations;
+     qualan  - qualitative analysis of anions (registry gen-57): Cl⁻, I⁻, SO₄²⁻, CO₃²⁻ in test tubes.
+   DETERMINISTIC, never AI. The model's facts:
+     * A tube holds amounts (µmol) of dissolved species and of solids. Adding a solution adds its ions; then the
+       reactions listed in RULES are applied in order, each to completion (limiting reagent), until nothing changes.
+     * A precipitate forms only when the ion product of the mixture exceeds the tabulated Ksp (25 °C, concentrations
+       for activities). It is then taken as complete; the trace left in solution is ignored. For the two slightly
+       soluble salts, PbCl₂ and Ag₂SO₄, the limit is the ion product of the saturated solution worked out from the
+       tabulated solubility (0.0388 M → 2.3e-4; 0.0266 M → 7.5e-5), because the thermodynamic Ksp with unit
+       activities would precipitate them from solutions that really stay clear.
+     * Acids destroy carbonates (CO₂ gas), hydroxides and ammine complexes; excess ammonia (above 0.5 M free NH₃)
+       dissolves AgCl, Ag₂CO₃ and Ag₂O as Ag(NH₃)₂⁺; AgI does not dissolve in ammonia.
+     * Shelf solutions for the spot plate are 0.20 M; the anion samples are 0.10 M and their silver nitrate 0.050 M.
+     * One drop is 0.05 mL.
+   Not modelled: rates (a slow precipitate appears at once), co-precipitation, amphoteric hydroxides in excess base,
+   and equilibria that stop short of completion. A mixture outside RULES shows no visible change. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng;
+  const DROP = 0.05;
+  /* Solutions on the shelf: ions in mol/L. */
+  const SOL = {
+    agno3: { name: "Silver nitrate", f: "AgNO₃", c: "0.20 M", ions: { "Ag+": 0.20, "NO3-": 0.20 } },
+    pbno3: { name: "Lead(II) nitrate", f: "Pb(NO₃)₂", c: "0.20 M", ions: { "Pb2+": 0.20, "NO3-": 0.40 } },
+    bano3: { name: "Barium nitrate", f: "Ba(NO₃)₂", c: "0.20 M", ions: { "Ba2+": 0.20, "NO3-": 0.40 } },
+    cuno3: { name: "Copper(II) nitrate", f: "Cu(NO₃)₂", c: "0.20 M", ions: { "Cu2+": 0.20, "NO3-": 0.40 } },
+    nacl: { name: "Sodium chloride", f: "NaCl", c: "0.20 M", ions: { "Na+": 0.20, "Cl-": 0.20 } },
+    nai: { name: "Sodium iodide", f: "NaI", c: "0.20 M", ions: { "Na+": 0.20, "I-": 0.20 } },
+    na2so4: { name: "Sodium sulfate", f: "Na₂SO₄", c: "0.20 M", ions: { "Na+": 0.40, "SO42-": 0.20 } },
+    na2co3: { name: "Sodium carbonate", f: "Na₂CO₃", c: "0.20 M", ions: { "Na+": 0.40, "CO32-": 0.20 } },
+    naoh: { name: "Sodium hydroxide", f: "NaOH", c: "0.20 M", ions: { "Na+": 0.20, "OH-": 0.20 } },
+    agno3d: { name: "Silver nitrate", f: "AgNO₃", c: "0.050 M", ions: { "Ag+": 0.050, "NO3-": 0.050 } },
+    hno3: { name: "Nitric acid", f: "HNO₃", c: "6 M", ions: { "H+": 6, "NO3-": 6 } },
+    nh3: { name: "Aqueous ammonia", f: "NH₃", c: "6 M", ions: { "NH3": 6 } },
+    water: { name: "Distilled water", f: "H₂O", c: "", ions: {} },
+  };
+  /* Solids: display formula, colour word, colour for drawing. */
+  const SOLID = {
+    "AgCl": ["AgCl", "white", "#f4f4f1"], "AgI": ["AgI", "yellow", "#e9d94f"], "Ag2CO3": ["Ag₂CO₃", "pale yellow", "#efe9b8"], "Ag2O": ["Ag₂O", "brown", "#6b4a2f"], "Ag2SO4": ["Ag₂SO₄", "white", "#f4f4f1"],
+    "PbCl2": ["PbCl₂", "white", "#f4f4f1"], "PbSO4": ["PbSO₄", "white", "#f4f4f1"], "PbCO3": ["PbCO₃", "white", "#f4f4f1"], "Pb(OH)2": ["Pb(OH)₂", "white", "#f4f4f1"], "PbI2": ["PbI₂", "yellow", "#f0cf1d"],
+    "BaSO4": ["BaSO₄", "white", "#f4f4f1"], "BaCO3": ["BaCO₃", "white", "#f4f4f1"], "Cu(OH)2": ["Cu(OH)₂", "blue", "#5aa7e0"], "CuCO3": ["CuCO₃", "blue-green", "#58b8a6"],
+  };
+  const CODE = { "white": "pw", "pale yellow": "ppy", "yellow": "py", "brown": "pbr", "blue": "pbl", "blue-green": "pbg" };
+  const OBS = { none: "No visible change", gas: "Bubbles of gas", pw: "White precipitate", ppy: "Pale yellow precipitate", py: "Yellow precipitate", pbr: "Brown precipitate", pbl: "Blue precipitate", pbg: "Blue-green precipitate",
+    dis: "Precipitate dissolves", disgas: "Precipitate dissolves with bubbles", rem: "Precipitate remains", remgas: "Bubbles; precipitate remains" };
+  /* Reactions, in the order they are tried. "| ksp x": only when the ion product exceeds x. "| min NH3 0.5": only above that concentration. */
+  const RULES = [
+    "H+ + OH- = H2O", "H+ + NH3 = NH4+", "2H+ + CO32- = CO2(g) + H2O",
+    "2H+ + BaCO3(s) = Ba2+ + CO2(g) + H2O", "2H+ + PbCO3(s) = Pb2+ + CO2(g) + H2O", "2H+ + Ag2CO3(s) = 2Ag+ + CO2(g) + H2O", "2H+ + CuCO3(s) = Cu2+ + CO2(g) + H2O",
+    "2H+ + Cu(OH)2(s) = Cu2+ + 2H2O", "2H+ + Pb(OH)2(s) = Pb2+ + 2H2O", "2H+ + Ag2O(s) = 2Ag+ + H2O",
+    "2H+ + Ag(NH3)2+ = Ag+ + 2NH4+",
+    "Ag+ + I- = AgI(s) | ksp 8.5e-17", "Ag+ + Cl- = AgCl(s) | ksp 1.8e-10",
+    "Ba2+ + SO42- = BaSO4(s) | ksp 1.1e-10", "Pb2+ + SO42- = PbSO4(s) | ksp 2.5e-8",
+    "Cu2+ + 2OH- = Cu(OH)2(s) | ksp 2.2e-20", "Pb2+ + 2OH- = Pb(OH)2(s) | ksp 1.4e-20", "2Ag+ + 2OH- = Ag2O(s) + H2O | ksp 4.0e-16",
+    "Pb2+ + CO32- = PbCO3(s) | ksp 7.4e-14", "Ba2+ + CO32- = BaCO3(s) | ksp 2.6e-9", "Cu2+ + CO32- = CuCO3(s) | ksp 1.4e-10", "2Ag+ + CO32- = Ag2CO3(s) | ksp 8.5e-12",
+    "Pb2+ + 2I- = PbI2(s) | ksp 9.8e-9", "Pb2+ + 2Cl- = PbCl2(s) | ksp 2.3e-4", "2Ag+ + SO42- = Ag2SO4(s) | ksp 7.5e-5",
+    "AgCl(s) + 2NH3 = Ag(NH3)2+ + Cl- | min NH3 0.5", "Ag2CO3(s) + 4NH3 = 2Ag(NH3)2+ + CO32- | min NH3 0.5", "Ag2O(s) + 4NH3 = 2Ag(NH3)2+ + 2OH- | min NH3 0.5", "OH- + NH4+ = NH3 + H2O",
+  ].map(parse);
+  function side(s) { const o = {}; s.split(" + ").forEach(t => { const m = /^(\d+)?(.+)$/.exec(t.trim()); o[m[2]] = +(m[1] || 1); }); return o; }
+  function parse(line) { const [eq, ...opt] = line.split(" | "), [l, r] = eq.split(" = "), R = { text: eq, r: side(l), p: side(r) };
+    opt.forEach(o => { const w = o.split(" "); if (w[0] === "ksp") R.ksp = +w[1]; if (w[0] === "min") R.min = [w[1], +w[2]]; }); return R; }
+  const isS = sp => sp.endsWith("(s)"), bare = sp => sp.replace("(s)", "");
+  function vmxTube() { return { vol: 0, aq: {}, s: {}, hist: [], ev: null }; }
+  function amt(t, sp) { return isS(sp) ? t.s[bare(sp)] || 0 : t.aq[sp] || 0; }
+  function put(t, sp, d) { if (sp === "H2O" || sp === "CO2(g)") return; const o = isS(sp) ? t.s : t.aq, k = bare(sp); o[k] = (o[k] || 0) + d; if (o[k] < 1e-7) delete o[k]; }
+  function conc(t, sp) { return t.vol > 0 ? (t.aq[sp] || 0) / t.vol / 1000 : 0; }                                       // µmol/mL = mM → M
+  /* Apply RULES to completion. Returns the list of rules that fired. */
+  function vmxReact(t) { const fired = [];
+    for (let guard = 0; guard < 200; guard++) { let hit = null;
+      for (const R of RULES) { let x = Infinity; for (const sp in R.r) x = Math.min(x, amt(t, sp) / R.r[sp]); if (!(x > 1e-7)) continue;
+        if (R.ksp) { let q = 1; for (const sp in R.r) q *= Math.pow(conc(t, sp), R.r[sp]); if (!(q > R.ksp)) continue; }
+        if (R.min && !(conc(t, R.min[0]) > R.min[1])) continue;
+        for (const sp in R.r) put(t, sp, -x * R.r[sp]); for (const sp in R.p) put(t, sp, x * R.p[sp]); hit = R; break; }
+      if (!hit) break; fired.push(hit.text); }
+    return fired; }
+  const solids = t => Object.keys(t.s).sort((a, b) => t.s[b] - t.s[a]);
+  /* Add mL of a shelf solution (or of { ions }) to a tube; work out what is seen. */
+  function vmxAdd(t, key, mL) { const src = typeof key === "string" ? SOL[key] : key, before = Object.assign({}, t.s), had = solids(t);
+    for (const sp in src.ions) put(t, sp, src.ions[sp] * mL * 1000); t.vol += mL; t.hist.push(typeof key === "string" ? key : "sample");
+    const fired = vmxReact(t), now = solids(t), gas = fired.some(f => f.includes("CO2(g)")), fresh = now.filter(k => !(k in before));
+    let code;
+    if (!now.length) code = had.length ? (gas ? "disgas" : "dis") : gas ? "gas" : "none";
+    else if (!had.length || fresh.length) code = CODE[SOLID[(fresh[0] || now[0])][1]];
+    else code = gas ? "remgas" : "rem";
+    t.ev = { code, gas, fired, added: typeof key === "string" ? key : "sample" }; return t.ev; }
+  /* What the tube looks like now, in words and colours. */
+  function vmxLook(t) { const now = solids(t), cu = conc(t, "Cu2+");
+    const liq = t.vol <= 0 ? { name: "empty", hex: null } : cu > 0.01 ? { name: "pale blue", hex: "#bfe0f5" } : { name: "colourless", hex: "#eef6fb" };
+    const sol = now.map(k => ({ sp: k, f: SOLID[k][0], colour: SOLID[k][1], hex: SOLID[k][2], umol: t.s[k] }));
+    const words = [...new Set(sol.map(s => s.colour))];
+    const text = t.vol <= 0 ? "Empty." : "A " + liq.name + " liquid" + (sol.length ? " with a " + words.join(" and ") + " precipitate." : ", clear, with no precipitate.") + (t.ev && t.ev.gas ? " Bubbles of gas came off when the last solution went in." : "");
+    return { liq, sol, text, code: t.ev ? t.ev.code : "none" }; }
+  /* A fresh mixture of two shelf solutions, n drops of each: the truth for the spot plate. */
+  function vmxPair(a, b, drops) { const t = vmxTube(); vmxAdd(t, a, (drops || 5) * DROP); const ev = vmxAdd(t, b, (drops || 5) * DROP); return { code: ev.code, solid: solids(t)[0] || null, tube: t }; }
+
+  /* ---------- precip: solubility rules and net ionic equations ---------- */
+  const PC = { CAT: ["agno3", "pbno3", "bano3", "cuno3"], AN: ["nacl", "na2so4", "na2co3", "naoh"], DROPS: 5,
+    /* pairs that may be asked about: precipitate and the sum of the smallest whole-number coefficients of the net ionic equation */
+    ASK: { "agno3|nacl": ["AgCl", 3, "Ag⁺(aq) + Cl⁻(aq) → AgCl(s)"], "agno3|na2co3": ["Ag2CO3", 4, "2 Ag⁺(aq) + CO₃²⁻(aq) → Ag₂CO₃(s)"], "pbno3|nacl": ["PbCl2", 4, "Pb²⁺(aq) + 2 Cl⁻(aq) → PbCl₂(s)"],
+      "pbno3|na2so4": ["PbSO4", 3, "Pb²⁺(aq) + SO₄²⁻(aq) → PbSO₄(s)"], "pbno3|na2co3": ["PbCO3", 3, "Pb²⁺(aq) + CO₃²⁻(aq) → PbCO₃(s)"], "pbno3|naoh": ["Pb(OH)2", 4, "Pb²⁺(aq) + 2 OH⁻(aq) → Pb(OH)₂(s)"],
+      "bano3|na2so4": ["BaSO4", 3, "Ba²⁺(aq) + SO₄²⁻(aq) → BaSO₄(s)"], "bano3|na2co3": ["BaCO3", 3, "Ba²⁺(aq) + CO₃²⁻(aq) → BaCO₃(s)"], "cuno3|naoh": ["Cu(OH)2", 4, "Cu²⁺(aq) + 2 OH⁻(aq) → Cu(OH)₂(s)"] },
+    FORMULAS: ["AgCl", "Ag2CO3", "Ag2SO4", "PbCl2", "PbSO4", "PbCO3", "Pb(OH)2", "BaSO4", "BaCO3", "Cu(OH)2", "NaNO3", "NaCl"] };
+  function vmxPrecipSetup(seed) { const r = rngOf("precip|" + seed), unk = PC.AN[Math.floor(r() * 4) % 4], keys = Object.keys(PC.ASK), four = keys.filter(k => PC.ASK[k][1] === 4), three = keys.filter(k => PC.ASK[k][1] === 3);
+    const a = four[Math.floor(r() * four.length) % four.length]; let b = three[Math.floor(r() * three.length) % three.length], c = three[Math.floor(r() * three.length) % three.length]; while (c === b) c = three[(three.indexOf(c) + 1) % three.length];
+    return { seed, unk, ask: [a, b, c] }; }
+  /* The unknown the student's OWN observations point to: the anion column whose four recorded results equal the four recorded
+     for the unknown. d.obs["cat|an"], d.unk[cat] are observation codes. Returns the matching anion keys (0, 1 or more). */
+  function vmxPrecipOwn(d) { const full = PC.CAT.every(c => d.unk[c]); return { match: full ? PC.AN.filter(a => PC.CAT.every(c => d.obs[c + "|" + a] && d.obs[c + "|" + a] === d.unk[c])) : [], full }; }
+  function vmxPrecipGrade(S, d, ans) { const o = vmxPrecipOwn(d), parts = {}, hint = {}, need = [];
+    PC.CAT.forEach(c => { PC.AN.forEach(a => { if (!d.obs[c + "|" + a]) need.push(SOL[c].f + " + " + SOL[a].f); }); if (!d.unk[c]) need.push(SOL[c].f + " + unknown"); });
+    S.ask.forEach((k, i) => { const [f, n] = PC.ASK[k]; parts["f" + i] = ans["f" + i] === f; parts["n" + i] = ans["n" + i] === n;
+      if (!parts["f" + i] && (ans["f" + i] === "NaNO3" || ans["f" + i] === "NaCl")) hint["f" + i] = "Sodium and nitrate salts are soluble: those ions stay in solution as spectators.";
+      if (!parts["n" + i] && isFinite(ans["n" + i])) hint["n" + i] = "Balance the charges in the solid, then add every coefficient, counting 1 for the solid."; });
+    parts.unk = o.match.length === 1 ? ans.unk === o.match[0] : o.match.length > 1 ? o.match.includes(ans.unk) : false;
+    if (!parts.unk && o.full && !o.match.length) hint.unk = "The four results you recorded for the unknown do not match any column of your own table. Look at those wells again.";
+    return { ok: !need.length && Object.values(parts).every(Boolean), parts, hint, own: o, need }; }
+  /* Recorded observations that differ from what the well really held (said after the check, never corrected). */
+  function vmxPrecipDiffer(S, d) { const out = []; PC.CAT.forEach(c => { PC.AN.forEach(a => { const k = c + "|" + a; if (d.obs[k] && d.obs[k] !== vmxPair(c, a, PC.DROPS).code) out.push(SOL[c].f + " + " + SOL[a].f); }); if (d.unk[c] && d.unk[c] !== vmxPair(c, S.unk, PC.DROPS).code) out.push(SOL[c].f + " + unknown"); }); return out; }
+
+  /* ---------- qualan: qualitative analysis of anions ---------- */
+  const QA = { AN: ["cl", "i", "so4", "co3"], NAME: { cl: "chloride", i: "iodide", so4: "sulfate", co3: "carbonate" }, F: { cl: "Cl⁻", i: "I⁻", so4: "SO₄²⁻", co3: "CO₃²⁻" },
+     ION: { cl: "Cl-", i: "I-", so4: "SO42-", co3: "CO32-" },
+    MIX: [["co3", "so4"], ["co3", "cl"], ["co3", "i"], ["so4", "cl"], ["so4", "i"]],
+    TESTS: [["a", "6 M HNO₃"], ["b1", "Ba(NO₃)₂"], ["b2", "then 6 M HNO₃"], ["c1", "HNO₃, then AgNO₃"], ["c2", "then 6 M NH₃"]],
+    DOSE: { hno3: 5, bano3: 10, agno3d: 10, nh3: 20 } };
+  function vmxQualanSetup(seed) { const r = rngOf("qualan|" + seed); return { seed, unk: QA.MIX[Math.floor(r() * QA.MIX.length) % QA.MIX.length] }; }
+  /* The sample solution: 0.10 M in each anion present, as sodium salts. */
+  function vmxQualanSample(S, key) { const an = key === "unk" ? S.unk : [key], ions = { "Na+": 0 }; an.forEach(a => { ions[QA.ION[a]] = 0.10; ions["Na+"] += a === "so4" || a === "co3" ? 0.20 : 0.10; }); return { ions }; }
+  /* Which of the five tests a tube's history amounts to, and at which stage: hist is ["sample", reagent…]. */
+  function vmxQualanStage(hist) { const h = hist.filter((x, i) => x !== hist[i - 1]).join(","), M = { "sample,hno3": "a", "sample,bano3": "b1", "sample,bano3,hno3": "b2", "sample,hno3,agno3d": "c1", "sample,hno3,agno3d,nh3": "c2", "sample,agno3d": "c1", "sample,agno3d,nh3": "c2" };
+    return M[h] ? { k: M[h], noacid: h.startsWith("sample,agno3d") } : null; }
+  /* What the student's OWN recorded results for one sample say. r = { a, b1, b2, c1, c2 } observation codes. */
+  function vmxQualanOwn(r) { const ppt = c => !!c && c.startsWith("p");
+    return { co3: r.a === "gas", so4: ppt(r.b1) && (r.b2 === "rem" || r.b2 === "remgas"), cl: r.c1 === "pw" && r.c2 === "dis", i: r.c1 === "py" && r.c2 === "rem" }; }
+  function vmxQualanGrade(S, r, ans) { const need = QA.TESTS.filter(([k]) => !r[k]).map(([k, n]) => n), own = vmxQualanOwn(r), parts = {};
+    QA.AN.forEach(a => { parts[a] = ans[a] === (own[a] ? "yes" : "no"); });
+    return { ok: !need.length && QA.AN.every(a => parts[a]), parts, hint: {}, own, need, agrees: QA.AN.every(a => own[a] === S.unk.includes(a)) }; }
+  /* The truth for a sample put through a test, by the engine itself (used by the gate and by the bench's after-check note). */
+  function vmxQualanTruth(S, key) { const run = seq => { const t = vmxTube(); vmxAdd(t, vmxQualanSample(S, key), 0.5); let ev; seq.forEach(([k, d]) => ev = vmxAdd(t, k, d * DROP)); return ev.code; };
+    return { a: run([["hno3", 5]]), b1: run([["bano3", 10]]), b2: run([["bano3", 10], ["hno3", 5]]), c1: run([["hno3", 5], ["agno3d", 10]]), c2: run([["hno3", 5], ["agno3d", 10], ["nh3", 20]]) }; }
+
+  const VMX = { DROP, SOL, SOLID, OBS, CODE, RULES, PC, QA };
+  const API = { VMX, vmxTube, vmxAdd, vmxReact, vmxLook, vmxPair, vmxPrecipSetup, vmxPrecipOwn, vmxPrecipGrade, vmxPrecipDiffer, vmxQualanSetup, vmxQualanSample, vmxQualanStage, vmxQualanOwn, vmxQualanGrade, vmxQualanTruth };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2019,7 +2168,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -6746,6 +6895,173 @@ return {
   frame() { td.set((st.tShown == null ? S.T : st.tShown).toFixed(1), "°C"); },
 };
 };
+
+// ---------- Experiment 45: solubility rules and net ionic equations (shared/vlmix.js, gated by tools/verify_vlmix.js; used unchanged here:
+// this file is the bench, not the science). A twenty-well spot plate: four cation solutions along the rows, four anion solutions and an
+// unknown down the columns. The student fills the wells, looks, and records every result.
+EXPS.precip = function () {
+const CFG0 = { title: "Solubility Rules and Net Ionic Equations", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_precip") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|precip", S = vmxPrecipSetup(SEED), PC = VMX.PC, SOL = VMX.SOL, CAT = PC.CAT, COLS = PC.AN.concat(["unk"]);
+const cf = k => k === "unk" ? "Unknown X" : SOL[k].f, ion = { agno3: "Ag⁺", pbno3: "Pb²⁺", bano3: "Ba²⁺", cuno3: "Cu²⁺", nacl: "Cl⁻", na2so4: "SO₄²⁻", na2co3: "CO₃²⁻", naoh: "OH⁻", unk: "X" };
+const pretty = f => f.replace(/\d/g, d => "₀₁₂₃₄₅₆₇₈₉"[d]);
+const st = { row: {}, col: {}, rec: {}, washes: 0 };
+const STEPS0 = [
+  ["plate", "Put five drops of each cation solution in every well of its row, and five drops of each anion solution in every well of its column."],
+  ["grid", "Look closely at the plate and record what you see in all sixteen wells."],
+  ["unk", "Put the unknown in the fifth column and record its four wells."],
+  ["calc", "Name three precipitates, balance their net ionic equations and identify the unknown."]];
+const real = (c, a) => vmxPair(c, a === "unk" ? S.unk : a, PC.DROPS), filled = (c, a) => !!st.row[c] && !!st.col[a];
+// ---------- bench
+const plate = new THREE.Group(); plate.position.set(0, TOP, .1); scene.add(plate); plate.name = "plate"; box(.36, .014, .27, M.white, 0, .007, 0, plate);
+const WELL = {}; CAT.forEach((c, i) => COLS.forEach((a, j) => { const x = -.136 + j * .068, z = -.093 + i * .062; cyl(.024, .024, .003, M.plastic, x, .0155, z, plate, 20);
+  const lq = cyl(.021, .021, .003, liqMat(0xeef6fb, .55), x, .0175, z, plate, 20), pp = cyl(.014, .014, .003, new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: .9 }), x, .019, z, plate, 16); lq.visible = pp.visible = false; lq.castShadow = pp.castShadow = false; WELL[c + "|" + a] = { lq, pp }; }));
+const CAP = { agno3: M.dark, pbno3: M.white, bano3: M.green, cuno3: M.blueCap, nacl: M.white, na2so4: M.amber, na2co3: M.green, naoh: M.red, unk: M.red }, BOT = {};
+CAT.concat(COLS).forEach((k, i) => { BOT[k] = bottle(-.52 + .13 * i, -.3, "sol_" + k, k === "unk" ? [["Unknown X", 42, true], ["a sodium salt", 30, true, "#0E2841"]] : [[SOL[k].name.replace("(II)", "").split(" ")[0], 38, true], [SOL[k].f, 40, true, "#0E2841"], ["0.20 M", 40, true]], CAP[k], k === "agno3" ? M.amber : null, .13); });
+function place() { CAT.forEach(c => COLS.forEach(a => { const w = WELL[c + "|" + a], one = st.row[c] || st.col[a]; w.lq.visible = !!one; w.pp.visible = false; if (!one) return;
+  if (!filled(c, a)) { w.lq.material.color.set(c === "cuno3" && st.row[c] ? 0xbfe0f5 : 0xeef6fb); return; } const L = vmxLook(real(c, a).tube); w.lq.material.color.set(L.liq.hex); if (L.sol.length) { w.pp.visible = true; w.pp.material.color.set(L.sol[0].hex); } })); }
+// ---------- actions
+function after() { if (CAT.every(c => st.row[c]) && PC.AN.every(a => st.col[a])) mark("plate"); place(); drawTable(); }
+function fillRow(c) { if (!PPE.on) return need(); if (st.row[c]) return toast("That row already has its five drops of " + SOL[c].f + "."); handTo(handR, wp(plate, .08), { dur: .5, hold: .9, done: () => { st.row[c] = true; log("With the bottle's own dropper, put 5 drops of " + SOL[c].name.toLowerCase() + " in each of the five wells of row " + (CAT.indexOf(c) + 1) + "."); after(); } }); }
+function fillCol(a) { if (!PPE.on) return need(); if (st.col[a]) return toast("That column already has its five drops of " + cf(a) + "."); handTo(handR, wp(plate, .08), { dur: .5, hold: .9, done: () => { st.col[a] = true; log("With the bottle's own dropper, put 5 drops of " + (a === "unk" ? "unknown X" : SOL[a].name.toLowerCase()) + " in each of the four wells of column " + (COLS.indexOf(a) + 1) + "."); after(); } }); }
+function wash() { if (!PPE.on) return need(); if (!Object.keys(st.row).length && !Object.keys(st.col).length) return toast("The plate is clean."); st.row = {}; st.col = {}; st.rec = {}; st.washes++; log("Emptied the plate into the heavy-metal waste container, rinsed it with distilled water and dried it. The table was cleared."); toast("Plate washed. The table was cleared."); place(); drawTable(); }
+function drawPlate(c) { const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#e9eef1"; g.fillRect(0, 0, W, H); g.fillStyle = "#fbfcfc"; g.fillRect(52, 26, W - 58, H - 32); g.textAlign = "center"; g.fillStyle = "#0b1f33"; g.font = "600 13px Inter, Arial";
+  COLS.forEach((a, j) => g.fillText(a === "unk" ? "X" : ion[a], 86 + j * 64, 18)); CAT.forEach((k, i) => g.fillText(ion[k], 28, 57 + i * 66));
+  CAT.forEach((k, i) => COLS.forEach((a, j) => { const x = 86 + j * 64, y = 52 + i * 66, one = st.row[k] || st.col[a]; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fillStyle = "#dfe5e8"; g.fill(); g.strokeStyle = "#9aa7ae"; g.lineWidth = 1.5; g.stroke(); let word = "empty";
+    if (one && !filled(k, a)) { g.beginPath(); g.arc(x, y, 17, 0, 7); g.fillStyle = k === "cuno3" && st.row[k] ? "#bfe0f5" : "#eef6fb"; g.fill(); word = "one solution"; }
+    if (filled(k, a)) { const L = vmxLook(real(k, a).tube); g.beginPath(); g.arc(x, y, 17, 0, 7); g.fillStyle = L.liq.hex; g.fill(); word = L.sol.length ? L.sol[0].colour + "|solid" : L.liq.name === "colourless" ? "clear|no solid" : L.liq.name + "|no solid";
+      if (L.sol.length) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fillStyle = L.sol[0].hex; g.fill(); g.strokeStyle = "#7d8a91"; g.lineWidth = 1; g.stroke(); for (let n = 0; n < 9; n++) { g.beginPath(); g.arc(x + 6.5 * Math.cos(n * 2.4), y + 6.5 * Math.sin(n * 2.4), 1.3, 0, 7); g.fillStyle = "rgba(60,70,80,.35)"; g.fill(); } } }
+    g.fillStyle = "#0b1f33"; g.font = "500 10.5px Inter, Arial"; word.split("|").forEach((w, n) => g.fillText(w, x, y + 31 + 11 * n)); })); g.textAlign = "left"; }
+function look() { openReading({ title: "The spot plate, seen from above", note: "Rows are the cation solutions, columns the anion solutions and the unknown X. A solid lying in a well is a precipitate. Record each well in the table yourself.", draw: drawPlate, record: null }); }
+// ---------- data and calculation
+const OPT = ["none", "pw", "ppy", "py", "pbr", "pbl", "pbg"];
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = CAT.map(c => `<tr><th scope="row">${SOL[c].f} (${ion[c]})</th>${COLS.map(a => `<td><select data-k="${c}|${a}" aria-label="${SOL[c].f} with ${cf(a)}" ${filled(c, a) ? "" : "disabled"} style="max-width:112px"><option value="">${filled(c, a) ? "Choose…" : "not mixed"}</option>${OPT.map(o => `<option value="${o}" ${st.rec[c + "|" + a] === o ? "selected" : ""}>${VMX.OBS[o]}</option>`).join("")}</select></td>`).join("")}</tr>`).join("");
+  tb.querySelectorAll("select").forEach(s => s.onchange = e => { st.rec[e.target.dataset.k] = e.target.value; saved(); if (CAT.every(c => PC.AN.every(a => st.rec[c + "|" + a]))) mark("grid"); if (CAT.every(c => st.rec[c + "|unk"])) mark("unk"); }); }
+function data() { const d = { obs: {}, unk: {} }; CAT.forEach(c => { PC.AN.forEach(a => d.obs[c + "|" + a] = st.rec[c + "|" + a] || ""); d.unk[c] = st.rec[c + "|unk"] || ""; }); return d; }
+function check() { const ans = { unk: $("#aUnk").value }; S.ask.forEach((k, i) => { ans["f" + i] = $("#aF" + i).value; const v = $("#aN" + i).value.trim(); ans["n" + i] = v === "" ? NaN : Number(num(v)); });
+  const d = data(), g = vmxPrecipGrade(S, d, ans), out = [];
+  S.ask.forEach((k, i) => { const [a, b] = k.split("|"), nm = SOL[a].f + " + " + SOL[b].f; out.push(!ans["f" + i] ? "• Precipitate from " + nm + ": not chosen yet." : g.parts["f" + i] ? "✅ Precipitate from " + nm + " is right." : "❌ That is not the solid that forms from " + nm + ". " + (g.hint["f" + i] || "Pair the cation of one solution with the anion of the other."));
+    out.push(!isFinite(ans["n" + i]) ? "• Coefficient sum for " + nm + ": not entered yet." : g.parts["n" + i] ? "✅ Coefficient sum for " + nm + " is right." : "❌ The coefficients for " + nm + " do not add up to that. " + (g.hint["n" + i] || "")); });
+  out.push(!ans.unk ? "• Unknown: not chosen yet." : g.parts.unk ? "✅ The unknown follows from your own table." : "❌ That anion does not follow from your own table. " + (g.hint.unk || "Compare the four results in the unknown's column with each of the other columns."));
+  if (g.need.length) out.push("• Still to record: " + (g.need.length > 5 ? g.need.length + " wells" : g.need.join(", ")) + ".");
+  if (g.ok) { const diff = vmxPrecipDiffer(S, d); out.push("Unknown X is " + SOL[S.unk].name.toLowerCase() + (ans.unk === S.unk ? ", as you found." : ", not what your table pointed to.") + " Net ionic equations: " + S.ask.map(k => PC.ASK[k][2]).join("; ") + ". Sodium and nitrate ions are spectators in every well.");
+    out.push("Lead(II) chloride and silver sulfate are only slightly soluble: they came down here because the solutions are 0.20 M, and would stay dissolved if the solutions were much more dilute.");
+    if (diff.length) out.push("What you recorded differs from what was in " + (diff.length > 4 ? diff.length + " wells" : "these wells: " + diff.join(", ")) + ". Look at the plate again and compare."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const INFO = { agno3: "Silver nitrate, 0.20 M. Stains skin and benches black; toxic to aquatic life.", pbno3: "Lead(II) nitrate, 0.20 M. Toxic: lead compounds are cumulative poisons.", bano3: "Barium nitrate, 0.20 M. Harmful if swallowed.", cuno3: "Copper(II) nitrate, 0.20 M, pale blue. Harmful; toxic to aquatic life.", nacl: "Sodium chloride, 0.20 M.", na2so4: "Sodium sulfate, 0.20 M.", na2co3: "Sodium carbonate, 0.20 M. Irritant.", naoh: "Sodium hydroxide, 0.20 M. Irritant to skin and eyes.", unk: "Unknown X: a 0.20 M solution of one sodium salt. Its anion is one of the four on the bench." };
+const act = k => () => [[CAT.includes(k) ? "Put 5 drops in each well of its row" : "Put 5 drops in each well of its column", () => CAT.includes(k) ? fillRow(k) : fillCol(k)], ["Information", () => info(INFO[k] + " Each bottle has its own dropper.")]];
+const ALL = CAT.concat(COLS);
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, plate: { p: [0, 1.5, .62], t: [0, 1.02, .1] } },
+  ACTIONS: Object.assign({ plate: () => [["Look closely at the wells", look], ["Empty and wash the plate (clears the table)", wash], ["Information", () => info("A white porcelain spot plate with twenty wells: four rows for the cation solutions, five columns for the anion solutions and the unknown. A well shows a result once it holds both of its solutions.")]] }, Object.fromEntries(ALL.map(k => ["sol_" + k, act(k)]))),
+  NAMES: Object.assign({ plate: "Spot plate" }, Object.fromEntries(ALL.map(k => ["sol_" + k, k === "unk" ? "Unknown X" : SOL[k].name + " 0.20 M"]))),
+  PICK: Object.assign({ plate }, Object.fromEntries(ALL.map(k => ["sol_" + k, BOT[k]]))),
+  NEXT: { plate: "sol_agno3", grid: "plate", unk: "sol_unk" },
+  ORDER: ALL.map(k => "sol_" + k).concat(["plate"]),
+  WORDS: Object.assign({ plate: "spot plate wells look wash" }, Object.fromEntries(ALL.map(k => ["sol_" + k, (k === "unk" ? "unknown x" : SOL[k].name.toLowerCase() + " " + SOL[k].f) + " solution dropper"]))),
+  SEARCH_HINT: "plate, a solution",
+  sub(k) { if (k === "plate") { const n = CAT.reduce((s, c) => s + COLS.filter(a => filled(c, a)).length, 0); return n ? n + " of 20 wells hold both solutions." : "Clean and dry."; } const x = k.slice(4); return CAT.includes(x) ? (st.row[x] ? "Its row is filled." : "Row " + (CAT.indexOf(x) + 1) + ".") : st.col[x] ? "Its column is filled." : "Column " + (COLS.indexOf(x) + 1) + "."; },
+  FIELDS: [],
+  inv() { return { chem: ALL.map(k => ["sol_" + k, k === "cuno3" ? "#bfe0f5" : k === "unk" ? "#c0392b" : "#eef6fb", k === "unk" ? "Unknown X" : SOL[k].name, k === "unk" ? "a sodium salt" : "0.20 M"]), equip: [["plate", "#fbfcfc", "Spot plate", "20 wells"]],
+    safety: "Goggles and gloves are required. Lead and barium compounds are toxic and silver nitrate stains skin: wash off any splash at once. Nothing from this experiment goes down the drain; the plate is emptied into the heavy-metal waste container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">What you see in each well, five drops of each solution. A choice opens once the well holds both solutions. <span class="tag">Simulated</span></p>
+    <div style="overflow:auto"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Cation solution</th>${COLS.map(a => `<th scope="col">${cf(a)}${a === "unk" ? "" : " (" + ion[a] + ")"}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">For each mixture, choose the solid that formed and give the sum of the smallest whole-number coefficients of its net ionic equation (count 1 for the solid). Then name the anion in unknown X from your own table.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${S.ask.map((k, i) => { const [a, b] = k.split("|"), nm = SOL[a].f + " + " + SOL[b].f; return `<span><label for="aF${i}">Solid from ${nm}</label><br><select id="aF${i}"><option value="">Choose…</option>${PC.FORMULAS.map(f => `<option value="${f}">${pretty(f)}</option>`).join("")}</select></span><span><label for="aN${i}">Coefficient sum</label><br><input id="aN${i}" inputmode="numeric" style="width:70px"></span>`; }).join("")}
+    <span><label for="aUnk">Unknown X is…</label><br><select id="aUnk"><option value="">Choose…</option>${PC.AN.map(a => `<option value="${a}">${SOL[a].name.toLowerCase()} (${ion[a]})</option>`).join("")}</select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 46: qualitative analysis of anions (shared/vlmix.js, gated by tools/verify_vlmix.js; used unchanged here: this file
+// is the bench, not the science). A rack of six small test tubes, sample bottles and reagent bottles with their own droppers. The student
+// chooses a tube, puts a sample in it, adds reagents and looks. Written so that further test-tube schemes can be added as configurations.
+(function () {
+const CF = {
+  qualan: { title: "Qualitative Analysis of Anions", setup: seed => vmxQualanSetup(seed), SAMPLES: VMX.QA.AN.concat(["unk"]), REAGENTS: ["hno3", "bano3", "agno3d", "nh3"], DOSE: VMX.QA.DOSE, TESTS: VMX.QA.TESTS,
+    sample: (S, k) => vmxQualanSample(S, k), stage: vmxQualanStage,
+    sName: k => k === "unk" ? "unknown X" : "sodium " + VMX.QA.NAME[k], sLabel: k => k === "unk" ? [["Unknown X", 42, true], ["two anions", 32, true, "#0E2841"]] : [["Sodium", 36, true], [VMX.QA.NAME[k], 34, true, "#0E2841"], ["0.10 M", 38, true]],
+    sInfo: k => k === "unk" ? "Unknown X: a solution of two sodium salts. It contains two of the four anions on the bench, each 0.10 M." : "Sodium " + VMX.QA.NAME[k] + ", 0.10 M: a known sample containing " + VMX.QA.F[k] + ".",
+    rInfo: { hno3: "Nitric acid, 6 M. Corrosive: it burns skin and eyes. It decomposes carbonates with bubbles of carbon dioxide and dissolves barium carbonate, but not barium sulfate.", bano3: "Barium nitrate, 0.20 M. Harmful if swallowed. Ba²⁺ precipitates sulfate and carbonate.", agno3d: "Silver nitrate, 0.050 M. Stains skin black. Ag⁺ precipitates chloride (white) and iodide (yellow) from acid solution.", nh3: "Aqueous ammonia, 6 M. Corrosive, with a choking vapour: keep it in the hood. In excess it dissolves silver chloride but not silver iodide." },
+    known: { cl: ["c1", "c2"], i: ["c1", "c2"], so4: ["b1", "b2"], co3: ["a"] }, OPT: ["none", "gas", "pw", "ppy", "py", "dis", "disgas", "rem", "remgas"],
+    steps: [["known", "Put each known sample through the test that identifies its anion and record what you see: carbonate with acid; sulfate with barium nitrate, then acid; chloride and iodide with acid, silver nitrate, then ammonia."],
+      ["unk", "Put unknown X through all three tests, each in a clean tube, and record all five results."], ["calc", "Decide which two anions are in unknown X."]],
+    safety: "Goggles and gloves are required. 6 M nitric acid and 6 M ammonia are corrosive; barium compounds are toxic and silver nitrate stains skin. Tubes are emptied into the waste container, never the drain.",
+    intro: "A sample always goes into a clean tube first (10 drops). Test A: 5 drops of 6 M HNO₃. Test B: 10 drops of Ba(NO₃)₂, then 5 drops of HNO₃. Test C: 5 drops of HNO₃, then 10 drops of AgNO₃, then 20 drops of 6 M NH₃." } };
+function make(EXP) { return function () {
+const C = CF[EXP], CFG0 = { title: C.title, guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_" + EXP) || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|" + EXP, S = C.setup(SEED), SOL = VMX.SOL, NT = 6, SAM = C.SAMPLES, REA = C.REAGENTS, TK = C.TESTS.map(t => t[0]);
+const st = { cur: 0, tubes: Array.from({ length: NT }, () => ({ t: vmxTube(), sample: null })), seen: {}, noacid: {}, rec: {}, runs: 0 };
+SAM.forEach(k => { st.seen[k] = {}; st.rec[k] = {}; });
+const STEPS0 = C.steps;
+// ---------- bench
+const rack = new THREE.Group(); rack.position.set(0, TOP, .12); scene.add(rack); rack.name = "rack"; box(.4, .02, .07, M.plastic, 0, .01, 0, rack); box(.4, .008, .07, M.plastic, 0, .075, 0, rack);
+const TUBE = []; for (let i = 0; i < NT; i++) { const g = new THREE.Group(); g.position.set(-.15 + i * .06, .02, 0); rack.add(g); g.name = "tube" + (i + 1); const gl = cyl(.011, .011, .11, M.glass, 0, .055, 0, g, 18, true); gl.castShadow = false; gl.renderOrder = 2;
+  const lq = cyl(.0095, .0095, .05, liqMat(0xeef6fb, .55), 0, .03, 0, g, 16), pp = cyl(.0095, .0095, .01, new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: .9 }), 0, .006, 0, g, 16); lq.castShadow = pp.castShadow = false; lq.visible = pp.visible = false; TUBE.push({ g, lq, pp }); }
+const CAP = { hno3: M.red, bano3: M.green, agno3d: M.dark, nh3: M.blueCap }, BOT = {};
+SAM.forEach((k, i) => { BOT["s_" + k] = bottle(-.54 + .125 * i, -.3, "s_" + k, C.sLabel(k), k === "unk" ? M.red : M.white, null, .13); });
+REA.forEach((k, i) => { BOT["r_" + k] = bottle(-.54 + .125 * (SAM.length + i) + .04, -.3, "r_" + k, [[SOL[k].name.split(" ").pop() === "ammonia" ? "Ammonia" : SOL[k].name.split(" ")[0], 36, true], [SOL[k].f, 40, true, "#0E2841"], [SOL[k].c, 40, true]], CAP[k], k === "agno3d" ? M.amber : null, .13); });
+function place() { TUBE.forEach((T, i) => { const x = st.tubes[i], L = vmxLook(x.t), h = Math.min(.095, x.t.vol * .036); T.g.position.y = i === st.cur ? .045 : .02; T.lq.visible = x.t.vol > 0; if (x.t.vol > 0) { T.lq.scale.y = h / .05; T.lq.position.y = .002 + h / 2; T.lq.material.color.set(L.liq.hex); }
+  T.pp.visible = L.sol.length > 0; if (L.sol.length) T.pp.material.color.set(L.sol[0].hex); }); }
+// ---------- actions
+const tn = i => "tube " + (i + 1), sn = C.sName;
+function pick(i) { st.cur = i; place(); toast("Working with " + tn(i) + (st.tubes[i].sample ? ", which holds " + sn(st.tubes[i].sample) + "." : ", which is clean.")); }
+function note(x, ev) { const sg = x.sample && C.stage(x.t.hist); if (sg) { st.seen[x.sample][sg.k] = ev.code; st.noacid[x.sample + "|" + sg.k] = !!sg.noacid; } place(); drawTable(); }
+function addSample(k) { if (!PPE.on) return need(); const x = st.tubes[st.cur]; if (x.t.vol > 0) return toast("T" + (st.cur + 1) + " is not clean. Choose a clean tube, or empty and rinse this one first.", "bad");
+  handTo(handR, wp(TUBE[st.cur].g, .14), { dur: .5, hold: .7, done: () => { x.sample = k; st.runs++; vmxAdd(x.t, C.sample(S, k), 10 * VMX.DROP); log("Put 10 drops of " + sn(k) + " into " + tn(st.cur) + "."); place(); } }); }
+function addReagent(k) { if (!PPE.on) return need(); const x = st.tubes[st.cur]; if (!x.sample) return toast("Put a sample into " + tn(st.cur) + " first.", "bad"); if (x.t.vol + C.DOSE[k] * VMX.DROP > 2.6) return toast("The tube is full.", "bad");
+  handTo(handR, wp(TUBE[st.cur].g, .14), { dur: .5, hold: .7, done: () => { const ev = vmxAdd(x.t, k, C.DOSE[k] * VMX.DROP); log("Added " + C.DOSE[k] + " drops of " + SOL[k].c + " " + SOL[k].name.toLowerCase() + " to " + tn(st.cur) + " (" + sn(x.sample) + ") and mixed."); note(x, ev); look(st.cur); } }); }
+function empty(i) { if (!PPE.on) return need(); const x = st.tubes[i]; if (!(x.t.vol > 0)) return toast("T" + (i + 1) + " is already clean."); x.t = vmxTube(); x.sample = null; log("Emptied " + tn(i) + " into the waste container and rinsed it with distilled water."); place(); }
+function drawTube(i) { return c => { const g = c.getContext("2d"), W = c.width, H = c.height, x = st.tubes[i], L = vmxLook(x.t), x0 = 150, x1 = 230, top = 24, bot = 250; g.fillStyle = "#e9eef1"; g.fillRect(0, 0, W, H);
+  const lv = bot - Math.min(210, x.t.vol * 84); if (x.t.vol > 0) { g.fillStyle = L.liq.hex; g.fillRect(x0 + 2, lv, x1 - x0 - 4, bot - lv - 20); g.beginPath(); g.arc((x0 + x1) / 2, bot - 20, (x1 - x0) / 2 - 2, 0, Math.PI); g.fill(); }
+  if (L.sol.length) { let y = bot + 18; L.sol.forEach(s => { const hh = Math.max(14, Math.min(40, s.umol * .5)); g.fillStyle = s.hex; g.beginPath(); g.ellipse((x0 + x1) / 2, y - hh / 2 - 2, (x1 - x0) / 2 - 6, hh / 2 + 4, 0, 0, 7); g.fill(); g.strokeStyle = "#7d8a91"; g.lineWidth = 1; g.stroke(); y -= hh; }); }
+  if (x.t.ev && x.t.ev.gas) for (let n = 0; n < 14; n++) { g.beginPath(); g.arc(x0 + 12 + (n * 37) % (x1 - x0 - 24), lv + 8 + (n * 53) % Math.max(20, bot - lv - 40), 3 + n % 3, 0, 7); g.strokeStyle = "#5a8fb7"; g.lineWidth = 1.5; g.stroke(); }
+  g.strokeStyle = "#6f7f88"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0, bot - 20); g.arc((x0 + x1) / 2, bot - 20, (x1 - x0) / 2, Math.PI, 0, true); g.lineTo(x1, top); g.stroke();
+  g.fillStyle = "#0b1f33"; g.font = "600 14px Inter, Arial"; g.fillText("Tube " + (i + 1), 16, 26); g.font = "500 12px Inter, Arial"; const words = L.text.split(" "); let line = "", yy = 284; const lines = []; words.forEach(w => { if ((line + " " + w).length > 60) { lines.push(line); line = w; } else line = (line + " " + w).trim(); }); lines.push(line); lines.slice(0, 2).forEach((l, n) => g.fillText(l, 12, yy - 14 * (Math.min(2, lines.length) - 1 - n))); }; }
+function look(i) { const x = st.tubes[i], h = x.t.hist.map(k => k === "sample" ? sn(x.sample) : SOL[k].f); openReading({ title: "Tube " + (i + 1) + ", held up to the light", note: (x.sample ? "Added so far, in order: " + h.join(", then ") + ". " : "This tube is clean. ") + (x.sample && x.t.ev && x.t.hist.length > 1 ? "After the last addition: " + VMX.OBS[x.t.ev.code].toLowerCase() + "." : "") + " Record what you see in the table yourself.", draw: drawTube(i), record: null }); }
+// ---------- data and conclusions
+const open = (k, t) => st.seen[k][t] !== undefined;
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = SAM.map(k => `<tr><th scope="row">${k === "unk" ? "Unknown X" : "Sodium " + VMX.QA.NAME[k] + " (" + VMX.QA.F[k] + ")"}</th>${TK.map(t => `<td><select data-k="${k}|${t}" aria-label="${sn(k)}, test ${t}" ${open(k, t) ? "" : "disabled"} style="max-width:128px"><option value="">${open(k, t) ? "Choose…" : "not done"}</option>${C.OPT.map(o => `<option value="${o}" ${st.rec[k][t] === o ? "selected" : ""}>${VMX.OBS[o]}</option>`).join("")}</select></td>`).join("")}</tr>`).join("");
+  tb.querySelectorAll("select").forEach(s => s.onchange = e => { const [k, t] = e.target.dataset.k.split("|"); st.rec[k][t] = e.target.value; saved(); if (Object.keys(C.known).every(a => C.known[a].every(q => st.rec[a][q]))) mark("known"); if (TK.every(q => st.rec.unk[q])) mark("unk"); }); }
+function check() { const ans = {}; VMX.QA.AN.forEach(a => ans[a] = $("#aP_" + a).value); const r = Object.assign({}, st.rec.unk), g = vmxQualanGrade(S, r, ans), out = [];
+  VMX.QA.AN.forEach(a => out.push(!ans[a] ? "• " + VMX.QA.NAME[a] + ": not decided yet." : g.parts[a] ? "✅ Your conclusion about " + VMX.QA.NAME[a] + " follows from your own results." : "❌ Your conclusion about " + VMX.QA.NAME[a] + " does not follow from what you recorded for unknown X. " + ({ co3: "Carbonate shows itself as bubbles with acid alone.", so4: "Sulfate gives a barium precipitate that acid does not dissolve.", cl: "Chloride gives a white silver precipitate that dissolves in ammonia.", i: "Iodide gives a yellow silver precipitate that stays in ammonia." })[a]));
+  if (g.need.length) out.push("• Still to record for unknown X: " + g.need.join("; ") + ".");
+  if (g.ok) { out.push("Unknown X contains " + S.unk.map(a => VMX.QA.NAME[a] + " (" + VMX.QA.F[a] + ")").join(" and ") + (g.agrees ? ", as you concluded." : ", which is not what your recorded results pointed to.") + " Net ionic equations: " + S.unk.map(a => ({ co3: "CO₃²⁻ + 2 H⁺ → CO₂(g) + H₂O", so4: "Ba²⁺ + SO₄²⁻ → BaSO₄(s)", cl: "Ag⁺ + Cl⁻ → AgCl(s), then AgCl(s) + 2 NH₃ → Ag(NH₃)₂⁺ + Cl⁻", i: "Ag⁺ + I⁻ → AgI(s)" })[a]).join("; ") + ".");
+    const diff = TK.filter(t => r[t] && st.seen.unk[t] !== undefined && r[t] !== st.seen.unk[t]); if (diff.length) out.push("What you recorded for unknown X differs from what was in the tube in: " + diff.map(t => C.TESTS.find(q => q[0] === t)[1]).join("; ") + ". Repeat those tests and look again.");
+    if (st.noacid["unk|c1"] || st.noacid["unk|c2"]) out.push("The silver nitrate test on unknown X was done without acidifying first. In a neutral solution carbonate also precipitates with silver (pale yellow Ag₂CO₃), which can be mistaken for a halide; the nitric acid is there to remove it."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const tubeAct = i => () => [["Work with this tube", () => pick(i)], ["Look closely", () => look(i)], ["Empty into the waste and rinse", () => empty(i)]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, rack: { p: [0, 1.32, .62], t: [0, 1.08, .12] } },
+  ACTIONS: Object.assign({ rack: () => [["Look closely", () => focus("rack")], ["Information", () => info("A rack of six small test tubes. The raised tube is the one you are working with. " + C.intro)]] },
+    Object.fromEntries(TUBE.map((T, i) => ["tube" + (i + 1), tubeAct(i)])), Object.fromEntries(SAM.map(k => ["s_" + k, () => [["Put 10 drops into the working tube", () => addSample(k)], ["Information", () => info(C.sInfo(k))]]])),
+    Object.fromEntries(REA.map(k => ["r_" + k, () => [["Add " + C.DOSE[k] + " drops to the working tube and mix", () => addReagent(k)], ["Information", () => info(C.rInfo[k])]]]))),
+  NAMES: Object.assign({ rack: "Test-tube rack" }, Object.fromEntries(TUBE.map((T, i) => ["tube" + (i + 1), "Tube " + (i + 1)])), Object.fromEntries(SAM.map(k => ["s_" + k, k === "unk" ? "Unknown X" : "Sodium " + VMX.QA.NAME[k] + " 0.10 M"])), Object.fromEntries(REA.map(k => ["r_" + k, SOL[k].name + " " + SOL[k].c]))),
+  PICK: Object.assign({ rack }, Object.fromEntries(TUBE.map((T, i) => ["tube" + (i + 1), T.g])), Object.fromEntries(SAM.map(k => ["s_" + k, BOT["s_" + k]])), Object.fromEntries(REA.map(k => ["r_" + k, BOT["r_" + k]]))),
+  NEXT: { known: "s_co3", unk: "s_unk" },
+  ORDER: SAM.map(k => "s_" + k).concat(REA.map(k => "r_" + k), TUBE.map((T, i) => "tube" + (i + 1)), ["rack"]),
+  WORDS: Object.assign({ rack: "rack test tubes" }, Object.fromEntries(TUBE.map((T, i) => ["tube" + (i + 1), "test tube " + (i + 1)])), Object.fromEntries(SAM.map(k => ["s_" + k, sn(k) + " sample"])), Object.fromEntries(REA.map(k => ["r_" + k, SOL[k].name.toLowerCase() + " " + SOL[k].f + " reagent"]))),
+  SEARCH_HINT: "tube, a sample, a reagent",
+  sub(k) { if (k.startsWith("tube")) { const i = +k.slice(4) - 1, x = st.tubes[i]; return (i === st.cur ? "Working tube. " : "") + (x.sample ? "Holds " + sn(x.sample) + (x.t.hist.length > 1 ? " + " + x.t.hist.slice(1).map(q => SOL[q].f).join(" + ") : "") + "." : "Clean."); } if (k === "rack") return "Working tube: " + (st.cur + 1) + "."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: SAM.map(k => ["s_" + k, k === "unk" ? "#c0392b" : "#eef6fb", k === "unk" ? "Unknown X" : "Sodium " + VMX.QA.NAME[k], k === "unk" ? "two anions" : "0.10 M"]).concat(REA.map(k => ["r_" + k, k === "hno3" ? "#c0392b" : "#dff0ff", SOL[k].name, SOL[k].c])), equip: [["rack", "#cfd6da", "Test-tube rack", "six tubes"]], safety: C.safety }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">${C.intro} A choice opens once that test has been carried out on that sample. <span class="tag">Simulated</span></p>
+    <div style="overflow:auto"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Sample</th>${C.TESTS.map((t, n) => `<th scope="col">${"ABBCC"[n]}: ${t[1]}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">From the five results you recorded for unknown X, decide for each anion whether it is present.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${VMX.QA.AN.map(a => `<span><label for="aP_${a}">${VMX.QA.NAME[a][0].toUpperCase() + VMX.QA.NAME[a].slice(1)} (${VMX.QA.F[a]})</label><br><select id="aP_${a}"><option value="">Choose…</option><option value="yes">present</option><option value="no">absent</option></select></span>`).join("")}
+    <button class="btn pri" id="check">Check my conclusions</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+}; }; }
+EXPS.qualan = make("qualan");
+})();
 
 const X = EXPS[EXP]();
 CFG = X.CFG;
