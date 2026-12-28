@@ -1258,6 +1258,93 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Atomic emission spectra and flame tests on the virtual bench (Part 151 / 173; registry gen-13, gen-14, gen-15) ==========
+   A prism spectroscope with a wavelength drum (1 nm divisions) looks at a mercury lamp, a hydrogen discharge tube and
+   a burner flame carrying a salt on a wire loop.
+   DETERMINISTIC, never AI. The model's facts:
+     * Line positions are tabulated wavelengths in air, to 0.1 nm: hydrogen (Balmer) 656.3, 486.1, 434.0, 410.2;
+       mercury 404.7, 435.8, 546.1, 578.0 (the yellow pair seen as one). Flame emission: Li 670.8, Na 589.3,
+       K 766.5, Ca 622.0, Sr 460.7, Ba 553.5 as the brightest feature, each with one fainter one. The calcium,
+       strontium and barium features other than Sr 460.7 and Ba 553.5 are molecular BANDS; their widths and all
+       relative brightnesses here are the model's own.
+     * Each student's drum is out of adjustment by a fixed 1-4 nm, up or down. It is found from the mercury green
+       line (546.1 nm) and applies to every other reading. Readings carry ±0.05 nm of setting scatter.
+     * A wire loop that is not cleaned carries the previous salt: its brightest line appears at half brightness.
+   Balmer: 1/λ = R (1/2² − 1/n²). In air, the tabulated lines give R close to 1.097 × 10⁷ per metre. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VSP = { H: [656.3, 486.1, 434.0, 410.2], HG: [578.0, 546.1, 435.8, 404.7], REF: 546.1, RH: 1.0968e7, HP: 6.62607e-34, C: 2.99792e8, LO: 380, HI: 780,
+    FL: { li: { name: "Lithium", f: "LiCl", col: "crimson red", lines: [[670.8, 1, 0], [610.4, .25, 0]] }, na: { name: "Sodium", f: "NaCl", col: "strong yellow", lines: [[589.3, 1, 0]] }, k: { name: "Potassium", f: "KCl", col: "pale lilac", lines: [[766.5, 1, 0], [404.4, .2, 0]] },
+      ca: { name: "Calcium", f: "CaCl₂", col: "orange-red", lines: [[622.0, 1, 1], [554.0, .4, 1]] }, sr: { name: "Strontium", f: "SrCl₂", col: "scarlet red", lines: [[460.7, 1, 0], [606.0, .6, 1]] }, ba: { name: "Barium", f: "BaCl₂", col: "pale green", lines: [[553.5, 1, 0], [524.0, .4, 1]] } },
+    KEYS: ["li", "na", "k", "ca", "sr", "ba"], UNK: ["li", "k", "ca", "sr", "ba"] };
+  function vspSetup(seed) { const r = rngOf("emis|" + seed), sign = r() < 0.5 ? -1 : 1; return { seed, offset: rnd(sign * (1 + 3 * r()), 1), unk: VSP.UNK[Math.floor(r() * VSP.UNK.length) % VSP.UNK.length] }; }
+  /* What is seen. src = { type: "lamp", k: "h" | "hg" } or { type: "flame", k: salt key or "unk", carry: salt key or null }. Sorted from the red end. */
+  function vspLines(S, src) { if (!src) return []; let L;
+    if (src.type === "lamp") L = (src.k === "h" ? VSP.H : VSP.HG).map((nm, i) => ({ nm, w: src.k === "h" ? [1, .7, .45, .3][i] : [.8, 1, .8, .5][i], band: 0 }));
+    else { const k = src.k === "unk" ? S.unk : src.k; L = VSP.FL[k].lines.map(([nm, w, band]) => ({ nm, w, band })); if (src.carry && src.carry !== k) { const c = VSP.FL[src.carry].lines[0]; L.push({ nm: c[0], w: .5, band: c[2], carried: true }); } }
+    return L.map(l => Object.assign(l, { scale: rnd(l.nm + S.offset, 2) })).sort((a, b) => b.nm - a.nm); }
+  function vspDrum(S, scale, n) { return rnd(scale + (rngOf("emisd|" + S.seed + "|" + n)() - 0.5) * 0.1, 2); }          // where the drum really stands when the crosshair is set on a line
+  function vspPrincipal(nm) { return VSP.KEYS.reduce((a, k) => Math.abs(VSP.FL[k].lines[0][0] - nm) < Math.abs(VSP.FL[a].lines[0][0] - nm) ? k : a); }
+  /* From the student's OWN readings. d = { hg, h: [red, blue-green, blue, violet], unk } (drum readings, nm). */
+  function vspOwn(d) { const o = {}; if (!isFinite(d.hg)) return null; o.c = VSP.REF - d.hg; o.h = (d.h || []).map(x => isFinite(x) ? x + o.c : NaN);
+    if (isFinite(o.h[0])) o.r = 1 / (o.h[0] * 1e-9 * (1 / 4 - 1 / 9)) / 1e7;                                            // × 10⁷ per metre, from the red line (n = 3)
+    if (isFinite(o.h[1])) o.e = VSP.HP * VSP.C / (o.h[1] * 1e-9) / 1e-19;                                                 // × 10⁻¹⁹ J, photon of the blue-green line
+    if (isFinite(o.h[3])) { const x = 1 / 4 - 1 / (o.h[3] * 1e-9 * VSP.RH); o.nx = x > 0 ? Math.sqrt(1 / x) : NaN; o.n = Math.round(o.nx); }
+    if (isFinite(d.unk)) { o.lam = d.unk + o.c; o.id = vspPrincipal(o.lam); o.miss = Math.abs(VSP.FL[o.id].lines[0][0] - o.lam); } return o; }
+  function vspGrade(d, ans) { const o = vspOwn(d); if (!o) return { ok: false, reason: "Record the mercury green line first: it gives the correction for every other reading." };
+    const parts = {}, hint = {}, need = [], rel = (a, b, t) => isFinite(a) && Math.abs(a - b) <= t * Math.abs(b);
+    parts.c = isFinite(ans.c) && Math.abs(ans.c - o.c) <= 0.15; if (!parts.c && isFinite(ans.c) && Math.abs(ans.c + o.c) <= 0.15 && Math.abs(o.c) > 0.15) hint.c = "Check the sign: correction = true wavelength − drum reading = 546.1 − your reading.";
+    if (o.r != null) { parts.r = rel(ans.r, o.r, 0.0008); const raw = 1 / (d.h[0] * 1e-9 * 5 / 36) / 1e7; if (!parts.r) hint.r = rel(ans.r, raw, 0.0008) ? "Add your correction to the drum reading before using it." : rel(ans.r, o.r * 1e7, 0.0008) ? "Give it in units of 10⁷ per metre (about 1.1)." : rel(ans.r, 1 / (o.h[0] * 1e-9 * (1 / 4 - 1 / 16)) / 1e7, 0.0008) ? "The red line is the n = 3 → 2 transition: use 1/2² − 1/3²." : ""; } else need.push("the hydrogen red line");
+    if (o.e != null) { parts.e = rel(ans.e, o.e, 0.002); if (!parts.e) hint.e = isFinite(o.h[0]) && rel(ans.e, VSP.HP * VSP.C / (o.h[0] * 1e-9) / 1e-19, 0.002) ? "That is the red line's photon. The question asks for the blue-green line (second from the red end)." : rel(ans.e, o.e * 1e-19, 0.002) || rel(ans.e, o.e / 1e9, 0.002) ? "Give it in units of 10⁻¹⁹ J, with the wavelength in metres (1 nm = 10⁻⁹ m)." : ""; } else need.push("the hydrogen blue-green line");
+    if (o.n != null) { parts.n = isFinite(o.n) && ans.n === o.n; if (!parts.n && ans.n === 2) hint.n = "2 is the LOWER level of every Balmer line. The question asks for the upper level."; } else need.push("the hydrogen violet line");
+    if (o.lam != null) { parts.lam = isFinite(ans.lam) && Math.abs(ans.lam - o.lam) <= 0.15; if (!parts.lam && isFinite(ans.lam) && Math.abs(ans.lam - d.unk) <= 0.15) hint.lam = "Add your correction to the drum reading."; parts.id = ans.id === o.id; } else need.push("the unknown's brightest line");
+    if (!(d.h || []).slice(0, 4).every(isFinite) || (d.h || []).length < 4) { if (!need.length) need.push("all four hydrogen lines"); }
+    return { ok: !need.length && ["c", "r", "e", "n", "lam", "id"].every(k => parts[k]), parts, hint, own: o, need }; }
+  const API = { VSP, vspSetup, vspLines, vspDrum, vspPrincipal, vspOwn, vspGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* ========== Viscosity, surface tension and intermolecular forces on the virtual bench (Part 151 / 173; registry gen-18, gen-19, gen-20) ==========
+   Four liquids at 25.0 °C: hexane, ethanol, water and ethylene glycol. An Ostwald viscometer in a water bath, with
+   light gates at its two marks, times the flow; a glass capillary on a millimetre scale shows the capillary rise.
+   DETERMINISTIC, never AI. The model's facts (tabulated near 25 °C):
+       liquid            viscosity mPa·s   density g/mL   surface tension mN/m
+       hexane            0.300             0.655          17.9
+       ethanol           1.074             0.785          22.0
+       water             0.890             0.997          72.0
+       ethylene glycol   16.1              1.110          47.3
+     * Viscometer: flow time ∝ viscosity ÷ density, so η = η(water) × (ρ t) ÷ (ρ(water) t(water)). Each student's
+       viscometer gives water 60-80 s. Scatter ±0.3 %; timer 0.01 s.
+     * Capillary rise: h = 2γ ÷ (ρ g r), g = 9.81 m/s², the liquid wetting clean glass completely (contact angle 0).
+       Each student's capillary has a radius of 0.25-0.35 mm, found from water. Reading scatter ±0.1 mm.
+     * A capillary that was NOT first wetted (liquid drawn up and allowed to fall back) shows only 85 % of the rise.
+       That factor is the model's own number, is explained after the check and is never graded. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VV = { G: 9.81, DRY: 0.85, KEYS: ["water", "hex", "eth", "eg"], LQ: { water: { name: "Water", f: "H₂O", eta: 0.890, rho: 0.997, gam: 72.0 }, hex: { name: "Hexane", f: "C₆H₁₄", eta: 0.300, rho: 0.655, gam: 17.9 }, eth: { name: "Ethanol", f: "C₂H₅OH", eta: 1.074, rho: 0.785, gam: 22.0 }, eg: { name: "Ethylene glycol", f: "HOCH₂CH₂OH", eta: 16.1, rho: 1.110, gam: 47.3 } } };
+  function vvSetup(seed) { const r = rngOf("imf|" + seed); return { seed, tw: rnd(60 + 20 * r(), 2), r: rnd(0.25 + 0.10 * r(), 4) }; }                 // s for water; capillary radius in mm
+  function vvFlow(S, k) { const L = VV.LQ[k], W = VV.LQ.water; return S.tw * (L.eta / L.rho) / (W.eta / W.rho); }                                   // s, no scatter
+  function vvTime(S, k, n) { return rnd(vvFlow(S, k) * (1 + (rngOf("imft|" + S.seed + "|" + n)() - 0.5) * 0.006), 2); }
+  function vvRise(S, k, wetted) { const L = VV.LQ[k]; return 2 * (L.gam / 1000) / (L.rho * 1000 * VV.G * (S.r / 1000)) * 1000 * (wetted ? 1 : VV.DRY); } // mm
+  function vvHeight(S, k, wetted, n) { return rnd(vvRise(S, k, wetted) + (rngOf("imfh|" + S.seed + "|" + n)() - 0.5) * 0.2, 2); }
+  /* From the student's OWN readings. d = { t: { water, hex, eth, eg } (s), h: { ... } (mm) }. */
+  function vvOwn(d) { const W = VV.LQ.water, o = { eta: {}, gam: {} }, tw = d.t && d.t.water, hw = d.h && d.h.water;
+    if (tw > 0) for (const k of ["hex", "eth", "eg"]) if (d.t[k] > 0) o.eta[k] = W.eta * (VV.LQ[k].rho * d.t[k]) / (W.rho * tw);
+    if (hw > 0) { o.r = 2 * (W.gam / 1000) / (W.rho * 1000 * VV.G * (hw / 1000)) * 1000; for (const k of ["hex", "eth", "eg"]) if (d.h[k] > 0) o.gam[k] = W.gam * (VV.LQ[k].rho * d.h[k]) / (W.rho * hw); } return o; }
+  function vvGrade(d, ans) { const o = vvOwn(d), W = VV.LQ.water, near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.02 * Math.abs(b), parts = { eta: {}, gam: {} }, hint = { eta: {}, gam: {} }, need = [];
+    if (!(d.t && d.t.water > 0)) need.push("the flow time of water"); if (!(d.h && d.h.water > 0)) need.push("the capillary rise of water");
+    for (const k of ["hex", "eth", "eg"]) { const L = VV.LQ[k];
+      if (o.eta[k] != null) { parts.eta[k] = near(ans.eta[k], o.eta[k]); if (!parts.eta[k]) hint.eta[k] = near(ans.eta[k], W.eta * d.t[k] / d.t.water) ? "Include the densities: η = 0.890 × (ρ × t) ÷ (0.997 × t of water)." : near(ans.eta[k], d.t[k] / d.t.water) ? "That is the ratio of the times. Multiply by the density ratio and by the viscosity of water, 0.890 mPa·s." : ""; } else if (d.t && d.t.water > 0) need.push("the flow time of " + L.name.toLowerCase());
+      if (o.gam[k] != null) { parts.gam[k] = near(ans.gam[k], o.gam[k]); if (!parts.gam[k]) hint.gam[k] = near(ans.gam[k], W.gam * d.h[k] / d.h.water) ? "Include the densities: γ = 72.0 × (ρ × h) ÷ (0.997 × h of water)." : near(ans.gam[k], o.gam[k] / 1000) ? "Give it in mN/m (water is 72.0 mN/m)." : ""; } else if (d.h && d.h.water > 0) need.push("the capillary rise of " + L.name.toLowerCase()); }
+    if (o.r != null) { parts.r = near(ans.r, o.r); if (!parts.r) hint.r = near(ans.r, o.r / 1000) ? "That is in metres. Give the radius in millimetres." : near(ans.r, 2 * o.r) ? "That is the diameter. r = 2γ ÷ (ρ g h)." : near(ans.r, o.r / 2) ? "Don't forget the factor 2: r = 2γ ÷ (ρ g h)." : ""; }
+    const all = ["hex", "eth", "eg"].every(k => parts.eta[k] && parts.gam[k]);
+    return { ok: !need.length && all && !!parts.r, parts, hint, own: o, need }; }
+  const API = { VV, vvSetup, vvFlow, vvTime, vvRise, vvHeight, vvOwn, vvGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1793,7 +1880,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -5978,6 +6065,213 @@ return {
     <span><label for="ansM">Molar mass of the unknown (g/mol)</label><br><input id="ansM" inputmode="decimal" style="width:110px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { if (st.run && now() - st.run.t0 >= st.run.T) finish(); place(); td.set((st.run ? Math.min(st.run.T, now() - st.run.t0) : st.timer == null ? 0 : st.timer).toFixed(2), "s"); },
+};
+};
+
+// ---------- Experiment 39: atomic emission spectra and flame tests (shared/vlemis.js, gated by tools/verify_vlemis.js; used unchanged here:
+// this file is the bench, not the science). A prism spectroscope with a wavelength drum, a lamp housing with mercury and hydrogen tubes,
+// a burner, a wire loop, cleaning acid and seven salts (six labelled, one unknown). The student sets the crosshair and reads the drum.
+EXPS.emis = function () {
+const CFG0 = { title: "Atomic Emission Spectra and Flame Tests", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_emis") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|emis", S = vspSetup(SEED), FL = VSP.FL, SALTS = VSP.KEYS.concat(["unk"]), HN = ["red", "blue-green", "blue", "violet"];
+const st = { src: null, lit: false, wire: { clean: true, last: null }, cross: 0, nSet: 0, pos: null, rec: { hg: "", h: ["", "", "", ""], unk: "" }, hgLine: null, unkCarry: null };
+const STEPS0 = [
+  ["cal", "Calibrate: put the mercury tube in the lamp, set the crosshair on the GREEN line (second from the red end) and record the drum reading. Its true wavelength is 546.1 nm."],
+  ["h", "Hydrogen: change to the hydrogen tube and record the drum reading of each of its four lines."],
+  ["unk", "Unknown salt: light the burner, clean the wire loop, hold the unknown in the flame and record its brightest line."],
+  ["calc", "Correct your readings, then find the Rydberg constant, a photon energy, the upper level of the violet line and the metal in the unknown."]];
+// ---------- bench
+const scope = new THREE.Group(); scope.position.set(.02, TOP, .02); scene.add(scope); scope.name = "scope";
+cyl(.05, .06, .012, M.dark, 0, .006, 0, scope); cyl(.008, .008, .16, M.steel, 0, .09, 0, scope); cyl(.045, .045, .03, M.dark, 0, .18, 0, scope, 24);
+{ const a = cyl(.016, .016, .2, M.dark, 0, .18, .12, scope, 16); a.rotation.x = Math.PI / 2; const b = cyl(.016, .013, .2, M.dark, 0, .18, -.12, scope, 16); b.rotation.x = Math.PI / 2; const dr = cyl(.022, .022, .014, M.steel, .05, .18, .03, scope, 20); dr.rotation.z = Math.PI / 2; }
+const lamp = new THREE.Group(); lamp.position.set(-.16, TOP, -.3); scene.add(lamp); lamp.name = "lamp"; box(.12, .05, .1, M.dark, 0, .025, 0, lamp); box(.03, .3, .03, M.dark, -.045, .2, 0, lamp);
+const glowM = new THREE.MeshBasicMaterial({ color: 0x556070 }); cyl(.006, .006, .22, glowM, 0, .19, 0, lamp, 10); cyl(.012, .012, .03, M.steel, 0, .065, 0, lamp); cyl(.012, .012, .03, M.steel, 0, .315, 0, lamp);
+const burner = new THREE.Group(); burner.position.set(.2, TOP, -.3); scene.add(burner); burner.name = "burner"; cyl(.04, .045, .012, M.dark, 0, .006, 0, burner); cyl(.01, .01, .1, M.steel, 0, .06, 0, burner);
+const flameM = new THREE.MeshBasicMaterial({ color: 0x4a7dff, transparent: true, opacity: .75 }), flame = cyl(.001, .014, .07, flameM, 0, .145, 0, burner, 12); flame.visible = false; flame.castShadow = false;
+const acid = new THREE.Group(); acid.position.set(.36, TOP, -.12); scene.add(acid); acid.name = "acid"; { const b = cyl(.025, .025, .05, M.glass, 0, .025, 0, acid, 20, true); b.castShadow = false; cyl(.023, .023, .02, liqMat(0xeaf4fb, .5), 0, .012, 0, acid, 20).castShadow = false; cyl(.001, .001, .12, M.steel, .01, .07, 0, acid).rotation.z = .3; }
+const TUBE = { hg: bottle(-.42, -.3, "tube_hg", [["Mercury", 44, true], ["Hg tube", 44, true, "#0E2841"], ["spectrum tube", 30, true]], M.steel, null, .2), h: bottle(-.31, -.3, "tube_h", [["Hydrogen", 44, true], ["H₂ tube", 44, true, "#0E2841"], ["spectrum tube", 30, true]], M.red, null, .2) };
+const JAR = {}; SALTS.forEach((k, i) => { JAR[k] = bottle(.36 + .1 * i, -.32, "salt_" + k, k === "unk" ? [["Unknown", 44, true], ["salt X", 46, true, "#0E2841"], ["a chloride", 30, true]] : [[FL[k].name, 40, true], [FL[k].f, 46, true, "#0E2841"], ["chloride", 30, true]], k === "unk" ? M.red : M.white, null, .07); });
+const GLOW = { h: 0xff6fa8, hg: 0x9fd8ff }, FCOL = { li: 0xd81b3a, na: 0xffc21a, k: 0xb58cff, ca: 0xff6a2a, sr: 0xff2a2a, ba: 0x9be36a };
+// ---------- state
+function lines() { return vspLines(S, st.src); }
+function place() { glowM.color.set(st.src && st.src.type === "lamp" ? GLOW[st.src.k] : 0x556070); flame.visible = st.lit; const f = st.src && st.src.type === "flame" ? (st.src.k === "unk" ? S.unk : st.src.k) : null; flameM.color.set(f ? FCOL[f] : 0x4a7dff); }
+function setCross(i) { const L = lines(); if (!L.length) { st.pos = null; return; } st.cross = Math.max(0, Math.min(L.length - 1, i)); st.pos = vspDrum(S, L[st.cross].scale, ++st.nSet); }
+function newSrc(src) { st.src = src; setCross(0); place(); }
+function rgb(nm) { let r = 0, g = 0, b = 0; if (nm < 440) { r = (440 - nm) / 60; b = 1; } else if (nm < 490) { g = (nm - 440) / 50; b = 1; } else if (nm < 510) { g = 1; b = (510 - nm) / 20; } else if (nm < 580) { r = (nm - 510) / 70; g = 1; } else if (nm < 645) { r = 1; g = (645 - nm) / 65; } else r = 1;
+  const f = nm < 420 ? .35 + .65 * (nm - 380) / 40 : nm > 700 ? .35 + .65 * (780 - nm) / 80 : 1; return "rgb(" + [r, g, b].map(x => Math.round(255 * Math.min(1, Math.max(0, x)) * f)).join(",") + ")"; }
+function drawView(c) { const g = c.getContext("2d"), W = c.width, H = c.height, L = lines(), X = s => 12 + (s - VSP.LO) / (VSP.HI - VSP.LO) * (W - 24), h1 = Math.round(H * .42);
+  g.fillStyle = "#dfe6ea"; g.fillRect(0, 0, W, H); g.fillStyle = "#05070a"; g.fillRect(8, 8, W - 16, h1);
+  L.forEach(l => { g.globalAlpha = .35 + .65 * l.w; g.fillStyle = rgb(l.nm); const w = l.band ? 9 : 2.5; g.fillRect(X(l.scale) - w / 2, 14, w, h1 - 12); }); g.globalAlpha = 1;
+  if (st.pos != null) { g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(st.pos), 8); g.lineTo(X(st.pos), 8 + h1); g.stroke(); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(X(st.pos) - 5, 8); g.lineTo(X(st.pos) + 5, 8); g.lineTo(X(st.pos), 16); g.fill(); }
+  g.fillStyle = "#0E2841"; g.font = "12px sans-serif"; g.textAlign = "left"; g.fillText(L.length ? "Crosshair on feature " + (st.cross + 1) + " of " + L.length + " from the red end: " + (L[st.cross].band ? "a broad band" : "a sharp line") : "Eyepiece: dark. No source is lit.", 12, h1 + 26);
+  g.textAlign = "right"; g.fillText("violet", 60, h1 + 42); g.textAlign = "left"; g.fillText("← shorter wavelength", 66, h1 + 42); g.textAlign = "right"; g.fillText("longer wavelength →  red", W - 12, h1 + 42);
+  // wavelength drum: 1 nm divisions slide under a fixed index mark
+  const y0 = h1 + 56, hh = H - y0 - 26, cx = W / 2, px = 26; g.fillStyle = "#f6f8f9"; g.fillRect(8, y0, W - 16, hh); g.strokeStyle = "#0E2841"; g.strokeRect(8.5, y0 + .5, W - 17, hh - 1);
+  if (st.pos != null) { g.save(); g.beginPath(); g.rect(9, y0 + 1, W - 18, hh - 2); g.clip(); g.fillStyle = "#0E2841"; g.textAlign = "center"; g.font = "13px sans-serif";
+    for (let v = Math.floor(st.pos - 9); v <= st.pos + 9; v++) { const x = cx + (v - st.pos) * px, big = v % 5 === 0; g.fillRect(x - .5, y0 + hh - (big ? 30 : 18), 1, big ? 30 : 18); if (big) g.fillText(String(v), x, y0 + hh - 36); } g.restore(); }
+  g.fillStyle = "#c0392b"; g.fillRect(cx - 1, y0, 2, hh); g.fillStyle = "#0E2841"; g.font = "12px sans-serif"; g.textAlign = "center"; g.fillText("Drum (nm): read at the red mark, estimate tenths", W / 2, H - 8); }
+// ---------- actions
+function tube(k) { if (!PPE.on) return need(); handTo(handL, wp(lamp, .2), { dur: .5, hold: .8, done: () => { newSrc({ type: "lamp", k }); log("Switched the lamp supply off, fitted the " + (k === "h" ? "hydrogen" : "mercury") + " tube, closed the shield and switched on. The tube glows " + (k === "h" ? "pink" : "pale blue") + ". Turned the spectroscope's slit toward it."); focus("scope"); } }); }
+function lampOff() { if (st.src && st.src.type === "lamp") { newSrc(null); log("Switched the lamp supply off."); toast("Lamp off."); } else toast("The lamp is already off."); }
+function light() { if (!PPE.on) return need(); if (st.lit) return toast("The burner is already lit."); handTo(handR, wp(burner, .1), { dur: .4, hold: .6, done: () => { st.lit = true; place(); log("Lit the burner and adjusted it to a blue, non-luminous flame."); } }); }
+function clean() { if (!PPE.on) return need(); if (!st.lit) return toast("Light the burner first: the wire is cleaned by dipping it in acid and heating it.", "bad"); handTo(handR, wp(acid, .1), { dur: .4, hold: .8, done: () => { st.wire = { clean: true, last: null }; if (st.src && st.src.type === "flame") newSrc(null); log("Dipped the wire loop in hydrochloric acid and held it in the flame; repeated until the flame showed no colour."); toast("The wire gives no colour: it is clean."); } }); }
+function salt(k) { if (!PPE.on) return need(); if (!st.lit) return toast("Light the burner first.", "bad");
+  handTo(handR, wp(burner, .16), { dur: .5, hold: .8, done: () => { const real = k === "unk" ? S.unk : k, carry = !st.wire.clean && st.wire.last && st.wire.last !== real ? st.wire.last : null; st.wire = { clean: false, last: real }; newSrc({ type: "flame", k, carry });
+    log("Picked up a little of " + (k === "unk" ? "the unknown salt" : FL[k].name.toLowerCase() + " chloride") + " on the wire loop and held it in the edge of the flame, with the spectroscope's slit on the flame. Flame colour: " + FL[real].col + (carry ? ", mixed with the colour of the previous salt" : "") + "."); toast("The flame is " + FL[real].col + (carry ? ", with a trace of another colour." : ".")); focus("scope"); } }); }
+function look() { const L = lines(), s = st.src, dest = !s || !L.length ? null : s.type === "lamp" ? s.k : s.k === "unk" ? "unk" : null;
+  openReading({ title: "Look through the spectroscope", note: !L.length ? "Nothing is lit in front of the slit." : dest === "hg" ? "Mercury lamp. Set the crosshair on the GREEN line (true wavelength 546.1 nm); the drum reading is filed as your calibration." : dest === "h" ? "Hydrogen tube. Each reading is filed by where the crosshair is: line 1 is the red one, line 4 the violet one." : dest === "unk" ? "Unknown salt in the flame. Set the crosshair on its brightest feature; the reading is filed as the unknown's line." : "A labelled salt, for comparison with the table in your notebook. Nothing is filed.",
+    label: "Drum reading (nm)", example: "548.6", dec: 1, decMsg: "Read the drum to 0.1 nm, estimating between the 1 nm marks (e.g. 548.6).", draw: drawView,
+    extra: L.length > 1 ? [["◀ Next feature toward violet", () => setCross(st.cross + 1)], ["Next feature toward red ▶", () => setCross(st.cross - 1)]] : [],
+    record: dest ? v => { const t = v.toFixed(1), l = lines()[st.cross];
+      if (dest === "hg") { st.rec.hg = t; st.hgLine = l.nm; mark("cal"); log("Recorded the mercury calibration reading: " + t + " nm on the drum (student reading)."); }
+      else if (dest === "h") { st.rec.h[st.cross] = t; if (st.rec.h.every(x => x !== "")) mark("h"); log("Recorded hydrogen line " + (st.cross + 1) + " (" + HN[st.cross] + "): " + t + " nm on the drum (student reading)."); toast("Filed as hydrogen line " + (st.cross + 1) + " (" + HN[st.cross] + ")."); }
+      else { st.rec.unk = t; st.unkCarry = l.carried ? "line" : s.carry ? "present" : null; mark("unk"); log("Recorded the unknown's line: " + t + " nm on the drum (student reading)."); } drawTable(); } : null }); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const cell = (k, i, lab) => `<td><input data-k="${k}" data-i="${i}" aria-label="${lab} drum reading" value="${i < 0 ? st.rec[k] : st.rec[k][i]}" inputmode="decimal"></td>`;
+  tb.innerHTML = `<tr><th scope="row">Mercury, green line (true 546.1 nm)</th>${cell("hg", -1, "Mercury green line")}</tr>` + HN.map((n, i) => `<tr><th scope="row">Hydrogen, line ${i + 1} (${n})</th>${cell("h", i, "Hydrogen line " + (i + 1))}</tr>`).join("") + `<tr><th scope="row">Unknown salt, brightest feature</th>${cell("unk", -1, "Unknown")}</tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { const k = e.target.dataset.k, j = +e.target.dataset.i; if (j < 0) st.rec[k] = num(e.target.value); else st.rec[k][j] = num(e.target.value); saved(); }); }
+function data() { const n = x => x === "" ? NaN : Number(x); return { hg: n(st.rec.hg), h: st.rec.h.map(n), unk: n(st.rec.unk) }; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { c: val("#ansC"), r: val("#ansR"), e: val("#ansE"), n: val("#ansN"), lam: val("#ansL"), id: $("#ansId").value }, g = vspGrade(data(), ans), o = g.own, out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, has, show, miss) => out.push(!has ? "• " + name + ": " + miss + " is not recorded yet." : (k === "id" ? !ans.id : !isFinite(ans[k])) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (" + show + "). " + (g.hint[k] || ""));
+  row("c", "Correction", true, "about " + o.c.toFixed(1) + " nm"); row("r", "Rydberg constant", o.r != null, o.r != null && "about " + o.r.toFixed(4) + " × 10⁷ per metre", "the hydrogen red line");
+  row("e", "Photon energy of the blue-green line", o.e != null, o.e != null && "about " + o.e.toFixed(3) + " × 10⁻¹⁹ J", "the hydrogen blue-green line"); row("n", "Upper level of the violet line", o.n != null, o.n != null && "your corrected wavelength gives n = " + (isFinite(o.nx) ? o.nx.toFixed(2) : "no real value"), "the hydrogen violet line");
+  row("lam", "Corrected wavelength of the unknown", o.lam != null, o.lam != null && "about " + o.lam.toFixed(1) + " nm", "the unknown's line"); row("id", "Metal in the unknown", o.lam != null, o.lam != null && "the tabulated brightest feature nearest " + o.lam.toFixed(1) + " nm belongs to " + FL[o.id].name.toLowerCase(), "the unknown's line");
+  if (g.need.length && !out.some(x => x.startsWith("•"))) out.push("• Still to record: " + g.need.join(", ") + ".");
+  if (g.ok) { out.push("The accepted Rydberg constant for hydrogen is 1.0968 × 10⁷ per metre; yours is " + (o.r >= 1.0968 ? "high" : "low") + " by " + Math.abs((o.r - 1.0968) / 1.0968 * 100).toFixed(2) + "% (wavelengths measured in air give a slightly larger value). The salt in your bottle is " + FL[S.unk].name.toLowerCase() + " chloride" + (o.id === S.unk ? ", as you found" : ", not " + FL[o.id].name.toLowerCase()) + " — graded separately.");
+    if (st.hgLine != null && st.hgLine !== VSP.REF) out.push("Your calibration reading was taken with the crosshair on the mercury line at " + st.hgLine.toFixed(1) + " nm, not the green line at 546.1 nm, so your correction is far too large and every corrected wavelength is wrong by the same amount.");
+    else if (Math.abs(o.c) > 6) out.push("A correction larger than 6 nm is unusual for this instrument: check which mercury line you read.");
+    if (st.unkCarry === "line") out.push("The line you recorded for the unknown came from the salt left on the wire from the test before, not from the unknown. Clean the wire until the flame shows no colour before every test."); else if (st.unkCarry) out.push("The wire was not cleaned before the unknown, so the previous salt's line was in the flame too. You read the unknown's own line, but clean the wire before every test.");
+    if (o.lam != null && o.miss > 3) out.push("Your corrected wavelength is " + o.miss.toFixed(1) + " nm from the nearest tabulated feature; an identification that far off is weak."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const saltAct = k => () => [["Hold a little in the flame on the wire loop", () => salt(k)], ["Information", () => info(k === "unk" ? "An unknown chloride. Its metal is one of lithium, sodium, potassium, calcium, strontium or barium." : FL[k].name + " chloride, " + FL[k].f + ". Flame colour: " + FL[k].col + "." + (k === "ba" ? " Barium compounds are toxic: wash your hands." : ""))]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, lines, pos: () => st.pos },
+  FOCI: { bench: { p: [.1, 1.55, 1.1], t: [.1, 1.05, -.1] }, scope: { p: [.06, 1.4, .55], t: [.02, 1.15, -.05] }, lamp: { p: [-.16, 1.35, .35], t: [-.16, 1.15, -.3] }, burner: { p: [.22, 1.3, .3], t: [.2, 1.1, -.3] } },
+  ACTIONS: Object.assign({
+    tube_hg: () => [["Fit this tube in the lamp and switch on", () => tube("hg")], ["Information", () => info("Mercury spectrum tube: calibration lines at 404.7, 435.8, 546.1 (green) and 578.0 nm. It also emits ultraviolet: the lamp housing's shield stays closed.")]],
+    tube_h: () => [["Fit this tube in the lamp and switch on", () => tube("h")], ["Information", () => info("Hydrogen spectrum tube. Its four visible lines are the Balmer series: electrons falling to n = 2 from n = 3 (red), 4, 5 and 6 (violet).")]],
+    lamp: () => [["Switch the lamp off", lampOff], ["Information", () => info("Spectrum-tube power supply, several thousand volts. Switch it off before changing a tube and never touch the tube ends. Tubes get hot.")]],
+    scope: () => [["Look through the spectroscope", look], ["Look closely", () => focus("scope")], ["Information", () => info("Prism spectroscope. Turning the drum moves the crosshair across the spectrum; the drum reads the wavelength in nanometres, but it is slightly out of adjustment, which is why it is calibrated against a known mercury line.")]],
+    burner: () => [["Light the burner", light], ["Look closely", () => focus("burner")]],
+    acid: () => [["Clean the wire loop (acid, then flame)", clean], ["Information", () => info("Hydrochloric acid, 6 M, for cleaning the nichrome wire loop. Corrosive.")]],
+  }, Object.fromEntries(SALTS.map(k => ["salt_" + k, saltAct(k)]))),
+  NAMES: Object.assign({ tube_hg: "Mercury spectrum tube", tube_h: "Hydrogen spectrum tube", lamp: "Spectrum-tube lamp", scope: "Spectroscope", burner: "Burner", acid: "Hydrochloric acid and wire loop" }, Object.fromEntries(SALTS.map(k => ["salt_" + k, k === "unk" ? "Unknown salt X" : FL[k].name + " chloride"]))),
+  PICK: Object.assign({ tube_hg: TUBE.hg, tube_h: TUBE.h, lamp, scope, burner, acid }, Object.fromEntries(SALTS.map(k => ["salt_" + k, JAR[k]]))),
+  NEXT: { cal: "tube_hg", h: "tube_h", unk: "salt_unk" },
+  ORDER: ["tube_hg", "tube_h", "lamp", "scope", "burner", "acid"].concat(SALTS.map(k => "salt_" + k)),
+  WORDS: Object.assign({ tube_hg: "mercury hg tube calibration", tube_h: "hydrogen h2 tube balmer", lamp: "lamp power supply discharge", scope: "spectroscope spectrum wavelength drum crosshair", burner: "burner flame light", acid: "hydrochloric acid hcl wire loop clean" }, Object.fromEntries(SALTS.map(k => ["salt_" + k, k === "unk" ? "unknown salt x" : FL[k].name.toLowerCase() + " chloride salt " + FL[k].f.toLowerCase()]))),
+  SEARCH_HINT: "spectroscope, lamp, burner",
+  sub(k) { const s = st.src; if (k === "scope") return !s ? "Nothing lit in front of the slit." : s.type === "lamp" ? "Pointed at the " + (s.k === "h" ? "hydrogen" : "mercury") + " tube." : "Pointed at the flame."; if (k === "lamp") return s && s.type === "lamp" ? (s.k === "h" ? "Hydrogen" : "Mercury") + " tube, on." : "Off."; if (k === "burner") return !st.lit ? "Not lit." : s && s.type === "flame" ? "Flame colour: " + FL[s.k === "unk" ? S.unk : s.k].col + "." : "Blue flame, no colour."; if (k === "acid") return st.wire.clean ? "Wire loop clean." : "Wire loop has salt on it."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: SALTS.map(k => ["salt_" + k, k === "unk" ? "#c0392b" : "#f6f6f2", k === "unk" ? "Unknown salt X" : FL[k].name + " chloride", k === "unk" ? "identify its metal" : FL[k].f]).concat([["acid", "#dff0ff", "Hydrochloric acid 6 M", "wire cleaning, corrosive"]]),
+    equip: [["scope", "#39424a", "Spectroscope", "drum, 1 nm divisions"], ["lamp", "#39424a", "Spectrum-tube lamp", "high voltage"], ["tube_hg", "#aab4bc", "Mercury tube", "calibration"], ["tube_h", "#c0392b", "Hydrogen tube", "Balmer lines"], ["burner", "#4a7dff", "Burner", "blue flame"]],
+    safety: "Goggles and gloves are required. The spectrum-tube supply is high voltage: switch it off before changing a tube. The mercury tube emits ultraviolet light: keep the shield closed and do not stare at it. Tie back hair and loose sleeves near the burner. 6 M hydrochloric acid is corrosive. Barium compounds are toxic. Wash your hands when you finish." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Drum readings, as you read them (uncorrected). Brightest flame features, tabulated: lithium 670.8 nm, sodium 589.3, potassium 766.5, calcium 622.0 (a band), strontium 460.7, barium 553.5. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Source and line</th><th scope="col">Drum reading (nm)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Correction = 546.1 − your mercury reading; add it to every other reading. Balmer: 1/λ = R (1/2² − 1/n²), with λ in metres; the red line is n = 3. Photon energy E = hc/λ, h = 6.626 × 10⁻³⁴ J·s, c = 2.998 × 10⁸ m/s. For the violet line use R = 1.0968 × 10⁷ per metre and solve for n.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansC">Correction (nm, with its sign)</label><br><input id="ansC" inputmode="decimal" style="width:100px"></span><span><label for="ansR">R from the red line (× 10⁷ per metre)</label><br><input id="ansR" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansE">Photon energy, blue-green line (× 10⁻¹⁹ J)</label><br><input id="ansE" inputmode="decimal" style="width:110px"></span><span><label for="ansN">Upper level n of the violet line</label><br><input id="ansN" inputmode="numeric" style="width:80px"></span>
+    <span><label for="ansL">Unknown: corrected wavelength (nm)</label><br><input id="ansL" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansId">Metal in the unknown</label><br><select id="ansId"><option value="">Choose…</option>${VSP.KEYS.map(k => `<option value="${k}">${FL[k].name}</option>`).join("")}</select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 40: viscosity, surface tension and intermolecular forces (shared/vlimf.js, gated by tools/verify_vlimf.js; used
+// unchanged here: this file is the bench, not the science). An Ostwald viscometer in a 25.0 °C bath with light gates and a 0.01 s timer,
+// a glass capillary on a millimetre scale, and four liquids. The student fills, releases, wets the capillary and reads both instruments.
+EXPS.imf = function () {
+const CFG0 = { title: "Viscosity, Surface Tension and Intermolecular Forces", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_imf") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|imf", S = vvSetup(SEED), KEYS = VV.KEYS, LQ = VV.LQ, low = k => LQ[k].name.toLowerCase(), COL = { water: 0xdcefff, hex: 0xf2f2ea, eth: 0xeaf6ee, eg: 0xe6e0f4 };
+const st = { visc: null, cap: null, nRun: 0, nH: 0, run: null, timer: null, tLiq: null, tUsed: true, hShown: null, rec: { t: { water: "", hex: "", eth: "", eg: "" }, h: { water: "", hex: "", eth: "", eg: "" } }, dry: {}, base: 0, ref: performance.now() };
+const STEPS0 = [
+  ["water", "Water (the reference): fill the viscometer, release and record the flow time. Stand the capillary in water, wet it, and record the height of the column."],
+  ["hex", "Hexane: rinse and fill the viscometer, time it; then measure its capillary rise."],
+  ["eth", "Ethanol: the same two measurements."],
+  ["eg", "Ethylene glycol: the same two measurements."],
+  ["calc", "Calculate each viscosity and surface tension relative to water, and the radius of your capillary."]];
+// ---------- bench
+const bath = new THREE.Group(); bath.position.set(-.08, TOP, -.1); scene.add(bath); bath.name = "visc";
+{ const b = cyl(.075, .075, .22, M.glass, 0, .11, 0, bath, 28, true); b.castShadow = false; b.renderOrder = 2; const w = cyl(.072, .072, .19, liqMat(0xcfe6fb, .25), 0, .097, 0, bath, 28); w.castShadow = false; w.renderOrder = 1; }
+cyl(.005, .005, .2, M.glass, -.015, .15, 0, bath, 10).castShadow = false; cyl(.009, .009, .22, M.glass, .02, .14, 0, bath, 12).castShadow = false; { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.014, 14, 10), M.glass); bulb.position.set(-.015, .2, 0); bulb.castShadow = false; bath.add(bulb); }
+box(.014, .006, .03, M.red, -.015, .222, 0, bath); box(.014, .006, .03, M.red, -.015, .178, 0, bath);
+const vLq = cyl(.0045, .0045, .1, liqMat(0xdcefff, .8), -.015, .1, 0, bath, 8); vLq.visible = false; vLq.castShadow = false;
+const tUnit = new THREE.Group(); tUnit.position.set(-.3, TOP, .08); scene.add(tUnit); tUnit.name = "timer"; box(.15, .05, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .025, 0, tUnit); const td = display(.12, .036, tUnit, 0, .0505, .01, -Math.PI / 2);
+const cap = new THREE.Group(); cap.position.set(.22, TOP, -.06); scene.add(cap); cap.name = "cap";
+box(.12, .01, .1, M.dark, 0, .005, 0, cap); box(.03, .2, .006, M.white, .025, .11, -.02, cap); { const d = cyl(.04, .035, .02, M.glass, 0, .02, 0, cap, 24, true); d.castShadow = false; } cyl(.0025, .0025, .19, M.glass, 0, .11, 0, cap, 8).castShadow = false;
+const dLq = cyl(.037, .034, .012, liqMat(0xdcefff, .6), 0, .017, 0, cap, 24); dLq.visible = false; dLq.castShadow = false; const cLq = cyl(.0016, .0016, 1, liqMat(0x2a6fb0, .9), 0, .03, 0, cap, 6); cLq.visible = false; cLq.castShadow = false;
+const BOT = {}; KEYS.forEach((k, i) => { BOT[k] = bottle(.42 + .12 * i, -.28, "liq_" + k, [[LQ[k].name, k === "eg" ? 34 : 42, true], [LQ[k].f, k === "eg" ? 30 : 44, true, "#0E2841"], [LQ[k].rho.toFixed(3) + " g/mL", 34, true]], [M.blueCap, M.red, M.amber, M.green][i], null, .16); });
+// ---------- lab clock (runs fast, so nobody waits; the timer shows lab seconds)
+function now() { return st.base + (performance.now() - st.ref) / 1000; }
+function elapsed() { const r = st.run; return r ? Math.min(r.T, (now() - r.t0) * r.speed) : 0; }
+function place() { const v = st.visc; vLq.visible = !!v; if (v) { vLq.material.color.set(COL[v.liq]); const f = st.run ? 1 - elapsed() / st.run.T : v.up ? 1 : 0, h = .09 + .05 * f; vLq.scale.y = h / .1; vLq.position.y = .1 + (h - .1) / 2 + .03; }
+  const c = st.cap; dLq.visible = cLq.visible = !!c; if (c) { dLq.material.color.set(COL[c.liq]); const h = Math.max(.002, vvRise(S, c.liq, c.wet) / 1000 * 2.4); cLq.scale.y = h; cLq.position.y = .023 + h / 2; } }
+function finish() { const r = st.run; if (!r) return; st.run = null; st.timer = r.T; st.tLiq = r.liq; st.tUsed = false; st.visc.up = false; place(); log("The meniscus passed the lower mark and the timer stopped."); toast("Timer stopped. Read it yourself."); }
+// ---------- actions
+function busy() { if (st.run) { toast("The liquid is still flowing. Wait for the timer to stop.", "bad"); return true; } return false; }
+function fillV(k) { if (!PPE.on) return need(); if (busy()) return; handTo(handL, wp(bath, .26), { dur: .5, hold: .9, done: () => { st.visc = { liq: k, up: false }; st.timer = null; st.tUsed = true; place(); log("Emptied the viscometer, rinsed it twice with " + low(k) + ", filled it, and left it in the 25.0 °C bath for the liquid to reach the bath's temperature."); focus("visc"); } }); }
+function release() { if (!PPE.on) return need(); if (busy()) return; if (!st.visc) return toast("Fill the viscometer with a liquid first.", "bad");
+  handTo(handR, wp(bath, .26), { dur: .4, hold: .6, done: () => { const T = vvTime(S, st.visc.liq, ++st.nRun); st.visc.up = true; st.run = { T, liq: st.visc.liq, t0: now(), speed: Math.max(20, T / 4) }; st.timer = null; log("Drew the " + low(st.visc.liq) + " above the upper mark with the pipette bulb and released it. The timer starts when the meniscus passes the upper mark."); } }); }
+function readTimer() { if (busy()) return; const k = st.tLiq, ok = st.timer != null && !st.tUsed;
+  openReading({ title: "Read the timer", note: st.timer == null ? "The timer is at zero: nothing has been timed since the viscometer was filled." : st.tUsed ? "This time has already been recorded." : "Flow time of " + low(k) + " between the two marks. This reading goes in: " + low(k) + ", flow time.", label: "Time (s)", example: "71.38", dec: 2, decMsg: "Record this timer to 0.01 s (e.g. 71.38).",
+    draw: c => drawDigital(c, (st.timer == null ? 0 : st.timer).toFixed(2) + " s", "Light-gate timer, 0.01 s", st.timer == null ? "Reset" : "Stopped at the lower mark"),
+    record: ok ? v => { st.rec.t[k] = v.toFixed(2); st.tUsed = true; if (st.rec.h[k] !== "") mark(k); log("Recorded the flow time of " + low(k) + ": " + v.toFixed(2) + " s (student reading)."); drawTable(); } : null }); }
+function standC(k) { if (!PPE.on) return need(); handTo(handR, wp(cap, .2), { dur: .5, hold: .8, done: () => { st.cap = { liq: k, wet: false }; st.hShown = vvHeight(S, k, false, ++st.nH); place(); log("Rinsed the capillary with " + low(k) + ", dried its outside, and stood it upright in a clean dish of " + low(k) + " with the zero of the scale at the liquid surface."); focus("cap"); } }); }
+function wet() { if (!PPE.on) return need(); const c = st.cap; if (!c) return toast("Stand the capillary in a liquid first.", "bad"); if (c.wet) return toast("The capillary wall is already wetted.");
+  handTo(handR, wp(cap, .24), { dur: .4, hold: .7, done: () => { c.wet = true; st.hShown = vvHeight(S, c.liq, true, ++st.nH); place(); log("Drew the liquid up the capillary above its resting level with a rubber bulb and let it fall back to rest."); toast("The column has settled."); } }); }
+function readH() { const c = st.cap;
+  openReading({ title: "Read the capillary", note: c ? "Top of the " + low(c.liq) + " column above the surface in the dish. Scale in millimetres; estimate tenths. This reading goes in: " + low(c.liq) + ", capillary rise." : "The capillary is empty and dry.", label: "Height (mm)", example: "48.7", dec: 1, decMsg: "Read the scale to 0.1 mm (e.g. 48.7).",
+    draw: c2 => c ? drawMeniscus(c2, st.hShown, { minor: 1, labelEvery: 5, span: 16, foot: "Capillary scale, mm above the liquid surface" }) : drawDigital(c2, "—", "Capillary", "Empty"),
+    record: c ? v => { st.rec.h[c.liq] = v.toFixed(1); st.dry[c.liq] = !c.wet; if (st.rec.t[c.liq] !== "") mark(c.liq); log("Recorded the capillary rise of " + low(c.liq) + ": " + v.toFixed(1) + " mm (student reading)."); drawTable(); } : null }); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const cell = (f, k) => `<td><input data-f="${f}" data-k="${k}" aria-label="${LQ[k].name} ${f === "t" ? "flow time" : "capillary rise"}" value="${st.rec[f][k]}" inputmode="decimal"></td>`;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row">${LQ[k].name} (${LQ[k].rho.toFixed(3)} g/mL)</th>${cell("t", k)}${cell("h", k)}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.f][e.target.dataset.k] = num(e.target.value); saved(); }); }
+function data() { const n = x => x === "" ? NaN : Number(x), d = { t: {}, h: {} }; KEYS.forEach(k => { d.t[k] = n(st.rec.t[k]); d.h[k] = n(st.rec.h[k]); }); return d; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { eta: {}, gam: {}, r: val("#ansRad") }; ["hex", "eth", "eg"].forEach(k => { ans.eta[k] = val("#ansEta_" + k); ans.gam[k] = val("#ansGam_" + k); });
+  const g = vvGrade(data(), ans), o = g.own, out = [];
+  const row = (name, has, a, okp, show, hint) => { if (has) out.push(!isFinite(a) ? "• " + name + ": not entered yet." : okp ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (hint || "")); };
+  ["hex", "eth", "eg"].forEach(k => row("Viscosity of " + low(k), o.eta[k] != null, ans.eta[k], g.parts.eta[k], o.eta[k] != null && o.eta[k].toPrecision(3) + " mPa·s", g.hint.eta[k]));
+  row("Radius of the capillary", o.r != null, ans.r, g.parts.r, o.r != null && o.r.toFixed(3) + " mm", g.hint.r);
+  ["hex", "eth", "eg"].forEach(k => row("Surface tension of " + low(k), o.gam[k] != null, ans.gam[k], g.parts.gam[k], o.gam[k] != null && o.gam[k].toFixed(1) + " mN/m", g.hint.gam[k]));
+  if (g.need.length) out.push("• Still to record: " + g.need.join(", ") + ".");
+  if (g.ok) { out.push("Tabulated values near 25 °C, for comparison (graded separately): viscosity " + ["hex", "eth", "eg"].map(k => low(k) + " " + LQ[k].eta + " (yours " + o.eta[k].toPrecision(3) + ")").join(", ") + " mPa·s; surface tension " + ["hex", "eth", "eg"].map(k => low(k) + " " + LQ[k].gam + " (yours " + o.gam[k].toFixed(1) + ")").join(", ") + " mN/m. Hexane has only dispersion forces and is lowest in both. Ethanol's one O–H group adds hydrogen bonding; ethylene glycol's two O–H groups make it by far the most viscous. Water, with two O–H bonds on a very small molecule, has the highest surface tension but a low viscosity: small molecules slip past each other easily.");
+    const dry = KEYS.filter(k => st.dry[k] && st.rec.h[k] !== ""); if (dry.length) out.push("The capillary rise of " + dry.map(low).join(" and ") + " was read without first drawing the liquid up to wet the glass. A dry wall holds the column lower (about 15 % in this simulation), so " + (dry.includes("water") ? "your radius and every surface tension based on it are affected." : "that surface tension is too low.")); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const liqAct = k => () => [["Rinse and fill the viscometer with this liquid", () => fillV(k)], ["Stand the capillary in a dish of this liquid", () => standC(k)], ["Information", () => info(LQ[k].name + ", " + LQ[k].f + ". Density at 25 °C: " + LQ[k].rho.toFixed(3) + " g/mL." + (k === "hex" ? " Highly flammable; harmful vapour: no flames, use the hood." : k === "eth" ? " Flammable." : k === "eg" ? " Harmful if swallowed." : " Reference liquid: 0.890 mPa·s and 72.0 mN/m."))]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, finish, shownH: () => st.hShown },
+  FOCI: { bench: { p: [.1, 1.55, 1.1], t: [.1, 1.05, -.05] }, visc: { p: [-.06, 1.4, .5], t: [-.08, 1.15, -.1] }, timer: { p: [-.3, 1.25, .5], t: [-.3, 1.03, .08] }, cap: { p: [.24, 1.3, .4], t: [.22, 1.1, -.06] } },
+  ACTIONS: Object.assign({
+    visc: () => [["Draw the liquid up and release it", release], ["Look closely", () => focus("visc")], ["Information", () => info("Ostwald viscometer in a water bath held at 25.0 °C. The liquid runs down through a fine capillary under its own weight; light gates at the two marks time it. The time is proportional to viscosity ÷ density. The lab clock runs fast; the timer shows lab seconds.")]],
+    timer: () => [["Read the timer", readTimer], ["Look closely", () => focus("timer")]],
+    cap: () => [["Draw the liquid up and let it fall back (wet the glass)", wet], ["Read the height of the column", readH], ["Look closely", () => focus("cap")], ["Information", () => info("A clean glass capillary standing in a dish, with a millimetre scale whose zero is at the liquid surface. Rise h = 2γ ÷ (ρ g r) for a liquid that wets the glass completely.")]],
+  }, Object.fromEntries(KEYS.map(k => ["liq_" + k, liqAct(k)]))),
+  NAMES: Object.assign({ visc: "Viscometer in the 25.0 °C bath", timer: "Light-gate timer", cap: "Capillary and scale" }, Object.fromEntries(KEYS.map(k => ["liq_" + k, LQ[k].name]))),
+  PICK: Object.assign({ visc: bath, timer: tUnit, cap }, Object.fromEntries(KEYS.map(k => ["liq_" + k, BOT[k]]))),
+  NEXT: { water: "liq_water", hex: "liq_hex", eth: "liq_eth", eg: "liq_eg" },
+  ORDER: KEYS.map(k => "liq_" + k).concat(["visc", "timer", "cap"]),
+  WORDS: Object.assign({ visc: "viscometer viscosity ostwald bath flow", timer: "timer time light gate", cap: "capillary surface tension rise height scale" }, Object.fromEntries(KEYS.map(k => ["liq_" + k, low(k) + " liquid " + LQ[k].f.toLowerCase()]))),
+  SEARCH_HINT: "viscometer, capillary, timer",
+  sub(k) { if (k === "visc") return st.run ? "Flowing: " + low(st.run.liq) + "." : st.visc ? "Filled with " + low(st.visc.liq) + ", at 25.0 °C." : "Empty and clean."; if (k === "timer") return st.run ? "Running." : st.timer == null ? "Reset." : "Stopped. Read it yourself."; if (k === "cap") return st.cap ? "In " + low(st.cap.liq) + (st.cap.wet ? ", glass wetted." : ", not yet wetted.") : "Dry, not in a liquid."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: KEYS.map((k, i) => ["liq_" + k, ["#dff0ff", "#c0392b", "#c98a2b", "#2e8b57"][i], LQ[k].name, LQ[k].rho.toFixed(3) + " g/mL" + (k === "hex" ? ", flammable" : "")]),
+    equip: [["visc", "#cfe6ff", "Ostwald viscometer", "25.0 °C bath, light gates"], ["timer", "#dfe5ea", "Light-gate timer", "0.01 s"], ["cap", "#cfe6ff", "Capillary and scale", "read to 0.1 mm"]],
+    safety: "Goggles and gloves are required. Hexane and ethanol are flammable: no flames, and work in the hood. Hexane vapour is harmful. Ethylene glycol is harmful if swallowed. Used liquids go to the <b>organic waste</b> container; water goes down the drain. Fine glass capillaries break easily: handle them by the top." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Everything at 25.0 °C. Water is the reference: 0.890 mPa·s, 72.0 mN/m, 0.997 g/mL. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Liquid (density)</th><th scope="col">Flow time (s)</th><th scope="col">Capillary rise (mm)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const three = (p, lab, unit) => ["hex", "eth", "eg"].map(k => `<span><label for="${p}_${k}">${lab}, ${low(k)} (${unit})</label><br><input id="${p}_${k}" inputmode="decimal" style="width:100px"></span>`).join("");
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Viscosity: η = 0.890 × (ρ × t) ÷ (0.997 × t of water). Capillary radius from water: r = 2γ ÷ (ρ g h), with γ = 0.0720 N/m, ρ = 997 kg/m³, g = 9.81 m/s² and h in metres. Surface tension: γ = 72.0 × (ρ × h) ÷ (0.997 × h of water).</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${three("ansEta", "Viscosity", "mPa·s")}<span><label for="ansRad">Radius of the capillary (mm)</label><br><input id="ansRad" inputmode="decimal" style="width:100px"></span>${three("ansGam", "Surface tension", "mN/m")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { if (st.run && elapsed() >= st.run.T) finish(); if (st.run) place(); td.set((st.run ? elapsed() : st.timer == null ? 0 : st.timer).toFixed(2), "s"); },
 };
 };
 
