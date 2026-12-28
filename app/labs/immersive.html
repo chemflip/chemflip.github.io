@@ -1067,6 +1067,44 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Molar mass of a volatile liquid by the Dumas method (Part 151 / 173; registry gen-26) ==========
+   A few millilitres of an unknown liquid are vaporised in a flask capped with pierced foil, in a boiling water
+   bath. The vapour pushes the air out; when the flask is cooled the vapour that filled it condenses and is weighed.
+   DETERMINISTIC, never AI. The model's facts:
+     * The vapour that fills the flask obeys PV = nRT at the bath temperature and the room's pressure
+       (R = 0.082057 L·atm/(mol·K), 760 mmHg = 1 atm). Its mass is n × M.
+     * Water boils at 100 + 0.037 × (P − 760) °C, so the bath is not at exactly 100 °C.
+     * 3 mL of liquid takes 240 s in the bath to vaporise completely. Taken out sooner, the liquid that has not
+       vaporised stays in the flask and is weighed with the vapour (it leaves at a steady rate over those 240 s).
+     * A flask that is not dried on the outside carries about 0.08 g of bath water.
+     * The air that returns on cooling weighs the same as the air in the flask at the first weighing, so it
+       cancels. The small amount of vapour the liquid keeps at room temperature is NOT modelled.
+   Unknowns (g/mol, normal boiling point, density): methanol 32.04, ethanol 46.07, acetone 58.08, pentane 72.15,
+   hexane 86.18: at least 12 g/mol apart, so a careful result identifies the liquid. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VM = { R: 0.082057, DPDT: 0.037, TVAP: 240, WET: 0.08, DOSE: 3.0,
+    UNK: { methanol: { name: "Methanol", M: 32.04, bp: 64.7, d: 0.792 }, ethanol: { name: "Ethanol", M: 46.07, bp: 78.4, d: 0.789 }, acetone: { name: "Acetone", M: 58.08, bp: 56.1, d: 0.784 }, pentane: { name: "Pentane", M: 72.15, bp: 36.1, d: 0.626 }, hexane: { name: "Hexane", M: 86.18, bp: 68.7, d: 0.655 } } };
+  function vmSetup(seed) { const r = rngOf("dumas|" + seed), keys = Object.keys(VM.UNK), unk = keys[Math.floor(r() * keys.length)] || "acetone", P = rnd(740 + 25 * r(), 1);
+    return { seed, unk, M: VM.UNK[unk].M, P, bath: 100 + (P - 760) * VM.DPDT, room: rnd(20.5 + 3 * r(), 1), flaskV: rnd(142 + 16 * r(), 1), flaskM: rnd(78 + 8 * r(), 4) }; }   // mL to the brim; g with foil and band
+  function vmVapour(S) { return (S.P / 760) * (S.flaskV / 1000) / (VM.R * (S.bath + 273.15)) * S.M; }                         // g of vapour that fills the flask
+  /* What is in the flask (g, besides glass and foil) after `t` seconds in the boiling bath, and whether liquid can still be seen. */
+  function vmAfter(S, t) { const dose = VM.DOSE * VM.UNK[S.unk].d, left = Math.max(0, dose * (1 - t / VM.TVAP)); return { vapour: t > 0 ? vmVapour(S) : 0, liquid: left, visible: left > 0.02 }; }
+  function vmThermo(S, n) { return rnd(S.bath + (rngOf("dumt|" + S.seed + "|" + n)() - 0.5) * 0.2, 1); }                     // 0.1 °C thermometer in the bath
+  /* From the student's OWN readings. d = { m1, m2 (g), V (mL), T (°C), P (mmHg) }. */
+  function vmOwn(d) { if (![d.m1, d.m2, d.V, d.T, d.P].every(isFinite) || !(d.V > 0) || !(d.P > 0)) return null; const mass = d.m2 - d.m1, n = (d.P / 760) * (d.V / 1000) / (VM.R * (d.T + 273.15)); return { mass, n, M: mass / n }; }
+  function vmNearest(M) { let best = null; for (const k in VM.UNK) if (!best || Math.abs(VM.UNK[k].M - M) < Math.abs(VM.UNK[best].M - M)) best = k; return best; }
+  function vmGrade(S, d, ans) { const o = vmOwn(d); if (!o) return { ok: false, reason: "Record both masses of the flask, its volume, the bath temperature and the barometric pressure first." };
+    if (!(o.mass > 0)) return { ok: false, own: o, reason: "Your second mass is not larger than the first, so there is no condensed vapour to work with. Check the two weighings." };
+    const near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.02 * Math.abs(b), r = { mass: near(ans.mass, o.mass), n: near(ans.n, o.n), M: near(ans.M, o.M), id: ans.id === vmNearest(o.M) }, hint = {};
+    const nC = (d.P / 760) * (d.V / 1000) / (VM.R * d.T), nP = d.P * (d.V / 1000) / (VM.R * (d.T + 273.15)), nV = (d.P / 760) * d.V / (VM.R * (d.T + 273.15));
+    if (!r.n && near(ans.n, nC)) hint.n = "The temperature must be in kelvin: add 273.15."; if (!r.n && near(ans.n, nP)) hint.n = "With R = 0.08206 L·atm/(mol·K) the pressure must be in atmospheres: divide the mmHg by 760."; if (!r.n && near(ans.n, nV)) hint.n = "The volume must be in litres: divide the mL by 1000.";
+    return { ok: r.mass && r.n && r.M && r.id, parts: r, hint, own: o, nearest: vmNearest(o.M), truth: S.unk, accuracy: rnd((o.M - S.M) / S.M, 4) }; }
+  const API = { VM, vmSetup, vmVapour, vmAfter, vmThermo, vmOwn, vmNearest, vmGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1602,7 +1640,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -5308,6 +5346,121 @@ return {
     <span><label for="ansKb">K<sub>b</sub> from sucrose (°C·kg/mol)</label><br><input id="ansKb" inputmode="decimal" style="width:110px"></span><span><label for="ansNa">i of NaCl</label><br><input id="ansNa" inputmode="decimal" style="width:90px"></span><span><label for="ansCa">i of CaCl₂</label><br><input id="ansCa" inputmode="decimal" style="width:90px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { const f = st.flask; td.set(f && f.boiling ? st.tShown.toFixed(2) : room + "0", "°C"); },
+};
+};
+
+// ---------- Experiment 33: molar mass of a volatile liquid by the Dumas method (shared/vldumas.js, gated by tools/verify_vldumas.js; used
+// unchanged here: this file is the bench, not the science). An analytical balance, a flask with a pierced foil cap, a boiling water bath with
+// a thermometer, a barometer and a 250 mL graduated cylinder. The student reads every instrument.
+EXPS.dumas = function () {
+const CFG0 = { title: "Molar Mass of a Volatile Liquid (Dumas Method)", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_dumas") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|dumas", S = vmSetup(SEED);
+const st = { at: "bench", dosed: false, heated: 0, t0: null, cooled: true, wet: false, content: 0, water: false, cylV: 0, nW: 0, nT: 0, disp: "0.0000", base: 0, ref: performance.now(), speed: 10,
+  rec: { m1: "", T: "", P: "", m2: "", V: "" }, note: { wet: null, early: null, hot: null } };
+const STEPS0 = [
+  ["m1", "Weigh the clean, dry flask with its foil cap and rubber band, and record the mass."],
+  ["heat", "Add about 3 mL of the unknown liquid, cap the flask with the pierced foil and clamp it in the boiling water bath until no liquid can be seen."],
+  ["tp", "While it heats, record the temperature of the bath and the barometric pressure."],
+  ["m2", "Take the flask out, let it cool to room temperature, dry the outside, and weigh it again."],
+  ["vol", "Fill the flask to the brim with water, pour it into the 250 mL cylinder and record the volume."],
+  ["calc", "Calculate the mass and moles of vapour and the molar mass, and identify the liquid."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.06, "balance");
+const flask = new THREE.Group(); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.036, 0], [.038, .003], [.013, .08], [.013, .1], [.015, .102]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+cyl(.017, .017, .006, M.steel, 0, .104, 0, flask, 20);
+const flLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xeaf4fb, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq); let drawn = -1;
+const bath = new THREE.Group(); bath.position.set(.14, TOP, -.08); scene.add(bath); bath.name = "bath"; box(.2, .05, .2, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .5 }), 0, .025, 0, bath);
+{ const BP = [[0, 0], [.07, 0], [.072, .003], [.072, .1], [.075, .104]], bm = lathe(BP, M.glass); bm.position.y = .05; bm.castShadow = false; bm.renderOrder = 2; bath.add(bm); const lq = new THREE.Mesh(liquidIn(BP, 1100, .002).g, liqMat(0xdcecf7, .4)); lq.position.y = .05; lq.renderOrder = 1; bath.add(lq); }
+cyl(.005, .005, .5, M.steel, .1, .25, -.06, bath); cyl(.003, .003, .2, M.glass, -.05, .2, 0, bath).castShadow = false;
+const tUnit = new THREE.Group(); tUnit.position.set(.4, TOP, .08); scene.add(tUnit); tUnit.name = "thermo"; box(.12, .045, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .0225, 0, tUnit); const td = display(.095, .034, tUnit, 0, .0455, .01, -Math.PI / 2);
+const baro = new THREE.Group(); baro.position.set(.56, TOP, -.2); scene.add(baro); baro.name = "baro"; box(.1, .14, .03, new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: .7 }), 0, .07, 0, baro); const bd = display(.08, .034, baro, 0, .09, .016, 0);
+const cylr = makeCylinder(-.14, .1, 250, "cylinder");
+const bU = bottle(-.16, -.24, "unk", [["Unknown", 50, true], ["volatile liquid", 40, true, "#0E2841"], ["⚠ Flammable", 36, true, "#b3261e"]], M.red, null, .09);
+const bW = bottle(-.02, -.24, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap, null, .16);
+// ---------- state
+function now() { return st.base + (performance.now() - st.ref) / 1000 * st.speed; }
+function setSpeed(v) { st.base = now(); st.ref = performance.now(); st.speed = v; }
+function heatedFor() { return st.heated + (st.at === "bath" && st.t0 != null ? now() - st.t0 : 0); }
+function inside() { return st.dosed ? vmAfter(S, heatedFor()) : { vapour: 0, liquid: 0, visible: false }; }
+function mass() { return S.flaskM + st.content + (st.wet ? VM.WET : 0); }
+function place() { const p = st.at === "pan" ? [bal.g.position.x, bal.panY + .002, bal.g.position.z - .02] : st.at === "bath" ? [bath.position.x, TOP + .075, bath.position.z] : [-.26, TOP + .002, .12]; flask.position.set(p[0], p[1], p[2]);
+  const V = st.water ? S.flaskV : st.dosed && st.at !== "bath" && !st.heated ? 3 : st.at === "bath" && inside().visible ? 2 : 0; flLq.visible = V > 0; if (V > 0 && Math.abs(V - drawn) > .5) { flLq.geometry.dispose(); flLq.geometry = liquidIn(FP, Math.min(V, 150), .002).g; drawn = V; } }
+function showBal() { st.disp = st.at === "pan" ? vpBalance(mass(), SEED, ++st.nW).toFixed(4) : "0.0000"; bal.d.set(st.disp + " g"); }
+// ---------- actions
+function toPan() { if (!PPE.on) return need(); if (st.at === "bath") return toast("Take the flask out of the bath with the clamp first.", "bad"); if (st.water) return toast("A flask full of water is far too heavy for the analytical balance.", "bad"); if (st.at === "pan") return toast("The flask is already on the balance.");
+  handTo(handL, wp(bal.g, .1), { dur: .45, hold: .6, done: () => { st.at = "pan"; place(); showBal(); if (!st.cooled) toast("Note: the flask is still warm. Warm objects weigh low because of air currents; let it cool.", "bad"); log("Placed the flask with its foil cap and rubber band on the balance and closed the draft shield."); focus("balance"); } }); }
+function readBal() { const on = st.at === "pan", key = st.heated > 0 ? "m2" : "m1";
+  openReading({ title: "Read the balance", note: on ? "This reading goes in: " + (key === "m1" ? "flask, foil and band before" : "flask, foil, band and condensed vapour") + "." : "The pan is empty.", label: "Mass (g)", example: "82.4317", dec: 4, decMsg: "Record the analytical balance to 0.0001 g (e.g. 82.4317).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance", on ? "Flask with foil cap" : "Pan empty"),
+    record: on ? v => { st.rec[key] = v.toFixed(4); log("Recorded " + (key === "m1" ? "the mass of the empty flask" : "the mass after vaporising") + ": " + v.toFixed(4) + " g (student reading).");
+      if (key === "m1") { if (!st.dosed) mark("m1"); else toast("Recorded. Note: the liquid is already in the flask, so this is not the empty mass."); }
+      else { st.note = { wet: st.wet, early: st.content > vmVapour(S) + 0.002, hot: !st.cooled }; if (!st.wet && st.cooled) mark("m2"); else toast("Recorded. Note: the flask was not cool and dry for this weighing."); } drawTable(); } : null }); }
+function dose() { if (!PPE.on) return need(); if (st.dosed) return toast("The unknown is already in the flask."); if (st.at === "bath") return toast("Take the flask out first.", "bad"); if (st.water) return toast("Empty the water out and dry the flask first.", "bad");
+  handTo(handR, wp(flask, .12), { dur: .5, hold: .7, done: () => { st.dosed = true; place(); log("Lifted the foil, added about 3 mL of the unknown liquid with a pipette, replaced the foil and secured it with the rubber band. The foil has one pinhole."); } }); }
+function toBath() { if (!PPE.on) return need(); if (st.at === "bath") return toast("The flask is already in the bath."); if (st.water) return toast("Empty the water out first.", "bad"); if (!st.dosed) return toast("Add the unknown liquid first; an empty flask has nothing to vaporise.", "bad");
+  handTo(handR, wp(bath, .16), { dur: .6, hold: .8, done: () => { st.at = "bath"; st.t0 = now(); st.cooled = false; place(); showBal(); mark("heat"); log("Clamped the flask in the boiling water bath with the water level up to its neck."); } }); }
+function takeOut() { if (!PPE.on) return need(); if (st.at !== "bath") return toast("The flask is not in the bath.", "bad");
+  handTo(handR, wp(bath, .16), { dur: .5, hold: .7, done: () => { const s = inside(), t = heatedFor(); st.heated = t; st.t0 = null; st.content = s.vapour + s.liquid; st.at = "bench"; st.wet = true; place(); log("Lifted the flask out by its clamp after " + t.toFixed(0) + " s in the bath" + (s.visible ? ". Liquid could still be seen in it." : ". No liquid was visible.") + " The outside is wet with bath water."); } }); }
+function cool() { if (!PPE.on) return need(); if (st.at === "bath") return toast("Take the flask out first.", "bad"); if (st.cooled) return toast("The flask is at room temperature."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6, done: () => { st.cooled = true; log("Let the flask stand until it reached room temperature. The vapour has condensed to a little liquid inside."); } }); }
+function dry() { if (!PPE.on) return need(); if (st.at === "bath") return toast("Take the flask out first.", "bad"); if (!st.wet) return toast("The outside of the flask is dry."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6, done: () => { st.wet = false; showBal(); log("Dried the outside of the flask and the foil carefully with a lint-free towel."); } }); }
+function readT() { const hot = true; openReading({ title: "Read the bath thermometer", note: "The water is boiling steadily. Its temperature is the temperature of the vapour in the flask.", label: "Temperature (°C)", example: "99.6", dec: 1, decMsg: "Record this thermometer to 0.1 °C (e.g. 99.6).",
+  draw: c => drawDigital(c, st.tNow.toFixed(1) + " °C", "Thermometer in the water bath", "Boiling"), record: v => { st.rec.T = v.toFixed(1); log("Recorded the bath temperature: " + v.toFixed(1) + " °C (student reading)."); if (st.rec.P !== "") mark("tp"); drawTable(); } }); }
+function readP() { openReading({ title: "Read the barometer", note: "Barometric pressure in the laboratory today.", label: "Pressure (mmHg)", example: "752.4", dec: 1, decMsg: "Record the barometer to 0.1 mmHg (e.g. 752.4).",
+  draw: c => drawDigital(c, S.P.toFixed(1) + " mmHg", "Barometer", "Room " + S.room.toFixed(1) + " °C"), record: v => { st.rec.P = v.toFixed(1); log("Recorded the barometric pressure: " + v.toFixed(1) + " mmHg (student reading)."); if (st.rec.T !== "") mark("tp"); drawTable(); } }); }
+function fillWater() { if (!PPE.on) return need(); if (st.at === "bath") return toast("Take the flask out first.", "bad"); if (st.water) return toast("The flask is already full."); if (st.rec.m2 === "") return toast("Weigh the flask with its condensed vapour first: filling it with water ends the run.", "bad"); if (st.at === "pan") { st.at = "bench"; showBal(); }
+  handTo(handR, wp(flask, .12), { dur: .5, hold: .8, done: () => { st.water = true; place(); log("Removed the foil, rinsed the flask and filled it to the brim with water."); } }); }
+function pour() { if (!PPE.on) return need(); if (!st.water) return toast("Fill the flask to the brim with water first.", "bad"); handTo(handR, wp(cylr.g, .3), { dur: .5, hold: .9, done: () => { st.water = false; st.cylV = S.flaskV; place(); log("Poured all of the water from the flask into the 250 mL graduated cylinder."); focus("cylinder"); } }); }
+function readCyl() { if (!(st.cylV > 0)) return toast("The cylinder is empty.", "bad"); openReading({ title: "Read the graduated cylinder", note: "Eye level with the bottom of the meniscus. 2 mL marks; estimate to the nearest 1 mL.", label: "Volume (mL)", example: "151", dec: 0, decMsg: "Read this cylinder to the nearest 1 mL (e.g. 151).",
+  draw: c => drawMeniscus(c, st.cylV, { minor: 2, labelEvery: 10, span: 24, foot: "250 mL graduated cylinder · water from the flask" }), record: v => { st.rec.V = v.toFixed(0); mark("vol"); log("Recorded the volume of the flask: " + v.toFixed(0) + " mL (student reading)."); drawTable(); } }); }
+function cycle() { const nx = st.speed === 1 ? 10 : st.speed === 10 ? 60 : 1; setSpeed(nx); toast("Lab clock now runs " + (nx === 1 ? "in real time." : nx + " times faster than real time.")); }
+// ---------- data and calculation (all from the student's own readings)
+const LBL = { m1: "Flask, foil and band (g)", T: "Bath temperature (°C)", P: "Barometric pressure (mmHg)", m2: "Flask after vaporising and cooling (g)", V: "Volume of the flask (mL)" };
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; tb.innerHTML = Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const nv = k => st.rec[k] === "" ? NaN : Number(st.rec[k]), val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); };
+  const ans = { mass: val("#ansG"), n: val("#ansN"), M: val("#ansM"), id: $("#ansId").value }, g = vmGrade(S, { m1: nv("m1"), m2: nv("m2"), V: nv("V"), T: nv("T"), P: nv("P") }, ans), out = [];
+  if (!g.parts) { $("#calc-msg").textContent = g.reason; return; } const o = g.own;
+  const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
+  row("mass", "Mass of vapour", o.mass.toFixed(4) + " g"); row("n", "Moles of vapour", o.n.toExponential(3) + " mol"); row("M", "Molar mass", o.M.toFixed(1) + " g/mol");
+  out.push(!ans.id ? "• Identity: not chosen yet." : g.parts.id ? "✅ " + VM.UNK[ans.id].name + " is the candidate closest to your molar mass." : "❌ " + VM.UNK[ans.id].name + " is not the candidate closest to your own molar mass.");
+  if (g.ok) { out.push("The liquid was " + VM.UNK[g.truth].name.toLowerCase() + " (" + VM.UNK[g.truth].M.toFixed(2) + " g/mol). Your molar mass is " + (g.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy * 100).toFixed(1) + "% — graded separately.");
+    const n = st.note; if (n.early) out.push("The flask was taken out while liquid could still be seen. That liquid was weighed with the vapour, so the molar mass is far too high."); if (n.wet) out.push("The flask was weighed with bath water still on the outside, which adds about 0.08 g and raises the molar mass."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+st.tNow = vmThermo(S, 1); place(); showBal();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, now, heatedFor, inside, mass, skip(s) { st.base += s; } },
+  FOCI: { bench: { p: [0, 1.55, 1.05], t: [0, 1.05, -.05] }, balance: { p: [-.42, 1.3, .45], t: [-.42, 1.02, -.06] }, bath: { p: [.18, 1.35, .5], t: [.14, 1.1, -.08] }, cylinder: { p: [-.1, 1.3, .55], t: [-.14, 1.12, .1] } },
+  ACTIONS: {
+    flask: () => [["Put on the balance", toPan], ["Clamp in the boiling water bath", toBath], ["Take out of the bath", takeOut], ["Let it cool to room temperature", cool], ["Dry the outside", dry], ["Fill to the brim with water", fillWater], ["Pour the water into the cylinder", pour]],
+    balance: () => [["Read the balance", readBal], ["Look closely", () => focus("balance")]],
+    unk: () => [["Add about 3 mL to the flask", dose], ["Information", () => info("An unknown volatile liquid: one of methanol, ethanol, acetone, pentane or hexane. Flammable; the bath is heated electrically, with no flame. Use it in the hood.")]],
+    bath: () => [["Clamp the flask here", toBath], ["Take the flask out", takeOut], ["Change the lab clock speed", cycle], ["Look closely", () => focus("bath")]],
+    thermo: () => [["Read the bath thermometer", readT]],
+    baro: () => [["Read the barometer", readP]],
+    water: () => [["Fill the flask to the brim", fillWater]],
+    cylinder: () => [["Read the cylinder", readCyl], ["Look closely", () => focus("cylinder")]],
+  },
+  NAMES: { flask: "Erlenmeyer flask with foil cap", balance: "Analytical balance", unk: "Unknown volatile liquid", bath: "Boiling water bath", thermo: "Bath thermometer", baro: "Barometer", water: "Distilled water", cylinder: "Graduated cylinder 250 mL" },
+  PICK: { flask, balance: bal.g, unk: bU, bath, thermo: tUnit, baro, water: bW, cylinder: cylr.g },
+  NEXT: { m1: "flask", heat: "unk", tp: "thermo", m2: "flask", vol: "water" },
+  ORDER: ["flask", "balance", "unk", "bath", "thermo", "baro", "water", "cylinder"],
+  WORDS: { flask: "erlenmeyer flask foil cap", balance: "balance weigh mass", unk: "unknown volatile liquid", bath: "boiling water bath heat", thermo: "thermometer temperature", baro: "barometer pressure", water: "distilled water", cylinder: "graduated cylinder volume" },
+  SEARCH_HINT: "flask, bath, balance",
+  sub(k) { if (k === "flask") return (st.at === "pan" ? "On the balance" : st.at === "bath" ? "In the boiling bath for " + heatedFor().toFixed(0) + " s; " + (inside().visible ? "liquid still visible" : "no liquid visible") : "On the bench") + ". " + (st.water ? "Full of water." : st.wet ? "Wet outside." : !st.cooled ? "Still warm." : st.dosed && !st.heated && st.at !== "bath" ? "Holds about 3 mL of the unknown." : ""); if (k === "bath") return "Boiling. Lab clock ×" + st.speed + "."; if (k === "cylinder") return st.cylV > 0 ? "Holds the water from the flask." : "Empty."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["unk", "#b8322a", "Unknown volatile liquid", "flammable"], ["water", "#dff0ff", "Distilled water", ""]],
+    equip: [["flask", "#cfe6ff", "Erlenmeyer flask", "foil cap with a pinhole"], ["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["bath", "#dfe5ea", "Boiling water bath", "electric hot plate"], ["thermo", "#dfe5ea", "Bath thermometer", "0.1 °C"], ["baro", "#5a4632", "Barometer", "0.1 mmHg"], ["cylinder", "#cfe6ff", "Graduated cylinder 250 mL", ""]],
+    safety: "Goggles and gloves are required. The unknown liquids are flammable and their vapours are harmful: work in the hood, with no flames; the bath is heated electrically. Boiling water and steam cause burns: handle the flask only by its clamp. Never heat a sealed flask; the foil has a pinhole." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">The vapour fills the flask at the temperature of the boiling bath and at today's barometric pressure. The lab clock can run faster than real time so you are not kept waiting. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Mass of vapour = second mass − first mass. Moles n = PV ÷ RT with P in atm (mmHg ÷ 760), V in litres, T in kelvin (°C + 273.15) and R = 0.08206 L·atm/(mol·K). Molar mass = mass ÷ n. Candidates: methanol 32.04, ethanol 46.07, acetone 58.08, pentane 72.15, hexane 86.18 g/mol.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansG">Mass of vapour (g)</label><br><input id="ansG" inputmode="decimal" style="width:100px"></span><span><label for="ansN">Moles of vapour (mol)</label><br><input id="ansN" style="width:110px" placeholder="4.9e-3"></span><span><label for="ansM">Molar mass (g/mol)</label><br><input id="ansM" inputmode="decimal" style="width:100px"></span>
+    <span><label for="ansId">The liquid is</label><br><select id="ansId"><option value="">choose…</option>${Object.keys(VM.UNK).map(k => `<option value="${k}">${VM.UNK[k].name}</option>`).join("")}</select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { td.set(st.tNow.toFixed(1), "°C"); bd.set(S.P.toFixed(1), "mmHg"); cylr.setV(st.cylV); },
 };
 };
 
