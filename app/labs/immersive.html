@@ -931,6 +931,53 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Absorption spectra and a two-dye mixture on the virtual bench (Part 151 / 173; registry gen-73, gen-74, gen-76) ==========
+   A scanning visible spectrophotometer (380-750 nm, 1 nm steps, 1.00 cm cuvettes), a blue dye, a yellow dye and
+   a green mixture of the two.
+   DETERMINISTIC, never AI. The model's facts:
+     * Beer's law, A = ε · b · c, holds for each dye, and absorbances add: A(mixture) = A(blue) + A(yellow).
+     * Blue is Brilliant Blue FCF (FD&C Blue 1): λmax 629 nm, ε = 1.30 × 10⁵ L mol⁻¹ cm⁻¹ there.
+       Yellow is tartrazine (FD&C Yellow 5): λmax 427 nm, ε = 2.73 × 10⁴ L mol⁻¹ cm⁻¹ there.
+       These two numbers are the tabulated ones. The SHAPE of each band away from its maximum is this model's
+       own (a sum of Gaussian bands chosen to resemble the real spectra); it is not a measured spectrum.
+     * The instrument reads to 0.001 with ±0.002 of noise and reports nothing above 2.000.
+   Each student gets stock solutions of slightly different, labelled concentrations and their own mixture. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const gau = (l, c, s) => Math.exp(-0.5 * ((l - c) / s) * ((l - c) / s));
+  const SHAPE = { blue: l => gau(l, 631, 20) + 0.28 * gau(l, 588, 24) + 0.07 * gau(l, 410, 20), yellow: l => gau(l, 427, 36) };
+  const VD = { LMIN: 380, LMAX: 750, MAXA: 2.0, DYES: { blue: { name: "Blue 1 (Brilliant Blue FCF)", lmax: 629, eps: 1.30e5 }, yellow: { name: "Yellow 5 (tartrazine)", lmax: 427, eps: 2.73e4 } } };
+  function vdEps(dye, l) { const d = VD.DYES[dye]; return d.eps * SHAPE[dye](l) / SHAPE[dye](d.lmax); }                    // L mol⁻¹ cm⁻¹
+  function vdSetup(seed) { const r = rngOf("dye|" + seed);
+    return { seed, n: 0, stock: { blue: rnd(4.00 + 2.00 * r(), 2), yellow: rnd(20.0 + 10.0 * r(), 1) },                           // µM, printed on the bottles
+      mix: { blue: rnd(2.0 + 3.0 * r(), 3), yellow: rnd(10 + 15 * r(), 2) } }; }                                                   // µM, unknown to the student
+  function vdConc(S, sample) { return sample === "blue" ? { blue: S.stock.blue, yellow: 0 } : sample === "yellow" ? { blue: 0, yellow: S.stock.yellow } : sample === "mix" ? S.mix : { blue: 0, yellow: 0 }; }
+  function vdTrue(S, sample, l) { const c = vdConc(S, sample); return (vdEps("blue", l) * c.blue + vdEps("yellow", l) * c.yellow) * 1e-6; }
+  function vdAbs(S, sample, l) { const A = vdTrue(S, sample, l) + (rngOf("dyeA|" + S.seed + "|" + (++S.n))() - 0.5) * 0.004; return A > VD.MAXA ? { over: true } : { A: rnd(Math.max(0, A), 3) }; }
+  /* Working on a student's logged points [[nm, A], ...] for one sample. */
+  function vdAt(pts, l) { for (let i = pts.length - 1; i >= 0; i--) if (pts[i][0] === l) return pts[i][1]; return null; }
+  function vdMax(pts) { if (!pts.length) return null; const last = {}; pts.forEach(p => last[p[0]] = p[1]); const ls = Object.keys(last).map(Number).sort((a, b) => a - b); let best = ls[0]; for (const l of ls) if (last[l] > last[best]) best = l;
+    const i = ls.indexOf(best), lo = i > 0 ? best - ls[i - 1] : Infinity, hi = i < ls.length - 1 ? ls[i + 1] - best : Infinity; return { lam: best, A: last[best], gap: Math.max(lo, hi) }; }
+  /* Everything that follows from the student's OWN log. logs = { blue: pts, yellow: pts, mix: pts }. */
+  function vdOwn(S, logs) { const mb = vdMax(logs.blue || []), my = vdMax(logs.yellow || []); if (!mb || !my) return { reason: "Record readings for the blue dye and for the yellow dye first." };
+    if (mb.gap > 2 || my.gap > 2) return { reason: "Near the " + (mb.gap > 2 ? "blue" : "yellow") + " dye's highest reading your points are more than 2 nm apart. Step through the peak in 1 or 2 nm steps, recording each reading, to locate the maximum." };
+    const o = { lB: mb.lam, lY: my.lam, eBB: mb.A / (S.stock.blue * 1e-6), eYY: my.A / (S.stock.yellow * 1e-6) }, bY = vdAt(logs.blue, o.lY), yB = vdAt(logs.yellow, o.lB), m1 = vdAt(logs.mix || [], o.lB), m2 = vdAt(logs.mix || [], o.lY);
+    if (bY == null || yB == null) return Object.assign(o, { partial: "Record the blue dye at " + o.lY + " nm and the yellow dye at " + o.lB + " nm too: each dye absorbs a little at the other's maximum." });
+    o.eBY = bY / (S.stock.blue * 1e-6); o.eYB = yB / (S.stock.yellow * 1e-6);
+    if (m1 == null || m2 == null) return Object.assign(o, { partial: "Record the green mixture at " + o.lB + " nm and at " + o.lY + " nm." });
+    const det = o.eBB * o.eYY - o.eYB * o.eBY; o.cB = (m1 * o.eYY - m2 * o.eYB) / det * 1e6; o.cY = (m2 * o.eBB - m1 * o.eBY) / det * 1e6; return o; }               // µM
+  function vdGrade(S, logs, ans) { const o = vdOwn(S, logs); if (o.reason) return { ok: false, reason: o.reason };
+    const rel = (a, b, t) => isFinite(a) && b != null && Math.abs(a - b) <= t * Math.abs(b), r = { lB: isFinite(ans.lB) && Math.abs(ans.lB - o.lB) <= 1, lY: isFinite(ans.lY) && Math.abs(ans.lY - o.lY) <= 1, eBB: rel(ans.eBB, o.eBB, 0.02), eYY: rel(ans.eYY, o.eYY, 0.02), cB: rel(ans.cB, o.cB, 0.03), cY: rel(ans.cY, o.cY, 0.03) }, hint = {};
+    if (!r.eBB && rel(ans.eBB, o.eBB * 1e-6, 0.02)) hint.eBB = "Convert the concentration from µmol/L to mol/L (× 10⁻⁶) before dividing.";
+    if (!r.eYY && rel(ans.eYY, o.eYY * 1e-6, 0.02)) hint.eYY = "Convert the concentration from µmol/L to mol/L (× 10⁻⁶) before dividing.";
+    if (o.cB != null) { const sB = vdAt(logs.mix, o.lB) / o.eBB * 1e6, sY = vdAt(logs.mix, o.lY) / o.eYY * 1e6; if (!r.cB && rel(ans.cB, sB, 0.03)) hint.cB = "That treats the absorbance at this wavelength as blue dye alone. The yellow dye absorbs a little there too: solve the two equations together."; if (!r.cY && rel(ans.cY, sY, 0.03)) hint.cY = "That treats the absorbance at this wavelength as yellow dye alone. The blue dye absorbs there too: solve the two equations together."; }
+    return { ok: Object.values(r).every(Boolean) && o.cB != null, parts: r, hint, own: o, partial: o.partial || null,
+      accuracy: o.cB == null ? null : { blue: rnd((o.cB - S.mix.blue) / S.mix.blue, 4), yellow: rnd((o.cY - S.mix.yellow) / S.mix.yellow, 4) } }; }
+  const API = { VD, vdEps, vdSetup, vdConc, vdTrue, vdAbs, vdAt, vdMax, vdOwn, vdGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1466,7 +1513,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4855,6 +4902,103 @@ return {
     <span><label for="ansQ">Charge passed (C)</label><br><input id="ansQ" inputmode="decimal" style="width:110px"></span><span><label for="ansT">Predicted mass of Cu (g)</label><br><input id="ansT" inputmode="decimal" style="width:110px"></span><span><label for="ansF">Your Faraday constant (C/mol)</label><br><input id="ansF" inputmode="decimal" style="width:130px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { dA.set(st.on ? st.amp.toFixed(3) : "0.000", "A"); dT.set(elapsed().toFixed(0), "s ×" + st.speed); },
+};
+};
+
+// ---------- Experiment 28: absorption spectra, molar absorptivity and a two-dye mixture (shared/vldye.js, gated by tools/verify_vldye.js; used
+// unchanged here: this file is the bench, not the science). A scanning visible spectrophotometer, a blank, a blue stock, a yellow stock and a
+// green mixture. Every reading the student keeps is recorded by the student; the instrument can also log a coarse scan.
+EXPS.dyes = function () {
+const CFG0 = { title: "Absorption Spectra and a Two-Dye Mixture", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_dyes") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|dyes", S = vdSetup(SEED);
+const SMP = { blank: ["Blank", "blank (distilled water)", 0xe8f2fa, .25], blue: ["Blue", "blue dye, " + S.stock.blue.toFixed(2) + " µM", 0x2b5fd6, .7], yellow: ["Yellow", "yellow dye, " + S.stock.yellow.toFixed(1) + " µM", 0xf2c81d, .7], mix: ["Green", "green mixture (unknown)", 0x3aa655, .7] };
+const st = { lambda: 500, inside: null, zeroed: false, A: null, msg: "", logs: { blue: [], yellow: [], mix: [] } };
+const STEPS0 = [
+  ["blank", "Put the blank in the spectrophotometer and press Zero. The instrument stores a baseline for its whole range."],
+  ["blue", "Blue dye: log a scan, then step through the peak in 1 or 2 nm steps, recording each reading, to find λmax."],
+  ["yellow", "Yellow dye: do the same and find its λmax."],
+  ["cross", "Record each dye at the other dye's λmax as well."],
+  ["mix", "Record the green mixture at both wavelengths."],
+  ["calc", "Find both λmax values, the molar absorptivity of each dye at its own λmax, and the concentration of each dye in the mixture."]];
+// ---------- bench
+const spec = new THREE.Group(); spec.position.set(.18, TOP, -.12); scene.add(spec); spec.name = "spec";
+box(.36, .12, .28, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .06, 0, spec); box(.36, .02, .07, M.dark, 0, .11, .12, spec);
+box(.08, .012, .07, M.dark, .1, .126, -.04, spec); box(.016, .002, .016, new THREE.MeshBasicMaterial({ color: 0x050505 }), .1, .121, -.04, spec);
+const sd = display(.14, .036, spec, -.06, .1215, .121, -1.0); box(.025, .01, .02, M.blueCap, .08, .121, .12, spec); box(.025, .01, .02, M.green, .12, .121, .12, spec);
+const rack = new THREE.Group(); rack.position.set(-.38, TOP, .12); scene.add(rack); box(.24, .03, .05, M.white, 0, .015, 0, rack);
+const KEYS = ["blank", "blue", "yellow", "mix"], cuvG = {}, cuvHome = {};
+KEYS.forEach((k, i) => { const g = new THREE.Group(); g.position.set(-.38 - .09 + i * .06, TOP + .03, .12); scene.add(g); g.name = "cuv_" + k;
+  box(.0125, .045, .0125, M.glass, 0, .0225, 0, g).castShadow = false; box(.0105, .034, .0105, liqMat(SMP[k][2], SMP[k][3]), 0, .018, 0, g).renderOrder = 1;
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.04, .012), new THREE.MeshBasicMaterial({ map: label([[SMP[k][0], 110, true]], .04, .012, "#fff") })); lb.position.set(0, -.016, .0255); g.add(lb); cuvG[k] = g; cuvHome[k] = g.position.clone(); });
+const tissue = new THREE.Group(); tissue.position.set(.42, TOP, .25); scene.add(tissue); box(.11, .06, .06, new THREE.MeshStandardMaterial({ color: 0x7aa7c7, roughness: .7 }), 0, .03, 0, tissue); box(.03, .02, .002, M.white, 0, .065, 0, tissue);
+// ---------- state
+function measureNow() { st.A = null; st.msg = ""; if (!st.inside) return; if (!st.zeroed) { st.msg = "Press Zero with the blank inside first."; return; } if (st.inside === "blank") { st.A = 0; return; }
+  const r = vdAbs(S, st.inside, st.lambda); if (r.over) st.msg = "Over range (above 2.000)."; else st.A = r.A; }
+function showSpec() { sd.set(st.A == null ? "-.---" : st.A.toFixed(3), "λ " + st.lambda + " nm  " + (st.inside ? SMP[st.inside][0] : "no cuvette")); }
+function marks() { const mb = vdMax(st.logs.blue), my = vdMax(st.logs.yellow); if (mb && mb.gap <= 2) mark("blue"); if (my && my.gap <= 2) mark("yellow");
+  if (mb && my && mb.gap <= 2 && my.gap <= 2) { if (vdAt(st.logs.blue, my.lam) != null && vdAt(st.logs.yellow, mb.lam) != null) mark("cross"); if (vdAt(st.logs.mix, mb.lam) != null && vdAt(st.logs.mix, my.lam) != null) mark("mix"); } }
+showSpec();
+// ---------- actions
+function goTo(l) { if (!PPE.on) return need(); if (l < VD.LMIN || l > VD.LMAX) return toast("This instrument works from " + VD.LMIN + " to " + VD.LMAX + " nm.", "bad"); st.lambda = Math.round(l); measureNow(); showSpec(); }
+function setWL() { if (!PPE.on) return need(); openReading({ title: "Set the wavelength", note: "Type the wavelength in nm (" + VD.LMIN + " to " + VD.LMAX + ").", label: "Wavelength (nm)", example: "629", dec: 0, decMsg: "Type a whole number of nanometres.",
+  draw: c => drawDigital(c, "λ " + st.lambda + " nm", "Spectrophotometer", "Range " + VD.LMIN + "–" + VD.LMAX + " nm, 1 nm steps"),
+  record: v => { if (v < VD.LMIN || v > VD.LMAX) { $("#read-msg").textContent = "This instrument works from " + VD.LMIN + " to " + VD.LMAX + " nm."; return false; } goTo(v); log("Set the wavelength to " + st.lambda + " nm."); } }); }
+function zero() { if (!PPE.on) return need(); if (st.inside !== "blank") return toast("Put the blank in the sample holder first.", "bad");
+  handTo(handR, wp(spec, .13), { dur: .3, hold: .3, done: () => { st.zeroed = true; measureNow(); showSpec(); mark("blank"); log("Zeroed with the blank. The instrument stored a baseline from " + VD.LMIN + " to " + VD.LMAX + " nm."); toast("Baseline stored: the blank reads 0.000 at every wavelength."); } }); }
+function insert(k) { if (!PPE.on) return need(); const prev = st.inside;
+  handTo(handR, wp(cuvG[k], .03), { dur: .4, hold: .5, done: () => { if (prev) cuvG[prev].position.copy(cuvHome[prev]); st.inside = k; cuvG[k].position.set(.18 + .1, TOP + .085, -.12 - .04); measureNow(); showSpec(); log("Wiped the " + SMP[k][1] + " cuvette with a tissue (held by the frosted sides) and put it in the sample holder."); } }); }
+function takeOut() { if (!st.inside) return toast("The sample holder is empty."); cuvG[st.inside].position.copy(cuvHome[st.inside]); log("Took the " + SMP[st.inside][1] + " cuvette out."); st.inside = null; measureNow(); showSpec(); }
+function ready() { if (!PPE.on) { need(); return false; } if (!st.inside) { toast("Put a cuvette in first.", "bad"); return false; } if (!st.zeroed) { toast("Zero the instrument with the blank first.", "bad"); return false; } if (st.inside === "blank") { toast("The blank is your zero. Record the dyes and the mixture."); return false; } return true; }
+function record() { if (!ready()) return; if (st.A == null) return toast(st.msg || "No reading.", "bad"); st.logs[st.inside].push([st.lambda, st.A]); marks(); drawData(); log("Recorded " + SMP[st.inside][0].toLowerCase() + ": A = " + st.A.toFixed(3) + " at " + st.lambda + " nm."); toast(st.lambda + " nm: " + st.A.toFixed(3) + " recorded."); }
+function scan() { if (!ready()) return; const k = st.inside, keep = st.lambda; let n = 0;
+  handTo(handR, wp(spec, .13), { dur: .3, hold: .6, done: () => { for (let l = VD.LMIN; l <= VD.LMAX; l += 10) { const r = vdAbs(S, k, l); if (!r.over) { st.logs[k].push([l, r.A]); n++; } } st.lambda = keep; measureNow(); showSpec(); marks(); drawData();
+    log("The instrument scanned the " + SMP[k][1] + " from " + VD.LMIN + " to " + VD.LMAX + " nm in 10 nm steps and logged " + n + " readings."); toast("Scan logged: " + n + " readings, 10 nm apart. Step through the peak yourself for λmax."); } }); }
+function clearLog(k) { st.logs[k] = []; drawData(); log("Cleared the logged readings for the " + SMP[k][0].toLowerCase() + " sample."); }
+// ---------- data and calculation (all from the student's own log)
+const COL = { blue: "#6aa8ff", yellow: "#ffd84a", mix: "#6fdc8c" };
+function drawData() { const c = $("#spc"); if (c) { const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#0f2b45"; g.fillRect(0, 0, W, H); const all = [].concat(st.logs.blue, st.logs.yellow, st.logs.mix), ym = Math.max(.2, ...all.map(p => p[1])) * 1.12, X = l => 44 + (W - 56) * (l - VD.LMIN) / (VD.LMAX - VD.LMIN), Y = a => H - 30 - (H - 42) * a / ym;
+    g.strokeStyle = "#2b5578"; g.strokeRect(44, 12, W - 56, H - 42); g.fillStyle = "#a9c3d6"; g.font = "12px Inter, Arial"; for (let l = 400; l <= 750; l += 50) g.fillText(String(l), X(l) - 10, H - 14); for (let a = 0; a <= ym; a += .2) g.fillText(a.toFixed(1), 18, Y(a) + 4); g.fillText("Absorbance against wavelength (nm), your recorded readings", 48, H - 1);
+    for (const k of ["blue", "yellow", "mix"]) { const last = {}; st.logs[k].forEach(p => last[p[0]] = p[1]); const ls = Object.keys(last).map(Number).sort((a, b) => a - b); g.strokeStyle = g.fillStyle = COL[k]; g.lineWidth = 1.5; g.setLineDash(k === "mix" ? [5, 3] : k === "yellow" ? [2, 2] : []); g.beginPath(); ls.forEach((l, i) => i ? g.lineTo(X(l), Y(last[l])) : g.moveTo(X(l), Y(last[l]))); g.stroke(); g.setLineDash([]); ls.forEach(l => { g.beginPath(); g.arc(X(l), Y(last[l]), 2, 0, 7); g.fill(); }); } }
+  for (const k of ["blue", "yellow", "mix"]) { const el = $("#lg-" + k); if (!el) continue; const m = vdMax(st.logs[k]), pts = st.logs[k].slice().sort((a, b) => a[0] - b[0]);
+    el.innerHTML = `<b>${SMP[k][0]}</b> (${k === "mix" ? "dashed" : k === "yellow" ? "dotted" : "solid"} line): ${pts.length ? pts.length + " readings; highest " + m.A.toFixed(3) + " at " + m.lam + " nm" : "no readings yet"}.` + (pts.length ? `<div style="max-height:96px;overflow:auto;font-variant-numeric:tabular-nums;font-size:12.5px;margin-top:2px">${pts.map(p => p[0] + " nm: " + p[1].toFixed(3)).join(" · ")}</div>` : ""); } }
+function sci(s) { s = String(s).trim(); return s === "" ? NaN : Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); }
+function check() { const ans = { lB: sci($("#ansLB").value), lY: sci($("#ansLY").value), eBB: sci($("#ansEB").value), eYY: sci($("#ansEY").value), cB: sci($("#ansCB").value), cY: sci($("#ansCY").value) }, g = vdGrade(S, st.logs, ans), out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; } const o = g.own;
+  const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own readings." : "❌ " + name + (show == null ? " can't be checked yet." : " doesn't follow from your own readings (about " + show + "). ") + (g.hint[k] || ""));
+  row("lB", "λmax of the blue dye", o.lB + " nm"); row("lY", "λmax of the yellow dye", o.lY + " nm"); row("eBB", "ε of the blue dye", o.eBB.toExponential(2) + " L mol⁻¹ cm⁻¹"); row("eYY", "ε of the yellow dye", o.eYY.toExponential(2) + " L mol⁻¹ cm⁻¹");
+  row("cB", "Blue dye in the mixture", o.cB == null ? null : o.cB.toFixed(2) + " µM"); row("cY", "Yellow dye in the mixture", o.cY == null ? null : o.cY.toFixed(1) + " µM"); if (g.partial) out.push(g.partial);
+  if (g.ok) { out.push("Tabulated values: 629 nm and 1.30 × 10⁵ for Blue 1, 427 nm and 2.73 × 10⁴ for Yellow 5. The tops of these bands are nearly flat, so a λmax a few nanometres away is a normal result. Compared with the true mixture, your blue is " + (g.accuracy.blue >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy.blue * 100).toFixed(1) + "% and your yellow " + (g.accuracy.yellow >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy.yellow * 100).toFixed(1) + "% — graded separately."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+const cuvAct = k => () => [["Wipe and put it in the spectrophotometer", () => insert(k)], ["Information", () => info(k === "blank" ? "Distilled water in a 1.00 cm cuvette: it zeroes the instrument." : k === "blue" ? "Blue 1 (Brilliant Blue FCF) stock, " + S.stock.blue.toFixed(2) + " µmol/L, in a 1.00 cm cuvette." : k === "yellow" ? "Yellow 5 (tartrazine) stock, " + S.stock.yellow.toFixed(1) + " µmol/L, in a 1.00 cm cuvette." : "A green food colouring: a mixture of the same blue and yellow dyes, concentrations unknown. 1.00 cm cuvette.")]].concat(k === "blank" ? [] : [["Clear this sample's recorded readings", () => clearLog(k)]]);
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.07, .97, -.03] }, spec: { p: [.22, 1.3, .3], t: [.18, 1.02, -.12] }, rack: { p: [-.36, 1.18, .45], t: [-.38, 1.0, .12] } },
+  ACTIONS: Object.assign({
+    spec: () => [["Record this reading", record], ["+1 nm", () => goTo(st.lambda + 1)], ["−1 nm", () => goTo(st.lambda - 1)], ["+10 nm", () => goTo(st.lambda + 10)], ["−10 nm", () => goTo(st.lambda - 10)], ["Set the wavelength", setWL], ["Zero with the blank", zero], ["Log a scan in 10 nm steps", scan], ["Take the cuvette out", takeOut], ["Look closely", () => focus("spec")]],
+    tissue: () => [["Information", () => info("Lint-free tissues. Wipe the clear faces of every cuvette before each reading.")]],
+  }, Object.fromEntries(KEYS.map(k => ["cuv_" + k, cuvAct(k)]))),
+  NAMES: Object.assign({ spec: "Spectrophotometer", tissue: "Lint-free tissues" }, Object.fromEntries(KEYS.map(k => ["cuv_" + k, "Cuvette: " + SMP[k][1]]))),
+  PICK: Object.assign({ spec, tissue }, Object.fromEntries(KEYS.map(k => ["cuv_" + k, cuvG[k]]))),
+  NEXT: { blank: "cuv_blank", blue: "cuv_blue", yellow: "cuv_yellow", cross: "spec", mix: "cuv_mix" },
+  ORDER: ["spec"].concat(KEYS.map(k => "cuv_" + k), ["tissue"]),
+  WORDS: Object.assign({ spec: "spectrophotometer spectrometer absorbance wavelength scan", tissue: "tissue wipe" }, { cuv_blank: "cuvette blank water", cuv_blue: "cuvette blue dye stock", cuv_yellow: "cuvette yellow dye stock tartrazine", cuv_mix: "cuvette green mixture unknown" }),
+  SEARCH_HINT: "spectrophotometer, cuvette",
+  sub(k) { if (k === "spec") return "λ " + st.lambda + " nm. " + (st.inside ? "In the holder: " + SMP[st.inside][1] + ". " : "Holder empty. ") + (st.zeroed ? (st.A == null ? st.msg : "Reads " + st.A.toFixed(3) + ".") : "Not zeroed."); if (k.startsWith("cuv_")) { const s = k.slice(4); return st.inside === s ? "In the spectrophotometer." : "In the rack." + (st.logs[s] ? " " + st.logs[s].length + " readings recorded." : ""); } return ""; },
+  FIELDS: [],
+  inv() { return { chem: KEYS.map(k => ["cuv_" + k, "#" + SMP[k][2].toString(16).padStart(6, "0"), SMP[k][0] + " cuvette", SMP[k][1]]),
+    equip: [["spec", "#dfe5ea", "Spectrophotometer", "380–750 nm, 1.00 cm path"], ["tissue", "#7aa7c7", "Lint-free tissues", ""]],
+    safety: "Goggles and gloves are required. Food dyes stain skin and clothing. Hold cuvettes by the frosted sides and wipe the clear faces. Dilute dye solutions go to the <b>waste</b> container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Stock solutions: blue dye ${S.stock.blue.toFixed(2)} µmol/L, yellow dye ${S.stock.yellow.toFixed(1)} µmol/L; path length 1.00 cm. Only readings you record (or a scan you log) appear here. The shapes of these spectra are a model, not measured spectra. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><canvas id="spc" width="560" height="250" style="border-radius:8px;max-width:100%" aria-label="Recorded absorption spectra"></canvas>
+    <div style="flex:1;min-width:240px;font-size:13px"><p id="lg-blue" style="margin:0 0 6px"></p><p id="lg-yellow" style="margin:0 0 6px"></p><p id="lg-mix" style="margin:0"></p></div></div>`; drawData(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">λmax is the wavelength of your highest recorded reading. ε = A ÷ (b × c) with b = 1.00 cm and c in mol/L. For the mixture, at each of the two wavelengths A = ε(blue) × c(blue) + ε(yellow) × c(yellow): two equations, two unknowns. You need each dye's ε at BOTH wavelengths.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansLB">λmax, blue (nm)</label><br><input id="ansLB" inputmode="decimal" style="width:80px"></span><span><label for="ansLY">λmax, yellow (nm)</label><br><input id="ansLY" inputmode="decimal" style="width:80px"></span>
+    <span><label for="ansEB">ε blue at its λmax</label><br><input id="ansEB" style="width:110px" placeholder="1.3e5"></span><span><label for="ansEY">ε yellow at its λmax</label><br><input id="ansEY" style="width:110px" placeholder="2.7e4"></span>
+    <span><label for="ansCB">Blue in mixture (µM)</label><br><input id="ansCB" inputmode="decimal" style="width:90px"></span><span><label for="ansCY">Yellow in mixture (µM)</label><br><input id="ansCY" inputmode="decimal" style="width:90px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
 };
 };
 
