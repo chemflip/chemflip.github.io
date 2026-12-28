@@ -989,6 +989,13 @@ if (typeof module !== "undefined" && module.exports)
      hard  Water hardness: Ca2+ and Mg2+ each bind one EDTA (1 : 1) at pH 10. Eriochrome Black T is wine red while
            any metal ion is free and blue once all of it is bound. Without the pH 10 buffer the indicator does not
            change colour.
+     borax Thermodynamics of borax dissolving (registry gen-34, gen-35): Na2B4O7·10H2O(s) = 2 Na+ + B4O5(OH)4 2- + 8 H2O,
+           Ksp = [Na+]^2 [borate] = 4 s^3. Saturated solutions kept at five temperatures are sampled (10.00 mL) and the
+           borate titrated with standard HCl: B4O5(OH)4 2- + 2 H+ + 3 H2O → 4 H3BO3 (ONE borate : TWO HCl), bromocresol
+           green going from blue through green (end point) to yellow. The model's own facts: ΔH° = 110.0 kJ/mol and
+           ΔS° = 334.0 J/(mol·K), both constant from 20 to 55 °C, so ln Ksp = -ΔH°/(RT) + ΔS°/R exactly (R = 8.314);
+           concentrations stand for activities, and the pipette delivers 10.00 mL at every temperature. These two
+           numbers are compared with the student's result after the check and are never graded.
    DETERMINISTIC, never AI. Reactions go to completion; colours follow from the moles left in the flask.
    Molar masses: ascorbic acid 176.12, H2O2 34.014, CaCO3 100.09 g/mol. */
 (function (G) {
@@ -997,8 +1004,14 @@ if (typeof module !== "undefined" && module.exports)
   const VR = { DROP: 0.05, M: { vitc: 176.12, h2o2: 34.014, hard: 100.09 },
     vitc: { title: "Vitamin C by iodine titration", titrant: "I₂", tname: "Iodine solution", aliq: 25.00, ratio: 1, need: ["starch"], ind: "starch" },
     h2o2: { title: "Hydrogen peroxide by permanganate titration", titrant: "KMnO₄", tname: "Potassium permanganate", aliq: 25.00, ratio: 2.5, need: ["acid"], ind: null },
-    hard: { title: "Water hardness by EDTA titration", titrant: "EDTA", tname: "EDTA solution", aliq: 50.00, ratio: 1, need: ["buffer", "ebt"], ind: "ebt" } };
+    hard: { title: "Water hardness by EDTA titration", titrant: "EDTA", tname: "EDTA solution", aliq: 50.00, ratio: 1, need: ["buffer", "ebt"], ind: "ebt" },
+    borax: { title: "Thermodynamics of borax dissolving", titrant: "HCl", tname: "Hydrochloric acid", aliq: 10.00, ratio: 0.5, need: ["bcg"], ind: "bcg" },
+    BX: { DH: 110.0, DS: 334.0, R: 8.314, T: [22, 29.5, 37, 44.5, 52], T0: 298.15 } };
+  function vrBoraxK(Tc) { return Math.exp(-VR.BX.DH * 1000 / (VR.BX.R * (Tc + 273.15)) + VR.BX.DS / VR.BX.R); }      // Ksp at Tc °C
+  function vrBoraxS(Tc) { return Math.cbrt(vrBoraxK(Tc) / 4); }                                                     // mol/L of borate in the saturated solution
+  function vrBoraxRead(S, i, n) { return rnd(S.series[i].T + (rngOf("volt|" + S.seed + "|" + i + "|" + n)() - 0.5) * 0.08, 1); }
   function vrSetup(exp, seed) { const r = rngOf("vol|" + exp + "|" + seed);
+    if (exp === "borax") { const series = VR.BX.T.map(t => { const T = rnd(t + (r() - 0.5) * 1.6, 2); return { T, conc: vrBoraxS(T) }; }); return { exp, seed, ct: rnd(0.4950 + 0.0100 * r(), 4), truth: VR.BX.DH, conc: series[0].conc, series }; }
     if (exp === "vitc") { const mg = rnd(485 + 30 * r(), 1); return { exp, seed, ct: rnd(0.00980 + 0.00040 * r(), 5), truth: mg, conc: mg / 1000 / VR.M.vitc / 0.2500 }; }           // mg per tablet; mol/L in the 250.0 mL flask
     if (exp === "h2o2") { const pct = rnd(2.85 + 0.30 * r(), 3); return { exp, seed, ct: rnd(0.01950 + 0.00100 * r(), 5), truth: pct, conc: pct * 10 / VR.M.h2o2 * 10.00 / 250.0 }; }   // % w/v in the bottle; mol/L after dilution
     const h = rnd(120 + 130 * r(), 1); return { exp, seed, ct: rnd(0.00990 + 0.00020 * r(), 5), truth: h, conc: h / 1000 / VR.M.hard };                                         // mg CaCO3 per litre; mol/L of Ca + Mg
@@ -1012,6 +1025,7 @@ if (typeof module !== "undefined" && module.exports)
   function vrEquiv(S, f) { return f.n / vrRatio(S, f) / S.ct * 1000; }                                              // mL at equivalence
   function vrState(S, f) { const left = vrLeft(S, f), ex = vrExcess(S, f), drop = S.ct * VR.DROP / 1000;
     if (S.exp === "vitc") return f.prep.starch ? (ex > 0 ? { colour: "blue-black", end: true } : { colour: "colourless", end: false }) : { colour: ex > 10 * drop ? "pale yellow" : "colourless", end: false };
+    if (S.exp === "borax") return !f.prep.bcg ? { colour: "colourless", end: false } : left > 0 ? { colour: "blue", end: false } : ex <= 2 * drop ? { colour: "green", end: true } : { colour: "yellow", end: true };
     if (S.exp === "h2o2") { if (!f.prep.acid) return { colour: f.v > 0 ? "brown and cloudy" : "colourless", end: false }; return ex <= 0 ? { colour: "colourless", end: false } : { colour: ex <= 2 * drop ? "pale pink" : "purple", end: true }; }
     if (!f.prep.ebt) return { colour: "colourless", end: false }; if (!f.prep.buffer) return { colour: "wine red", end: false };
     return left <= 0 ? { colour: "blue", end: true } : left < 0.02 * f.n ? { colour: "purple", end: false } : { colour: "wine red", end: false }; }
@@ -1025,7 +1039,23 @@ if (typeof module !== "undefined" && module.exports)
     if (S.exp !== "hard" && !r.a2 && near(ans.a2, o.a2 / 10)) hint.a2 = "Only 25.00 mL of the 250.0 mL solution was titrated: multiply by 10 for the whole flask.";
     if (S.exp === "hard" && !r.a2 && near(ans.a2, o.a2 * VR.hard.aliq / 1000)) hint.a2 = "That is the milligrams in your 50.00 mL sample. Hardness is per litre: divide by 0.05000 L.";
     return { ok: r.a1 && r.a2, parts: r, hint, own: o, accuracy: rnd((o.a2 - S.truth) / S.truth, 4) }; }
-  const API = { VR, vrSetup, vrAliquot, vrBurStart, vrRatio, vrLeft, vrExcess, vrEquiv, vrState, vrOwn, vrGrade };
+  /* Borax, from the student's OWN readings. rows = [{ T (°C), v (mL of HCl) }] in bath order. */
+  function vrBoraxOwn(S, rows) { const pts = rows.map(r => { if (!(r && r.v > 0 && isFinite(r.T))) return null; const s = S.ct * r.v / 2 / VR.borax.aliq, K = 4 * s * s * s; return { T: r.T, v: r.v, s, K, x: 1 / (r.T + 273.15), y: Math.log(K) }; });
+    const p = pts.filter(Boolean), o = { pts, n: p.length }; if (p.length < 2) return o;
+    const mx = p.reduce((a, q) => a + q.x, 0) / p.length, my = p.reduce((a, q) => a + q.y, 0) / p.length, sxx = p.reduce((a, q) => a + (q.x - mx) * (q.x - mx), 0); if (!(sxx > 0)) return o;
+    const m = p.reduce((a, q) => a + (q.x - mx) * (q.y - my), 0) / sxx, b = my - m * mx, lo = p.reduce((a, q) => q.x > a.x ? q : a), hi = p.reduce((a, q) => q.x < a.x ? q : a), m2 = (hi.y - lo.y) / (hi.x - lo.x), b2 = lo.y - m2 * lo.x;
+    return Object.assign(o, { fit: { dh: -VR.BX.R * m / 1000, ds: VR.BX.R * b }, two: { dh: -VR.BX.R * m2 / 1000, ds: VR.BX.R * b2 } }); }
+  /* ans = { k: [5 values of Ksp], dh (kJ/mol), ds (J/(mol·K)), dg (kJ/mol at 25 °C) } */
+  function vrBoraxGrade(S, rows, ans) { const o = vrBoraxOwn(S, rows), near = (a, b, t) => isFinite(a) && Math.abs(a - b) <= t * Math.abs(b), parts = { k: [] }, hint = { k: [] };
+    o.pts.forEach((q, i) => { if (!q) { parts.k[i] = false; return; } const a = ans.k[i]; parts.k[i] = near(a, q.K, 0.03);
+      if (!parts.k[i]) hint.k[i] = near(a, q.s, 0.03) ? "That is the borate concentration s. Ksp = [Na⁺]²[borate] = (2s)² × s = 4s³." : near(a, q.s ** 3, 0.03) ? "Each borate comes with TWO Na⁺, so Ksp = (2s)² × s = 4s³, not s³." : near(a, 32 * q.s ** 3, 0.03) ? "One borate ion reacts with TWO HCl: moles of borate = moles of HCl ÷ 2." : near(a, 4 * (q.s * VR.borax.aliq) ** 3, 0.03) ? "Use the concentration, not the millimoles: divide by the 10.00 mL sample." : ""; });
+    const all = o.n === rows.length && !!o.fit;
+    if (all) { const either = (a, k, t) => near(a, o.fit[k], t) || near(a, o.two[k], t);
+      parts.dh = either(ans.dh, "dh", 0.04); if (!parts.dh) hint.dh = either(ans.dh / 1000, "dh", 0.04) ? "That is in J/mol. Divide by 1000 for kJ/mol." : either(-ans.dh, "dh", 0.04) ? "Check the sign: slope = −ΔH°/R, and your line slopes downward, so ΔH° is positive." : near(ans.dh, o.fit.dh / VR.BX.R, 0.04) ? "That is the slope (÷ 1000). ΔH° = −slope × R, with R = 8.314 J/(mol·K)." : "";
+      parts.ds = either(ans.ds, "ds", 0.04); if (!parts.ds) hint.ds = either(ans.ds * 1000, "ds", 0.04) ? "That is in kJ/(mol·K). Multiply by 1000 for J/(mol·K)." : near(ans.ds, o.fit.ds / VR.BX.R, 0.04) ? "That is the intercept. ΔS° = intercept × R." : "";
+      parts.dg = isFinite(ans.dg) && isFinite(ans.dh) && isFinite(ans.ds) && Math.abs(ans.dg - (ans.dh - VR.BX.T0 * ans.ds / 1000)) <= 0.3; if (!parts.dg && isFinite(ans.dg) && Math.abs(ans.dg - (ans.dh - 25 * ans.ds / 1000)) <= 0.3) hint.dg = "Use the temperature in kelvin: 298.15 K, not 25."; else if (!parts.dg && isFinite(ans.dg) && Math.abs(ans.dg - (ans.dh - VR.BX.T0 * ans.ds)) <= 0.3 * 1000) hint.dg = "ΔS° is in J/(mol·K) and ΔH° in kJ/mol: divide TΔS° by 1000 first."; }
+    return { ok: all && parts.k.every(Boolean) && parts.dh && parts.ds && parts.dg, parts, hint, own: o, all }; }
+  const API = { VR, vrBoraxK, vrBoraxS, vrBoraxRead, vrBoraxOwn, vrBoraxGrade, vrSetup, vrAliquot, vrBurStart, vrRatio, vrLeft, vrExcess, vrEquiv, vrState, vrOwn, vrGrade };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1143,6 +1173,88 @@ if (typeof module !== "undefined" && module.exports)
     const need = ["a", "b", "pO2", "n", "Ea"].filter(k => !(k in parts));
     return { ok: !need.length && Object.values(parts).every(Boolean), parts, hint, own: o, need }; }
   const API = { VN, vnPw, vnK, vnSetup, vnTemp, vnMoles, vnVolume, vnTimeFor, vnOwn, vnGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* ========== Solubility curve of potassium nitrate on the virtual bench (Part 151 / 173; registry gen-38) ==========
+   Four weighed portions of KNO3 are each dissolved hot in about 5 mL of weighed water, then cooled with stirring
+   until the first crystals appear. That temperature is the one at which the tube's composition is saturated.
+   DETERMINISTIC, never AI. The model's facts:
+     * Solubility of KNO3 in water, g per 100 g of water, from the tabulated values every 10 °C below; between
+       table points the model interpolates ln(solubility) linearly in temperature.
+     * A stirred solution holds a little more than its solubility before crystals form: in this model the first
+       crystals appear 0.3 °C below the saturation temperature. That number is the model's own and is never graded.
+     * Balance 0.01 g; thermometer 0.1 °C with ±0.04 °C of noise. The water is pipetted (5.00 mL) and weighed.
+   Nothing here is graded against the table: every answer is checked against the student's own readings. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VU = { M: 101.10, SUPER: 0.3, BATH: 90, TMIN: 15, TAB: [[0, 13.3], [10, 20.9], [20, 31.6], [30, 45.8], [40, 63.9], [50, 85.5], [60, 110], [70, 138], [80, 169], [90, 202], [100, 246]],
+    PLAN: { a: 2.2, b: 4.0, c: 6.0, d: 8.0 }, KEYS: ["a", "b", "c", "d"], TQ: [40, 45, 50, 55, 60] };
+  function vuSol(T) { const t = VU.TAB; if (T <= t[0][0]) return t[0][1]; if (T >= t[t.length - 1][0]) return t[t.length - 1][1];
+    for (let i = 1; i < t.length; i++) if (T <= t[i][0]) { const f = (T - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); return Math.exp(Math.log(t[i - 1][1]) + f * (Math.log(t[i][1]) - Math.log(t[i - 1][1]))); } }
+  function vuTsat(c) { const t = VU.TAB; if (c <= t[0][1]) return t[0][0]; if (c >= t[t.length - 1][1]) return t[t.length - 1][0];
+    for (let i = 1; i < t.length; i++) if (c <= t[i][1]) return t[i - 1][0] + (t[i][0] - t[i - 1][0]) * (Math.log(c) - Math.log(t[i - 1][1])) / (Math.log(t[i][1]) - Math.log(t[i - 1][1])); }
+  function vuSetup(seed) { const r = rngOf("solub|" + seed), port = {}; for (const k of VU.KEYS) port[k] = rnd(VU.PLAN[k] * (0.96 + 0.08 * r()), 2);
+    return { seed, port, Tq: VU.TQ[Math.floor(r() * VU.TQ.length) % VU.TQ.length], room: rnd(21 + 2 * r(), 1) }; }
+  function vuWater(S, n) { return rnd(4.97 + 0.04 * rngOf("solubw|" + S.seed + "|" + n)(), 2); }                      // g delivered by one 5.00 mL pipette filling
+  function vuBalance(S, g, n) { return rnd(g + (rngOf("solubb|" + S.seed + "|" + n)() - 0.5) * 0.012, 2); }
+  function vuConc(s, w) { return 100 * s / w; }                                                                       // g per 100 g of water
+  function vuCryst(s, w) { return vuTsat(vuConc(s, w)) - VU.SUPER; }                                                  // temperature at which the first crystals appear
+  function vuRead(S, T, n) { return rnd(T + (rngOf("solubr|" + S.seed + "|" + n)() - 0.5) * 0.08, 1); }
+  function vuSolid(s, w, T) { return Math.max(0, s - vuSol(T) * w / 100); }                                           // g of solid present at equilibrium
+  /* From the student's OWN readings. d = { a|b|c|d: { s, w, T } } (g, g, °C). */
+  function vuOwn(d) { const o = {}; for (const k of VU.KEYS) { const r = d[k]; if (r && r.s > 0 && r.w > 0 && isFinite(r.T)) o[k] = { c: vuConc(r.s, r.w), T: r.T }; } return o; }
+  function vuInterp(o, Tq) { const p = Object.values(o).sort((x, y) => x.T - y.T); for (let i = 1; i < p.length; i++) if (Tq >= p[i - 1].T && Tq <= p[i].T && p[i].T > p[i - 1].T) { const f = (Tq - p[i - 1].T) / (p[i].T - p[i - 1].T);
+      return { lin: p[i - 1].c + f * (p[i].c - p[i - 1].c), log: Math.exp(Math.log(p[i - 1].c) + f * (Math.log(p[i].c) - Math.log(p[i - 1].c))) }; } return null; }
+  function vuGrade(d, ans, Tq) { const o = vuOwn(d), need = VU.KEYS.filter(k => !o[k]), parts = {}, hint = {}, near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.03 * Math.abs(b);
+    for (const k of VU.KEYS) if (o[k]) { const r = d[k]; parts[k] = near(ans[k], o[k].c);
+      if (!parts[k] && near(ans[k], r.s / r.w)) hint[k] = "That is grams per gram of water. Solubility is quoted per 100 g of water: multiply by 100.";
+      else if (!parts[k] && near(ans[k], 100 * r.s / (r.s + r.w))) hint[k] = "That is grams per 100 g of SOLUTION. Divide by the mass of the water alone.";
+      else if (!parts[k] && near(ans[k], r.s)) hint[k] = "That is the mass you weighed. Scale it to 100 g of water: 100 × g of KNO₃ ÷ g of water."; }
+    const it = need.length ? null : vuInterp(o, Tq);
+    if (it) { const lo = Math.min(it.lin, it.log) * 0.96, hi = Math.max(it.lin, it.log) * 1.04; parts.q = isFinite(ans.q) && ans.q >= lo && ans.q <= hi; }
+    if (o.a && o.d) { const x = o.d.c - o.a.c; parts.x = near(ans.x, x); if (!parts.x && near(ans.x, o.d.c)) hint.x = "That is everything dissolved at the higher temperature. Subtract what is still dissolved at the lower one."; }
+    return { ok: !need.length && !!it && VU.KEYS.every(k => parts[k]) && parts.q && parts.x, parts, hint, own: o, need, interp: it, noBracket: !need.length && !it }; }
+  const API = { VU, vuSol, vuTsat, vuSetup, vuWater, vuBalance, vuConc, vuCryst, vuRead, vuSolid, vuOwn, vuInterp, vuGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* ========== Graham's law of effusion on the virtual bench (Part 151 / 173; registry gen-29) ==========
+   A gas syringe under a constant load pushes 50.0 mL of gas (from the 55 mL mark to the 5 mL mark) through a pinhole
+   in a thin foil into the room. Two light gates time the plunger. The same pinhole, temperature and load are used
+   for every gas, so the time is inversely proportional to the rate of effusion.
+   DETERMINISTIC, never AI. The model's facts:
+     * Ideal effusion: rate ∝ 1/√M, so time = t(N2) × √(M / M(N2)). Each student's pinhole has its own t(N2), 38-46 s.
+     * Run-to-run scatter of ±0.3 %; the timer shows 0.01 s.
+     * The syringe and its tubing keep 15 % of whatever was in them when they are refilled once. Flushing (three
+       fill-and-expel cycles before the final filling) leaves 0.05 %. A mixture effuses, in this model, as a gas of
+       its mole-fraction mean molar mass; real mixtures change composition as they effuse, which is not modelled.
+     * The syringe starts full of air (28.96 g/mol).
+   Molar masses: He 4.003, N2 28.014, CO2 44.009; unknowns Ne 20.180, O2 31.998, Ar 39.948, Kr 83.798 g/mol. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VJ = { MN2: 28.014, AIR: 28.96, DEAD: 0.15, VOL: 50.0, GAS: { n2: { name: "Nitrogen", f: "N₂", M: 28.014 }, he: { name: "Helium", f: "He", M: 4.003 }, co2: { name: "Carbon dioxide", f: "CO₂", M: 44.009 }, unk: { name: "Unknown gas", f: "X" } },
+    UNK: [{ name: "neon", f: "Ne", M: 20.180 }, { name: "oxygen", f: "O₂", M: 31.998 }, { name: "argon", f: "Ar", M: 39.948 }, { name: "krypton", f: "Kr", M: 83.798 }], KEYS: ["n2", "he", "co2", "unk"] };
+  function vjSetup(seed) { const r = rngOf("graham|" + seed), u = VJ.UNK[Math.floor(r() * VJ.UNK.length) % VJ.UNK.length]; return { seed, t0: rnd(38 + 8 * r(), 2), unk: u, room: rnd(21 + 2 * r(), 1) }; }
+  function vjM(S, k) { return k === "unk" ? S.unk.M : VJ.GAS[k].M; }
+  /* Molar mass of what is in the syringe after filling with gas k over a previous content of molar mass Mprev. */
+  function vjFill(S, k, Mprev, flushed) { const f = flushed ? Math.pow(VJ.DEAD, 4) : VJ.DEAD; return (1 - f) * vjM(S, k) + f * Mprev; }
+  function vjTrue(S, M) { return S.t0 * Math.sqrt(M / VJ.MN2); }                                                       // s for 50.0 mL, no scatter
+  function vjTime(S, M, n) { return rnd(vjTrue(S, M) * (1 + (rngOf("grahamt|" + S.seed + "|" + n)() - 0.5) * 0.006), 2); } // what the timer shows on run n
+  /* From the student's OWN times. d = { n2: [t, t], he: [...], co2: [...], unk: [...] } in seconds. */
+  function vjOwn(d) { const o = {}; for (const k of VJ.KEYS) { const v = (d[k] || []).filter(x => x > 0); if (v.length) o[k] = { n: v.length, t: v.reduce((a, b) => a + b, 0) / v.length, spread: Math.max(...v) - Math.min(...v) }; }
+    if (o.n2) { for (const k of ["he", "co2", "unk"]) if (o[k]) o[k].rate = o.n2.t / o[k].t; if (o.unk) o.unk.M = VJ.MN2 * Math.pow(o.unk.t / o.n2.t, 2); } return o; }
+  function vjGrade(d, ans) { const o = vjOwn(d), need = VJ.KEYS.filter(k => !o[k] || o[k].n < 2), near = (a, b, t) => isFinite(a) && Math.abs(a - b) <= t * Math.abs(b), parts = {}, hint = {};
+    if (!o.n2) return { ok: false, parts, hint, own: o, need, reason: "Time nitrogen first: every result is a comparison with it." };
+    for (const k of ["he", "co2"]) { const p = Math.sqrt(VJ.MN2 / VJ.GAS[k].M); parts["p" + k] = near(ans["p" + k], p, 0.01);
+      if (!parts["p" + k]) hint["p" + k] = near(ans["p" + k], VJ.MN2 / VJ.GAS[k].M, 0.01) ? "Take the square root: rates go as 1/√M, not 1/M." : near(ans["p" + k], 1 / p, 0.01) ? "That is upside down: the LIGHTER gas effuses faster, so rate(gas) ÷ rate(N₂) = √(M of N₂ ÷ M of gas)." : "";
+      if (o[k]) { parts["r" + k] = near(ans["r" + k], o[k].rate, 0.015); if (!parts["r" + k] && near(ans["r" + k], 1 / o[k].rate, 0.015)) hint["r" + k] = "That is the ratio of the TIMES. A shorter time is a faster rate: rate(gas) ÷ rate(N₂) = t(N₂) ÷ t(gas)."; } }
+    if (o.unk) { parts.m = near(ans.m, o.unk.M, 0.03); if (!parts.m) hint.m = near(ans.m, VJ.MN2 * o.unk.t / o.n2.t, 0.03) ? "Molar mass goes as the SQUARE of the time: M = 28.014 × (t of unknown ÷ t of N₂)²." : near(ans.m, VJ.MN2 * Math.pow(o.n2.t / o.unk.t, 2), 0.03) ? "That is upside down: a gas that takes longer is heavier. M = 28.014 × (t of unknown ÷ t of N₂)²." : ""; }
+    return { ok: !need.length && ["phe", "pco2", "rhe", "rco2", "m"].every(k => parts[k]), parts, hint, own: o, need }; }
+  function vjNearest(M) { return VJ.UNK.reduce((a, u) => Math.abs(u.M - M) < Math.abs(a.M - M) ? u : a); }
+  const API = { VJ, vjSetup, vjM, vjFill, vjTrue, vjTime, vjOwn, vjGrade, vjNearest };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1681,7 +1793,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -5170,11 +5282,12 @@ return {
 };
 };
 
-// ---------- Experiments 29-31: vitamin C (iodine), hydrogen peroxide (permanganate) and water hardness (EDTA). One bench for three titrations
+// ---------- Experiments 29-31 and 37: vitamin C (iodine), hydrogen peroxide (permanganate), water hardness (EDTA) and the thermodynamics of
+// borax dissolving (HCl; a SERIES of five saturated baths, one titration each, instead of repeated trials). One bench for all four
 // (shared/vlvol.js, gated by tools/verify_vlvol.js; used unchanged here: this file is the bench, not the science). A burette of standard
 // titrant, a pipette, a flask and the reagents each method needs. The student reads the burette and decides where the end point is.
 (function () {
-const HEX = { colourless: 0xffffff, "blue-black": 0x1a1f4a, "pale yellow": 0xf6eeb0, "pale pink": 0xffd3e6, purple: 0x7a2a8a, "brown and cloudy": 0x7a5230, "wine red": 0xa02a4a, blue: 0x2f6fd0 };
+const HEX = { colourless: 0xffffff, "blue-black": 0x1a1f4a, "pale yellow": 0xf6eeb0, "pale pink": 0xffd3e6, purple: 0x7a2a8a, "brown and cloudy": 0x7a5230, "wine red": 0xa02a4a, blue: 0x2f6fd0, green: 0x3fae6a, yellow: 0xf2d94a };
 const CF = {
   vitc: { title: "Vitamin C by Iodine Titration", burCol: 0x8a4a1a, cap: "amber", tLines: c => [["Iodine solution", 42, true], ["I₂  " + c + " M", 44, true, "#0E2841"], ["standardised today", 32, true]], tInfo: c => "Standardised iodine solution (iodine dissolved in potassium iodide), " + c + " M. Stains skin and clothing.",
     sName: "Vitamin C tablet solution", sLow: "vitamin C tablet solution", sLines: [["Vitamin C tablet", 42, true], ["1 tablet in 250.0 mL", 38, true, "#0E2841"], ["made up today", 32, true]], sInfo: "One vitamin C tablet (label: 500 mg of ascorbic acid, 176.12 g/mol) dissolved in distilled water and made up to 250.0 mL in a volumetric flask. Ascorbic acid is slowly oxidised by air, so it is titrated promptly.",
@@ -5200,13 +5313,42 @@ const CF = {
     calc: c => "mmol EDTA = " + c + " × mean volume (mL) = mmol of Ca²⁺ + Mg²⁺ (1 : 1). Expressed as calcium carbonate: mg = mmol × 100.09. Per litre: divide by the sample volume, 0.05000 L.",
     truth: g => "Compared with the true hardness of this sample, your result is " + g + ". Above about 120 mg/L water is usually called hard.",
     miss: { buffer: "A trial was titrated without the pH 10 buffer, so the indicator could not change colour.", ebt: "A trial was titrated without indicator, so the end point could not be seen." },
-    safety: "Goggles and gloves are required. The pH 10 buffer contains ammonia: irritant, use it in the hood or with good ventilation. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-86" } };
+    safety: "Goggles and gloves are required. The pH 10 buffer contains ammonia: irritant, use it in the hood or with good ventilation. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-86" },
+  borax: { title: "Thermodynamics of Borax Dissolving", burCol: 0xe8f1fb, cap: "red", series: 5, tLines: c => [["Hydrochloric acid", 40, true], ["HCl  " + c + " M", 44, true, "#0E2841"], ["standardised", 32, true]], tInfo: c => "Standardised hydrochloric acid, " + c + " M. Corrosive.",
+    sName: "Saturated borax baths 1–5", sLow: "saturated borax solution", sLines: [["Saturated borax", 40, true], ["baths 1 to 5", 42, true, "#0E2841"], ["solid at the bottom", 30, true]], sInfo: "Five flasks of borax, Na₂B₄O₇·10H₂O, stirred with excess solid for an hour in water baths at five temperatures (coolest is bath 1), then left to settle. Each is saturated at its own temperature. All are below 60 °C, where the decahydrate is the stable solid. Only the clear liquid is sampled, with a pipette warmed in the same bath.",
+    adds: [{ k: "bcg", name: "Bromocresol green", lab: "Bromocresol green", act: "Add 3 drops of bromocresol green", col: 0x2a6fb0, info: "Bromocresol green is blue in the basic borate solution, green at the end point and yellow once acid is in excess." }],
+    endText: "the blue has just turned green",
+    steps: (AL, low) => [["fill", "Rinse and fill the burette with the hydrochloric acid. Note its concentration on the bottle."],
+      ["s1", "Bath 1 (the coolest): read and record its thermometer, pipette " + AL + " mL of the clear solution into the flask, add bromocresol green, record the starting burette reading, titrate to green and record the final reading."],
+      ["s2", "Bath 2: empty and rinse the flask, then do the same."], ["s3", "Bath 3: repeat."], ["s4", "Bath 4: repeat. Refill the burette between titrations if it will run short."], ["s5", "Bath 5 (the warmest): repeat."],
+      ["calc", "Calculate Ksp at each temperature, then ΔH°, ΔS° and ΔG° from a line through ln Ksp against 1/T."]],
+    dataNote: (AL, CT) => "Each bath is sampled once: " + AL + " mL of clear saturated solution, titrated with your " + CT + " M HCl. One borate ion reacts with two HCl. Read every value yourself.",
+    plot(o) { const p = o.pts.filter(Boolean); let h = `<line x1="46" y1="150" x2="300" y2="150" stroke="#0E2841"/><line x1="46" y1="150" x2="46" y2="12" stroke="#0E2841"/><text x="173" y="180" font-size="10.5" text-anchor="middle" fill="#0E2841">1000 / T (1/K)</text><text x="12" y="82" font-size="10.5" text-anchor="middle" fill="#0E2841" transform="rotate(-90 12 82)">ln Ksp</text>`;
+      const X = x => 46 + (x * 1000 - 3.0) / 0.5 * 254, Y = y => 150 - (y + 6) / 6 * 138;
+      for (let x = 3.0; x <= 3.501; x += .1) h += `<line x1="${X(x / 1000).toFixed(1)}" y1="150" x2="${X(x / 1000).toFixed(1)}" y2="154" stroke="#0E2841"/><text x="${X(x / 1000).toFixed(1)}" y="166" font-size="10" text-anchor="middle" fill="#0E2841">${x.toFixed(1)}</text>`;
+      for (let y = -6; y <= 0; y += 2) h += `<line x1="42" y1="${Y(y).toFixed(1)}" x2="46" y2="${Y(y).toFixed(1)}" stroke="#0E2841"/><text x="39" y="${(Y(y) + 3).toFixed(1)}" font-size="10" text-anchor="end" fill="#0E2841">${y}</text>`;
+      p.forEach(q => { if (q.x * 1000 >= 3.0 && q.x * 1000 <= 3.5 && q.y >= -6 && q.y <= 0) h += `<circle cx="${X(q.x).toFixed(1)}" cy="${Y(q.y).toFixed(1)}" r="3.5" fill="#156082"/>`; });
+      return { svg: h, label: p.length ? "Your points, ln Ksp against 1000 over T: " + p.map(q => (q.x * 1000).toFixed(3) + ", " + q.y.toFixed(2)).join("; ") : "Your ln Ksp points: none complete yet" }; },
+    calcHtml: (CT, n) => `<p style="margin:0 0 6px;font-size:13.5px">mmol HCl = ${CT} × volume used (mL); mmol borate = mmol HCl ÷ 2; s = [borate] = mmol ÷ 10.00 mL. K<sub>sp</sub> = [Na⁺]²[borate] = 4s³. Plot ln K<sub>sp</sub> against 1/T (T in kelvin): slope = −ΔH°/R, intercept = ΔS°/R, R = 8.314 J/(mol·K). ΔG° = ΔH° − TΔS° at 298.15 K.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${Array.from({ length: n }, (_, i) => `<span><label for="ansK${i}">K<sub>sp</sub>, bath ${i + 1}</label><br><input id="ansK${i}" inputmode="decimal" style="width:96px"></span>`).join("")}
+      <span><label for="ansDH">ΔH° (kJ/mol)</label><br><input id="ansDH" inputmode="decimal" style="width:96px"></span><span><label for="ansDS">ΔS° (J/(mol·K))</label><br><input id="ansDS" inputmode="decimal" style="width:96px"></span><span><label for="ansDG">ΔG° at 25 °C (kJ/mol)</label><br><input id="ansDG" inputmode="decimal" style="width:96px"></span>
+      <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`,
+    check(x) { const rows = x.st.rec.map((r, i) => ({ T: r.T === "" ? NaN : Number(r.T), v: x.vols[i] })), ans = { k: rows.map((_, i) => x.val("#ansK" + i)), dh: x.val("#ansDH"), ds: x.val("#ansDS"), dg: x.val("#ansDG") }, g = vrBoraxGrade(x.S, rows, ans), o = g.own, out = [];
+      rows.forEach((_, i) => out.push(!o.pts[i] ? "• Bath " + (i + 1) + ": its temperature and both burette readings are not all recorded yet." : !isFinite(ans.k[i]) ? "• Ksp, bath " + (i + 1) + ": not entered yet." : g.parts.k[i] ? "✅ Ksp for bath " + (i + 1) + " follows from your own data." : "❌ Ksp for bath " + (i + 1) + " doesn't follow from your own data (about " + o.pts[i].K.toPrecision(3) + ", from s = " + o.pts[i].s.toFixed(4) + " M). " + (g.hint.k[i] || "")));
+      if (!g.all) out.push("• ΔH°, ΔS° and ΔG° need all five baths: the line is drawn through five points.");
+      else { const row = (k, id, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data" + show + ". " + (g.hint[k] || ""));
+        row("dh", "#ansDH", "ΔH°", " (a best-fit line through your five points gives about " + o.fit.dh.toFixed(1) + " kJ/mol)"); row("ds", "#ansDS", "ΔS°", " (your line gives about " + o.fit.ds.toFixed(0) + " J/(mol·K))"); row("dg", "#ansDG", "ΔG° at 25 °C", isFinite(ans.dh) && isFinite(ans.ds) ? " (ΔH° − 298.15 K × ΔS° with your own two values is " + (ans.dh - 298.15 * ans.ds / 1000).toFixed(1) + " kJ/mol)" : " (enter ΔH° and ΔS° first)"); }
+      if (g.ok) { out.push("The values built into this simulation are ΔH° = " + VR.BX.DH.toFixed(1) + " kJ/mol and ΔS° = " + VR.BX.DS.toFixed(0) + " J/(mol·K); your ΔH° is " + (o.fit.dh >= VR.BX.DH ? "high" : "low") + " by " + Math.abs((o.fit.dh - VR.BX.DH) / VR.BX.DH * 100).toFixed(1) + "% — graded separately. Dissolving borax takes in heat (ΔH° > 0) and increases disorder (ΔS° > 0); at 25 °C ΔG° is positive, which is the same statement as Ksp < 1. A small error in each titration is multiplied by three in Ksp, because s is cubed.");
+        const used = x.st.rec.filter(r => r.v0 !== "" && r.v1 !== ""); if (used.some(r => r.missing.length)) out.push("A sample was titrated without bromocresol green, so its end point could not be seen."); if (used.some(r => r.end === false && !r.missing.length)) out.push("A final reading was recorded before the solution had turned green, so that volume is too small."); x.mark("calc"); }
+      x.$("#calc-msg").innerHTML = out.join("<br>"); },
+    safety: "Goggles and gloves are required. Hydrochloric acid is corrosive. Borax is harmful if swallowed and a reproductive hazard: do not raise dust, and wash your hands. The baths are warm. Titrated mixtures go to <b>Aqueous waste</b>.", video: "gen-34" } };
 function make(EXP) { return function () {
 const C = CF[EXP], V = VR[EXP], CFG0 = { title: C.title, guide: "guided", steps: {}, extra: [] };
 let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_" + EXP) || "{}")); } catch (e) {}
 const SEED = SEEDBASE + "|" + EXP, S = vrSetup(EXP, SEED), CT = S.ct.toFixed(5), AL = V.aliq.toFixed(2), preps = C.adds.map(a => a.name.toLowerCase()).join(" and ");
-const st = { bur: null, nFill: 0, nPip: 0, flask: null, t: 0, rec: [0, 1, 2].map(() => ({ v0: "", v1: "", end: null, missing: [] })) };
-const STEPS0 = [
+const SER = C.series || 0, N = SER || 3, UNIT = SER ? "Bath " : "Trial ";
+const st = { bur: null, nFill: 0, nPip: 0, nT: 0, flask: null, t: 0, rec: Array.from({ length: N }, () => ({ T: "", v0: "", v1: "", end: null, missing: [] })) };
+const STEPS0 = SER ? C.steps(AL, C.sLow) : [
   ["fill", "Rinse and fill the burette with the " + V.tname.toLowerCase() + ". Note its concentration on the bottle."],
   ["t1a", "Trial 1: pipette " + AL + " mL of the " + C.sLow + " into the flask, add the " + preps + ", and record the starting burette reading."],
   ["t1b", "Titrate, swirling, to " + C.endText + ". Record the final reading, then empty and rinse the flask."],
@@ -5222,6 +5364,7 @@ const flask = new THREE.Group(); flask.position.set(.1, TOP + .012, -.08); scene
 const FP = [[0, 0], [.038, 0], [.04, .003], [.013, .085], [.013, .11], [.015, .112]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
 const flLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xffffff, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq); let drawn = -1;
 const bS = bottle(-.4, -.2, "sample", C.sLines, M.blueCap), bT = bottle(-.26, -.2, "titrant", C.tLines(CT), M[C.cap] || M.dark);
+let tUnit = null, td = null; if (SER) { tUnit = new THREE.Group(); tUnit.position.set(-.4, TOP, .08); scene.add(tUnit); tUnit.name = "thermo"; box(.13, .045, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .0225, 0, tUnit); td = display(.1, .034, tUnit, 0, .0455, .01, -Math.PI / 2); }
 const AD = {}; C.adds.forEach((a, i) => { const g = new THREE.Group(); g.position.set(.3 + i * .1, TOP, .08); scene.add(g); g.name = "add_" + a.k; cyl(.014, .016, .05, new THREE.MeshStandardMaterial({ color: a.col, roughness: .5 }), 0, .025, 0, g); cyl(.006, .006, .03, M.dark, 0, .065, 0, g);
   const lb = new THREE.Mesh(new THREE.PlaneGeometry(.06, .02), new THREE.MeshBasicMaterial({ map: label([[a.lab, 70, true]], .06, .02, "#fff") })); lb.position.set(0, .012, .034); lb.rotation.x = -.5; g.add(lb); AD[a.k] = g; });
 // ---------- state
@@ -5232,7 +5375,14 @@ function place() { burLq.visible = st.bur != null && st.bur < 50; if (st.bur != 
 function fillBur() { if (!PPE.on) return need(); if (st.flask && st.flask.v > 0) return toast("A titration is under way. Finish it and empty the flask before refilling the burette.", "bad");
   handTo(handR, wp(stand, .75), { dur: .5, hold: .9, done: () => { st.bur = vrBurStart(S, ++st.nFill); place(); mark("fill"); log("Rinsed the burette twice with the " + CT + " M " + V.titrant + " solution, filled it, and cleared the air bubble from the tip."); toast("Burette filled. Read it yourself."); } }); }
 function pipette() { if (!PPE.on) return need(); if (st.flask) return toast("The flask already holds a sample. Empty and rinse it first.", "bad");
-  handTo(handL, wp(flask, .14), { dur: .5, hold: .8, done: () => { const v = vrAliquot(S, ++st.nPip); st.flask = { n: v / 1000 * S.conc, vol: v, prep: {}, v: 0 }; place(); log("Pipetted " + AL + " mL of the " + C.sLow + " into the clean flask with a volumetric pipette."); } }); }
+  if (SER && st.rec[st.t].v1 !== "") return toast("All " + N + " baths have been titrated.");
+  if (SER && st.rec[st.t].T === "") return toast("Read and record the thermometer of bath " + (st.t + 1) + " before sampling it: the result belongs to that temperature.", "bad");
+  handTo(handL, wp(flask, .14), { dur: .5, hold: .8, done: () => { const v = vrAliquot(S, ++st.nPip); st.flask = { n: v / 1000 * (SER ? S.series[st.t].conc : S.conc), vol: v + (SER ? 50 : 0), prep: {}, v: 0 }; place();
+    log(SER ? "Warmed the pipette in bath " + (st.t + 1) + ", drew " + AL + " mL of the clear solution without disturbing the solid, and ran it into the flask with about 50 mL of warm distilled water so that nothing crystallises." : "Pipetted " + AL + " mL of the " + C.sLow + " into the clean flask with a volumetric pipette."); } }); }
+function readT() { if (!SER) return; if (st.rec[st.t].v1 !== "" || st.flask) return toast(st.flask ? "This bath has already been sampled. Finish its titration first." : "All " + N + " baths have been titrated."); const i = st.t, shown = vrBoraxRead(S, i, ++st.nT);
+  openReading({ title: "Read the thermometer in bath " + (i + 1), note: "The probe sits in the saturated solution of bath " + (i + 1) + ". This reading goes in: temperature of bath " + (i + 1) + ".", label: "Temperature (°C)", example: "29.6", dec: 1, decMsg: "Record this thermometer to 0.1 °C (e.g. 29.6).",
+    draw: c => drawDigital(c, shown.toFixed(1) + " °C", "Digital thermometer, 0.1 °C", "Bath " + (i + 1) + " of " + N + ", steady"),
+    record: v => { st.rec[i].T = v.toFixed(1); log("Recorded the temperature of bath " + (i + 1) + ": " + v.toFixed(1) + " °C (student reading)."); drawTable(); } }); }
 function add(a) { if (!PPE.on) return need(); const f = st.flask; if (!f) return toast("There is no sample in the flask.", "bad"); if (f.prep[a.k]) return toast("That is already in the flask.");
   handTo(handR, wp(flask, .14), { dur: .4, hold: .5, done: () => { f.prep[a.k] = true; f.vol += a.k === "acid" ? 10 : a.k === "buffer" ? 2 : 1; place(); log(a.act.replace(/^Add/, "Added") + ". The solution is " + state().colour + "."); } }); }
 function deliver(dv) { if (!PPE.on) return need(); const f = st.flask; if (st.bur == null) return toast("Fill the burette first.", "bad"); if (!f) return toast("Put a sample in the flask under the burette first.", "bad"); if (st.bur + dv > 50.001) return toast("The burette is nearly empty. Record this trial as it stands, then refill for the next one.", "bad");
@@ -5240,21 +5390,23 @@ function deliver(dv) { if (!PPE.on) return need(); const f = st.flask; if (st.bu
   if (miss.length && f.v === dv) toast("Note: the flask has no " + miss.map(k => C.adds.find(a => a.k === k).name.toLowerCase()).join(" or ") + ".", "bad");
   if (before !== after) { log("After " + f.v.toFixed(2) + " mL delivered, the solution turned " + after + "."); toast("The solution is now " + after + "."); } }
 function readBur() { if (st.bur == null) return toast("The burette is empty.", "bad"); const f = st.flask; if (!f) return toast("Pipette a sample into the flask first, so this reading belongs to a titration.", "bad");
-  const k = f.v > 0 ? "v1" : "v0", r = st.rec[st.t], L = "Trial " + (st.t + 1) + ": " + (k === "v0" ? "starting" : "final") + " burette reading (mL)";
+  const k = f.v > 0 ? "v1" : "v0", r = st.rec[st.t], L = UNIT + (st.t + 1) + ": " + (k === "v0" ? "starting" : "final") + " burette reading (mL)";
   openReading({ title: "Read the burette", note: (EXP === "h2o2" ? "The permanganate is too dark to see the bottom of the meniscus: read the top edge. " : "Eye level with the bottom of the meniscus. ") + "The scale reads downward; 0.1 mL marks, estimate to 0.01 mL. This reading goes in: " + L + ".", label: "Burette reading (mL)", example: "11.35", dec: 2, decMsg: "Read a burette to 0.01 mL (e.g. 11.35).",
     draw: c => drawMeniscus(c, st.bur, { down: true, minor: .1, labelEvery: 1, span: 3, foot: "50 mL burette · " + CT + " M " + V.titrant }),
     record: v => { r[k] = v.toFixed(2); const miss = V.need.filter(x => !f.prep[x]);
-      if (k === "v0") { if (!miss.length && st.t < 2) mark("t" + (st.t + 1) + "a"); else if (miss.length) toast("Recorded. The flask is not ready to titrate yet."); }
-      else { r.end = state().end; r.missing = miss; if (r.end && st.t < 2) mark("t" + (st.t + 1) + "b"); else if (!r.end) toast("Recorded. Note: the solution is not at the end point (" + C.endText + ")."); }
+      if (k === "v0") { if (!miss.length && !SER && st.t < 2) mark("t" + (st.t + 1) + "a"); else if (miss.length) toast("Recorded. The flask is not ready to titrate yet."); }
+      else { r.end = state().end; r.missing = miss; if (r.end && SER) mark("s" + (st.t + 1)); else if (r.end && st.t < 2) mark("t" + (st.t + 1) + "b"); else if (!r.end) toast("Recorded. Note: the solution is not at the end point (" + C.endText + ")."); }
       log("Recorded " + L + ": " + v.toFixed(2) + " (student reading)."); drawTable(); } }); }
 function swirl() { if (!st.flask) return toast("The flask is empty."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6 }); log("Swirled the flask. The solution is " + state().colour + "."); }
-function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); st.flask = null; if (st.rec[st.t].v1 !== "" && st.t < 2) st.t++; place(); drawTable(); log("Poured the flask into aqueous waste and rinsed it three times with distilled water."); toast("Flask emptied and rinsed." + (st.rec[st.t].v0 === "" ? " Ready for trial " + (st.t + 1) + "." : "")); }
+function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); st.flask = null; if (st.rec[st.t].v1 !== "" && st.t < N - 1) st.t++; place(); drawTable(); log("Poured the flask into aqueous waste and rinsed it three times with distilled water."); toast("Flask emptied and rinsed." + (st.rec[st.t].v0 === "" ? " Ready for " + UNIT.toLowerCase() + (st.t + 1) + "." : "")); }
 // ---------- data and calculation (all from the student's own readings)
+function drawPlot() { const el = $("#volplot"); if (!el || !C.plot) return; const p = C.plot(vrBoraxOwn(S, st.rec.map((r, i) => ({ T: r.T === "" ? NaN : Number(r.T), v: vols()[i] })))); el.innerHTML = p.svg; el.setAttribute("aria-label", p.label); }
 function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
-  tb.innerHTML = st.rec.map((r, i) => `<tr><th scope="row">Trial ${i + 1}${i === 2 ? " (optional)" : ""}</th><td><input data-i="${i}" data-k="v0" aria-label="Trial ${i + 1} starting reading" value="${r.v0}" inputmode="decimal"></td><td><input data-i="${i}" data-k="v1" aria-label="Trial ${i + 1} final reading" value="${r.v1}" inputmode="decimal"></td></tr>`).join("");
-  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); }); }
+  tb.innerHTML = st.rec.map((r, i) => `<tr><th scope="row">${UNIT}${i + 1}${!SER && i === 2 ? " (optional)" : ""}</th>${SER ? `<td><input data-i="${i}" data-k="T" aria-label="Bath ${i + 1} temperature" value="${r.T}" inputmode="decimal"></td>` : ""}<td><input data-i="${i}" data-k="v0" aria-label="${UNIT}${i + 1} starting reading" value="${r.v0}" inputmode="decimal"></td><td><input data-i="${i}" data-k="v1" aria-label="${UNIT}${i + 1} final reading" value="${r.v1}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[+e.target.dataset.i][e.target.dataset.k] = num(e.target.value); saved(); drawPlot(); }); drawPlot(); }
 function vols() { return st.rec.map(r => r.v0 !== "" && r.v1 !== "" && Number(r.v1) > Number(r.v0) ? Number(r.v1) - Number(r.v0) : 0); }
-function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { a1: val("#ansA1"), a2: val("#ansA2") }, g = vrGrade(S, vols(), ans), out = [];
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }; if (C.check) { C.check({ S, st, vols: vols(), val, $, mark }); return drawPlot(); }
+  const ans = { a1: val("#ansA1"), a2: val("#ansA2") }, g = vrGrade(S, vols(), ans), out = [];
   if (!g.parts) { $("#calc-msg").textContent = g.reason; return; } if (g.own.n < 2) { $("#calc-msg").textContent = "One titration is not enough to trust: complete a second trial, then use the mean of your volumes."; return; }
   const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
   row("a1", C.a1.replace(/ \(mmol\)$/, ""), g.own.a1.toFixed(4) + " mmol from a mean volume of " + g.own.vbar.toFixed(2) + " mL"); row("a2", C.a2.replace(/ \([^)]*\)$/, ""), g.own.a2.toFixed(C.dp) + " " + C.a2u);
@@ -5272,26 +5424,26 @@ return {
     burette: () => [["Read the burette", readBur], ["Add 1 mL", () => deliver(1)], ["Add 0.1 mL", () => deliver(.1)], ["Add one drop (0.05 mL)", () => deliver(VR.DROP)], ["Look closely", () => focus("burette")]],
     flask: () => [["Swirl", swirl]].concat(C.adds.map(a => [a.act, () => add(a)]), [["Empty and rinse", emptyFlask], ["Look closely", () => focus("flask")]]),
     waste: () => [["Empty the flask", emptyFlask]],
-  }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, () => [[a.act, () => add(a)], ["Information", () => info(a.info)]]]))),
-  NAMES: Object.assign({ titrant: V.titrant + " " + CT + " M", sample: C.sName, burette: "Burette 50 mL", flask: "Erlenmeyer flask 250 mL", waste: "Aqueous waste" }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name]))),
-  PICK: Object.assign({ titrant: bT, sample: bS, burette: stand, flask }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, AD[a.k]]))),
-  NEXT: { fill: "titrant", t1a: "sample", t1b: "burette", t2a: "sample", t2b: "burette" },
-  ORDER: ["titrant", "sample"].concat(C.adds.map(a => "add_" + a.k), ["burette", "flask"]),
-  WORDS: Object.assign({ titrant: V.tname.toLowerCase() + " titrant bottle", sample: C.sLow + " sample", burette: "burette titrate stopcock", flask: "erlenmeyer flask sample" }, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name.toLowerCase() + " " + a.lab.toLowerCase()]))),
+  }, SER ? { thermo: () => [["Read the thermometer in the current bath", readT], ["Look closely", () => focus("thermo")]] } : {}, Object.fromEntries(C.adds.map(a => ["add_" + a.k, () => [[a.act, () => add(a)], ["Information", () => info(a.info)]]]))),
+  NAMES: Object.assign({ titrant: V.titrant + " " + CT + " M", sample: C.sName, burette: "Burette 50 mL", flask: "Erlenmeyer flask 250 mL", waste: "Aqueous waste" }, SER ? { thermo: "Bath thermometer" } : {}, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name]))),
+  PICK: Object.assign({ titrant: bT, sample: bS, burette: stand, flask }, SER ? { thermo: tUnit } : {}, Object.fromEntries(C.adds.map(a => ["add_" + a.k, AD[a.k]]))),
+  NEXT: SER ? Object.assign({ fill: "titrant" }, Object.fromEntries(Array.from({ length: N }, (_, i) => ["s" + (i + 1), "thermo"]))) : { fill: "titrant", t1a: "sample", t1b: "burette", t2a: "sample", t2b: "burette" },
+  ORDER: ["titrant", "sample"].concat(SER ? ["thermo"] : [], C.adds.map(a => "add_" + a.k), ["burette", "flask"]),
+  WORDS: Object.assign({ titrant: V.tname.toLowerCase() + " titrant bottle", sample: C.sLow + " sample", burette: "burette titrate stopcock", flask: "erlenmeyer flask sample" }, SER ? { thermo: "thermometer temperature bath" } : {}, Object.fromEntries(C.adds.map(a => ["add_" + a.k, a.name.toLowerCase() + " " + a.lab.toLowerCase()]))),
   SEARCH_HINT: "burette, flask, sample",
-  sub(k) { if (k === "flask") return st.flask ? "Trial " + (st.t + 1) + ". Colour: " + state().colour + "." : "Empty and clean. Next: trial " + (st.t + 1) + "."; if (k === "burette") return st.bur == null ? "Empty." : "Filled with " + V.titrant + ". Read it yourself."; return ""; },
+  sub(k) { if (k === "thermo") return "In bath " + (st.t + 1) + " of " + N + "."; if (k === "sample" && SER) return "Sampling bath " + (st.t + 1) + " of " + N + "."; if (k === "flask") return st.flask ? UNIT + (st.t + 1) + ". Colour: " + state().colour + "." : "Empty and clean. Next: " + UNIT.toLowerCase() + (st.t + 1) + "."; if (k === "burette") return st.bur == null ? "Empty." : "Filled with " + V.titrant + ". Read it yourself."; return ""; },
   FIELDS: [],
   inv() { return { chem: [["sample", "#dff0ff", C.sName, AL + " mL portions"], ["titrant", "#" + C.burCol.toString(16).padStart(6, "0"), V.titrant + " " + CT + " M", "standardised titrant"]].concat(C.adds.map(a => ["add_" + a.k, "#" + a.col.toString(16).padStart(6, "0"), a.name, ""])),
-    equip: [["burette", "#cfe6ff", "Burette 50 mL", "read to 0.01 mL"], ["flask", "#cfe6ff", "Erlenmeyer flask", AL + " mL pipette"], ["waste", "#f0c419", "Aqueous waste", ""]], safety: C.safety }; },
-  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each trial uses ${AL} mL of the ${C.sLow} and your ${CT} M ${V.titrant}. Reactions are taken to go to completion. Read every value yourself. <span class="tag">Simulated</span></p>
-    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Titration</th><th scope="col">Starting reading (mL)</th><th scope="col">Final reading (mL)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
-  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Volume used = final − starting reading; use the mean of your trials. ${C.calc(CT)}</p>
+    equip: [["burette", "#cfe6ff", "Burette 50 mL", "read to 0.01 mL"], ["flask", "#cfe6ff", "Erlenmeyer flask", AL + " mL pipette"]].concat(SER ? [["thermo", "#dfe5ea", "Bath thermometer", "0.1 °C"]] : [], [["waste", "#f0c419", "Aqueous waste", ""]]), safety: C.safety }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">${C.dataNote ? C.dataNote(AL, CT) : `Each trial uses ${AL} mL of the ${C.sLow} and your ${CT} M ${V.titrant}. Reactions are taken to go to completion. Read every value yourself.`} <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Titration</th>${SER ? `<th scope="col">Temperature (°C)</th>` : ""}<th scope="col">Starting reading (mL)</th><th scope="col">Final reading (mL)</th></tr></thead><tbody></tbody></table>${C.plot ? `<svg id="volplot" role="img" viewBox="0 0 310 186" style="width:100%;max-width:420px;margin-top:8px;background:#fff;border:1px solid #c9d6de;border-radius:6px"></svg>` : ""}`; drawTable(); },
+  renderCalc(el) { if (C.calcHtml) { el.innerHTML = C.calcHtml(CT, N); $("#check").onclick = check; return; } el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Volume used = final − starting reading; use the mean of your trials. ${C.calc(CT)}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
     <span><label for="ansA1">${C.a1}</label><br><input id="ansA1" inputmode="decimal" style="width:120px"></span><span><label for="ansA2">${C.a2}</label><br><input id="ansA2" inputmode="decimal" style="width:120px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
-  frame() {},
+  frame() { if (td) td.set(vrBoraxRead(S, st.t, 0).toFixed(1), "°C"); },
 }; }; }
-EXPS.vitc = make("vitc"); EXPS.h2o2 = make("h2o2"); EXPS.hard = make("hard");
+EXPS.vitc = make("vitc"); EXPS.h2o2 = make("h2o2"); EXPS.hard = make("hard"); EXPS.borax = make("borax");
 })();
 
 // ---------- Experiment 32: boiling-point elevation and the van't Hoff factor (shared/vlbpe.js, gated by tools/verify_vlbpe.js; used unchanged
@@ -5612,6 +5764,220 @@ return {
     <span><label for="ansP">P(O₂) (mmHg)</label><br><input id="ansP" inputmode="decimal" style="width:90px"></span><span><label for="ansN">O₂ in run 1 (mol)</label><br><input id="ansN" style="width:110px" placeholder="4.0e-4"></span><span><label for="ansE">E<sub>a</sub> (kJ/mol)</label><br><input id="ansE" inputmode="decimal" style="width:80px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { wd.set(elapsed().toFixed(1), "s ×" + st.speed); td.set(S.room.toFixed(1), "°C"); bd.set(S.P.toFixed(1), "mmHg"); bath.userData.d.set(S.warm.toFixed(1), "°C"); const h = Math.max(.0001, GL * (1 - gasNow() / 50)); gasLq.scale.y = h; gasLq.position.y = .06 + h / 2; },
+};
+};
+
+// ---------- Experiment 36: solubility curve of potassium nitrate (shared/vlsolub.js, gated by tools/verify_vlsolub.js; used unchanged here:
+// this file is the bench, not the science). A 0.01 g balance, a test tube, a 5.00 mL pipette of distilled water, a hot water bath, a
+// stand with a 0.1 °C thermometer, and four pre-portioned samples of KNO3. The student cools the tube step by step and reads the
+// thermometer when the first crystals appear.
+EXPS.solub = function () {
+const CFG0 = { title: "Solubility Curve of Potassium Nitrate", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_solub") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|solub", S = vuSetup(SEED), KEYS = VU.KEYS, NAME = { a: "A", b: "B", c: "C", d: "D" }, room = S.room;
+const blank = () => ({ s: "", w: "", T: "" });
+const st = { tube: null, nFill: 0, nB: 0, nR: 0, disp: "0.00", tShown: null, late: {}, rec: { a: blank(), b: blank(), c: blank(), d: blank() } };
+const STEPS0 = [
+  ["a", "Tube A: weigh the smallest portion of KNO₃ in a dry test tube, tare, pipette in 5.00 mL of water and weigh it. Dissolve it in the hot bath, then cool it with stirring and record the temperature at which the first crystals appear."],
+  ["b", "Tube B: empty and rinse the tube, then repeat with portion B."],
+  ["c", "Tube C: repeat with portion C."],
+  ["d", "Tube D: repeat with portion D."],
+  ["calc", "Calculate the solubility at each temperature, then use your own curve to answer the two questions."]];
+// ---------- bench
+const bal = makeBalance(-.4, -.06, "balance");
+const bath = new THREE.Group(); bath.position.set(.12, TOP, -.1); scene.add(bath); bath.name = "bath";
+box(.2, .05, .2, new THREE.MeshStandardMaterial({ color: 0x3a4650, roughness: .6 }), 0, .025, 0, bath); box(.17, .006, .17, M.steel, 0, .053, 0, bath);
+{ const b = cyl(.06, .06, .11, M.glass, 0, .111, 0, bath, 28, true); b.castShadow = false; b.renderOrder = 2; const w = cyl(.057, .057, .075, liqMat(0xcfe6fb, .4), 0, .095, 0, bath, 28); w.renderOrder = 1; w.castShadow = false; }
+const stand = new THREE.Group(); stand.position.set(.38, TOP, -.02); scene.add(stand); stand.name = "stand";
+box(.16, .012, .11, M.dark, 0, .006, 0, stand); cyl(.005, .005, .42, M.steel, -.06, .21, -.035, stand); box(.1, .012, .018, M.dark, -.02, .2, -.035, stand); cyl(.0025, .0025, .2, M.steel, .012, .2, 0, stand);
+const tUnit = new THREE.Group(); tUnit.position.set(.58, TOP, .06); scene.add(tUnit); tUnit.name = "thermo"; box(.13, .045, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .0225, 0, tUnit); const td = display(.1, .034, tUnit, 0, .0455, .01, -Math.PI / 2);
+const tube = new THREE.Group(); scene.add(tube); tube.name = "tube";
+{ const g = lathe([[0, 0], [.008, .002], [.012, .01], [.012, .15], [.0135, .152]], M.glass); g.castShadow = false; g.renderOrder = 2; tube.add(g); box(.05, .03, .05, M.foam, 0, -.012, 0, tube).name = "block"; }
+const lq = cyl(.0108, .0108, .05, liqMat(0xeaf4fb, .45), 0, .034, 0, tube, 18); lq.renderOrder = 1; lq.castShadow = false;
+const solid = cyl(.0104, .008, .02, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), 0, .014, 0, tube, 14); solid.castShadow = false;
+const bW = bottle(-.16, -.26, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"], ["5.00 mL pipette", 30, true]], M.blueCap, null, .16);
+const JAR = {}; KEYS.forEach((k, i) => { JAR[k] = bottle(-.74 + .11 * i, -.28, "jar_" + k, [["KNO₃", 48, true, "#0E2841"], ["portion " + NAME[k], 40, true], ["oxidiser", 30, true]], [M.white, M.green, M.amber, M.red][i], null, .08); });
+// ---------- state
+function place() { const t = st.tube, at = t ? t.at : "bal", g = at === "bath" ? bath : at === "stand" ? stand : null;
+  tube.position.set(g ? g.position.x + (at === "stand" ? .012 : 0) : bal.g.position.x, at === "bath" ? TOP + .075 : at === "stand" ? TOP + .05 : bal.panY + .028, g ? g.position.z : bal.g.position.z - .02);
+  tube.getObjectByName("block").visible = at === "bal"; lq.visible = !!(t && t.w > 0); const sol = t ? (t.w > 0 ? (t.dissolved ? vuSolid(t.s, t.w, t.T) : t.s) : t.s) : 0, crys = !!t && (t.w === 0 || !t.dissolved || t.seen);
+  solid.visible = crys && sol > 0; if (solid.visible) { const h = .006 + .004 * Math.min(8, sol); solid.scale.y = h / .02; solid.position.y = .004 + h / 2; } lq.material.opacity = t && t.seen ? .7 : .45; }
+function showBal() { const t = st.tube, v = !t || t.at !== "bal" ? 0 : t.tared ? t.w : t.s; st.disp = (v === 0 ? 0 : vuBalance(S, v, ++st.nB)).toFixed(2); bal.d.set(st.disp + " g"); }
+function shownT() { const t = st.tube; return t && t.at === "stand" ? st.tShown : null; }
+function look() { const t = st.tube; return !t ? "No tube in use." : t.w === 0 ? "Dry white crystals of KNO₃, no water yet." : !t.dissolved ? "White solid under the water: not dissolved." : t.seen ? (vuSolid(t.s, t.w, t.T) > 0.25 * t.s ? "A thick crop of white crystals." : "Clear liquid with the first small crystals in it.") : "Clear and colourless: everything is dissolved."; }
+// ---------- actions
+function start(k) { if (!PPE.on) return need(); if (st.tube) return toast("The tube is in use. Empty and rinse it before starting another portion.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { st.tube = { k, s: S.port[k], w: 0, tared: false, at: "bal", T: room, dissolved: false, seen: false }; st.tShown = null; place(); showBal(); log("Stood a clean, dry test tube in its foam block on the balance, tared it, and poured in the whole of KNO₃ portion " + NAME[k] + " through a powder funnel."); focus("balance"); } }); }
+function tare() { if (!PPE.on) return need(); const t = st.tube; if (!t || t.at !== "bal") return toast("The tube is not on the balance.", "bad"); if (t.w > 0) return toast("The water is already in; taring now would lose its mass."); if (st.rec[t.k].s === "") return toast("Record the mass of the KNO₃ before taring.", "bad"); t.tared = true; showBal(); log("Tared the balance with the tube of KNO₃ on it."); toast("Balance tared: it now shows only what you add."); }
+function addWater() { if (!PPE.on) return need(); const t = st.tube; if (!t || t.at !== "bal") return toast("Put a tube with its KNO₃ on the balance first.", "bad"); if (t.w > 0) return toast("This tube already has its 5.00 mL of water.", "bad"); if (st.rec[t.k].s === "") return toast("Record the mass of the KNO₃ first.", "bad"); if (!t.tared) return toast("Tare the balance first, so that it shows the mass of the water alone.", "bad");
+  handTo(handL, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { t.w = vuWater(S, ++st.nFill); place(); showBal(); log("Delivered 5.00 mL of distilled water into the tube from the volumetric pipette."); } }); }
+function readBal() { const t = st.tube, on = t && t.at === "bal", what = !on ? null : t.w > 0 ? "w" : t.tared ? null : "s";
+  openReading({ title: "Read the balance", note: !on ? "The pan is empty." : what === "s" ? "Tube tared empty: this is the mass of the KNO₃." : what === "w" ? "Tared with the KNO₃ in: this is the mass of the water." : "Tared. Nothing has been added yet.", label: what === "w" ? "Mass of water (g)" : "Mass of KNO₃ (g)", example: "4.03", dec: 2, decMsg: "Record this balance to 0.01 g (e.g. 4.03).",
+    draw: c => drawDigital(c, st.disp + " g", "Top-loading balance, 0.01 g", on ? "Test tube in its block on the pan" : "Pan empty"),
+    record: what ? v => { st.rec[t.k][what] = v.toFixed(2); log("Recorded the mass of " + (what === "s" ? "KNO₃" : "water") + " for tube " + NAME[t.k] + ": " + v.toFixed(2) + " g (student reading)."); drawTable(); } : null }); }
+function toBath() { if (!PPE.on) return need(); const t = st.tube; if (!t) return toast("There is no tube in use.", "bad"); if (t.at === "bath") return toast("The tube is already in the bath."); if (t.w === 0) return toast("Add the water before heating: dry KNO₃ is not what is being measured.", "bad"); if (st.rec[t.k].w === "") return toast("Record the mass of the water before the tube leaves the balance.", "bad");
+  handTo(handR, wp(bath, .16), { dur: .6, hold: .8, done: () => { t.at = "bath"; t.dissolved = false; t.seen = false; st.tShown = null; place(); showBal(); log("Clamped the tube in the hot water bath (" + VU.BATH + " °C)."); } }); }
+function stir() { if (!PPE.on) return need(); const t = st.tube; if (!t || t.at !== "bath") return toast("Put the tube in the bath first.", "bad"); if (t.dissolved) return toast("Everything is already dissolved.");
+  handTo(handR, wp(bath, .2), { dur: .4, hold: .9, done: () => { t.dissolved = true; t.T = VU.BATH - 2; place(); log("Stirred the tube in the bath until the last crystal had dissolved. The solution is clear."); toast("Clear: all of the solid has dissolved."); } }); }
+function toStand() { if (!PPE.on) return need(); const t = st.tube; if (!t) return toast("There is no tube in use.", "bad"); if (t.at === "stand") return toast("The tube is already on the stand."); if (t.at !== "bath" || !t.dissolved) return toast("Dissolve all of the solid in the hot bath first: a cooling run has to start from a clear solution.", "bad");
+  handTo(handR, wp(stand, .2), { dur: .6, hold: .8, done: () => { t.at = "stand"; t.T = VU.BATH - 5; st.tShown = vuRead(S, t.T, ++st.nR); place(); log("Lifted the tube out, clamped it on the stand and lowered the thermometer probe into the solution. Stirring gently with the probe."); focus("stand"); } }); }
+function cool(step) { if (!PPE.on) return need(); const t = st.tube; if (!t || t.at !== "stand") return toast("Clamp the hot, clear tube on the stand first.", "bad"); if (t.T <= VU.TMIN) return toast("The tube is as cold as the tap-water beaker can make it.");
+  const tx = vuCryst(t.s, t.w), was = t.seen; t.T = Math.max(VU.TMIN, t.T - step); if (t.T <= tx) t.seen = true; st.tShown = vuRead(S, t.T, ++st.nR); place();
+  if (t.seen && !was) { log("Cooled, stirring, to " + st.tShown.toFixed(1) + " °C: the first small crystals appeared."); toast("The first small crystals have appeared. Read the thermometer now."); }
+  else if (t.seen) toast("More crystals are forming as it cools."); else toast("Still clear."); }
+function readT() { const t = st.tube, on = t && t.at === "stand", sat = on && t.seen;
+  openReading({ title: "Read the thermometer", note: !on ? "The probe is reading the room: it is not in a tube." : sat ? "Crystals are present in tube " + NAME[t.k] + ". This reading goes in as its crystallisation temperature." : "The solution is still clear, so it is not saturated yet. Keep cooling.", label: "Temperature (°C)", example: "47.5", dec: 1, decMsg: "Record this thermometer to 0.1 °C (e.g. 47.5).",
+    draw: c => drawDigital(c, (on ? st.tShown : room).toFixed(1) + " °C", "Digital thermometer, 0.1 °C", on ? look() : "Room temperature"),
+    record: sat ? v => { const k = t.k; st.rec[k].T = v.toFixed(1); st.late[k] = vuCryst(t.s, t.w) - t.T; if (st.rec[k].s !== "" && st.rec[k].w !== "") mark(k); log("Recorded the temperature of first crystals for tube " + NAME[k] + ": " + v.toFixed(1) + " °C (student reading)."); drawTable(); } : null }); }
+function emptyTube() { if (!PPE.on) return need(); if (!st.tube) return toast("The tube is already empty."); st.tube = null; st.tShown = null; place(); showBal(); log("Warmed the tube to redissolve any crystals, poured the solution into aqueous waste, rinsed the tube three times with distilled water and dried it."); toast("Tube emptied, rinsed and dried."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const cell = (k, f) => `<td><input data-k="${k}" data-f="${f}" aria-label="Tube ${NAME[k]} ${f === "s" ? "KNO3 grams" : f === "w" ? "water grams" : "temperature"}" value="${st.rec[k][f]}" inputmode="decimal"></td>`;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row">Tube ${NAME[k]}</th>${cell(k, "s")}${cell(k, "w")}${cell(k, "T")}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k][e.target.dataset.f] = num(e.target.value); saved(); drawPlot(); }); drawPlot(); }
+function data() { const n = x => x === "" ? NaN : Number(x), d = {}; KEYS.forEach(k => d[k] = { s: n(st.rec[k].s), w: n(st.rec[k].w), T: n(st.rec[k].T) }); return d; }
+function drawPlot() { const el = $("#solplot"); if (!el) return; const o = vuOwn(data()), pts = KEYS.filter(k => o[k]).map(k => ({ k, x: 40 + o[k].T * 2.6, y: 150 - Math.min(200, o[k].c) * .68, c: o[k].c, T: o[k].T })).sort((p, q) => p.x - q.x);
+  let s = `<line x1="40" y1="150" x2="300" y2="150" stroke="#0E2841"/><line x1="40" y1="150" x2="40" y2="14" stroke="#0E2841"/>`;
+  for (let t = 0; t <= 100; t += 20) s += `<line x1="${40 + t * 2.6}" y1="150" x2="${40 + t * 2.6}" y2="154" stroke="#0E2841"/><text x="${40 + t * 2.6}" y="166" font-size="10" text-anchor="middle" fill="#0E2841">${t}</text>`;
+  for (let c = 0; c <= 200; c += 50) s += `<line x1="36" y1="${150 - c * .68}" x2="40" y2="${150 - c * .68}" stroke="#0E2841"/><text x="33" y="${153 - c * .68}" font-size="10" text-anchor="end" fill="#0E2841">${c}</text>`;
+  s += `<text x="170" y="180" font-size="10.5" text-anchor="middle" fill="#0E2841">Temperature (°C)</text><text x="12" y="82" font-size="10.5" text-anchor="middle" fill="#0E2841" transform="rotate(-90 12 82)">g KNO₃ per 100 g water</text>`;
+  if (pts.length > 1) s += `<polyline fill="none" stroke="#156082" stroke-width="1.5" points="${pts.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ")}"/>`;
+  pts.forEach(p => s += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#156082"/><text x="${(p.x + 6).toFixed(1)}" y="${(p.y + 12).toFixed(1)}" font-size="10" fill="#0E2841">${NAME[p.k]}</text>`);
+  el.innerHTML = s; el.setAttribute("aria-label", pts.length ? "Your solubility curve: " + pts.map(p => "tube " + NAME[p.k] + ", " + p.c.toFixed(0) + " grams per 100 grams at " + p.T.toFixed(1) + " degrees") .join("; ") : "Your solubility curve: no complete tubes yet"); }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { q: val("#ansQ"), x: val("#ansX") }; KEYS.forEach(k => ans[k] = val("#ans_" + k));
+  const g = vuGrade(data(), ans, S.Tq), o = g.own, out = []; drawPlot();
+  KEYS.forEach(k => out.push(!o[k] ? "• Tube " + NAME[k] + ": its two masses and its temperature are not all recorded yet." : !isFinite(ans[k]) ? "• Solubility from tube " + NAME[k] + ": not entered yet." : g.parts[k] ? "✅ Solubility from tube " + NAME[k] + " follows from your own data." : "❌ Solubility from tube " + NAME[k] + " doesn't follow from your own data (about " + o[k].c.toFixed(1) + " g per 100 g). " + (g.hint[k] || "")));
+  if (g.noBracket) out.push("• Your recorded temperatures don't enclose " + S.Tq + " °C, so the curve can't be read there. Check the temperatures of your tubes.");
+  else if (g.interp) out.push(!isFinite(ans.q) ? "• Solubility at " + S.Tq + " °C: not entered yet." : g.parts.q ? "✅ Solubility at " + S.Tq + " °C agrees with your own curve." : "❌ Solubility at " + S.Tq + " °C doesn't agree with your own curve (between about " + Math.min(g.interp.lin, g.interp.log).toFixed(0) + " and " + Math.max(g.interp.lin, g.interp.log).toFixed(0) + " g per 100 g). Read it between the two tubes on either side of " + S.Tq + " °C.");
+  if (o.a && o.d) out.push(!isFinite(ans.x) ? "• Mass that crystallises: not entered yet." : g.parts.x ? "✅ Mass that crystallises follows from your own data." : "❌ Mass that crystallises doesn't follow from your own data (about " + (o.d.c - o.a.c).toFixed(1) + " g). " + (g.hint.x || "It is the solubility at tube D's temperature minus the solubility at tube A's."));
+  if (g.ok) { const lateK = KEYS.filter(k => st.late[k] > 1.2);
+    out.push("Tabulated solubilities at your four temperatures, for comparison (graded separately): " + KEYS.map(k => NAME[k] + " " + vuSol(o[k].T).toFixed(0) + " (yours " + o[k].c.toFixed(0) + ")").join(", ") + " g per 100 g. Crystals appear slightly below the true saturation temperature (about 0.3 °C in this simulation), and a temperature read after a large cooling step is lower still, so measured points tend to sit a little above the tabulated curve."
+      + (lateK.length ? " Tube " + lateK.map(k => NAME[k]).join(" and ") + " was read more than 1 °C below the temperature at which its crystals could first have appeared: reheat it and cool in smaller steps for a sharper point." : "")); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place(); showBal();
+const jarAct = k => () => [["Weigh this portion into a dry tube", () => start(k)], ["Information", () => info("Potassium nitrate, KNO₃, " + VU.M.toFixed(2) + " g/mol. Portion " + NAME[k] + ", about " + S.port[k].toFixed(0) + " g; weigh it yourself. Oxidiser: keep away from anything that burns.")]];
+const coolActs = () => [["Cool about 10 °C, stirring", () => cool(10)], ["Cool about 2 °C, stirring", () => cool(2)], ["Cool about 0.5 °C, stirring", () => cool(.5)]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, tx: () => st.tube ? vuCryst(st.tube.s, st.tube.w) : null },
+  FOCI: { bench: { p: [-.05, 1.55, 1.1], t: [-.05, 1.05, -.05] }, balance: { p: [-.4, 1.3, .45], t: [-.4, 1.02, -.06] }, bath: { p: [.14, 1.35, .5], t: [.12, 1.1, -.1] }, stand: { p: [.4, 1.3, .5], t: [.38, 1.1, -.02] }, thermo: { p: [.58, 1.25, .5], t: [.58, 1.02, .06] } },
+  ACTIONS: {
+    water: () => [["Pipette 5.00 mL into the tube (on the balance)", addWater], ["Information", () => info("Distilled water, delivered with a 5.00 mL volumetric pipette. Weigh it: the solubility is per 100 g of water.")]],
+    jar_a: jarAct("a"), jar_b: jarAct("b"), jar_c: jarAct("c"), jar_d: jarAct("d"),
+    balance: () => [["Read the balance", readBal], ["Tare", tare], ["Look closely", () => focus("balance")]],
+    tube: () => [["Look at the contents", () => info(look())], ["Move to the hot water bath", toBath], ["Clamp on the stand with the thermometer", toStand]].concat(coolActs(), [["Empty and rinse", emptyTube]]),
+    bath: () => [["Stir until all the solid has dissolved", stir], ["Put the tube here", toBath], ["Information", () => info("Water bath held at " + VU.BATH + " °C on a hotplate. It dissolves every portion; it is never used to boil the tube dry.")]],
+    stand: () => coolActs().concat([["Clamp the tube here", toStand], ["Information", () => info("Stand and clamp. A beaker of tap water is raised around the tube for each cooling step while you stir with the thermometer probe, then lowered again.")]]),
+    thermo: () => [["Read the thermometer", readT], ["Look closely", () => focus("thermo")]],
+    waste: () => [["Empty the tube", emptyTube]],
+  },
+  NAMES: { water: "Distilled water and pipette", jar_a: "KNO₃ portion A", jar_b: "KNO₃ portion B", jar_c: "KNO₃ portion C", jar_d: "KNO₃ portion D", balance: "Balance", tube: "Test tube", bath: "Hot water bath", stand: "Stand and clamp", thermo: "Digital thermometer", waste: "Aqueous waste" },
+  PICK: { water: bW, jar_a: JAR.a, jar_b: JAR.b, jar_c: JAR.c, jar_d: JAR.d, balance: bal.g, tube, bath, stand, thermo: tUnit },
+  NEXT: { a: "jar_a", b: "jar_b", c: "jar_c", d: "jar_d" },
+  ORDER: ["jar_a", "jar_b", "jar_c", "jar_d", "water", "balance", "tube", "bath", "stand", "thermo"],
+  WORDS: { water: "distilled water pipette", jar_a: "potassium nitrate kno3 portion a", jar_b: "potassium nitrate kno3 portion b", jar_c: "potassium nitrate kno3 portion c", jar_d: "potassium nitrate kno3 portion d", balance: "balance weigh mass tare", tube: "test tube cool crystals", bath: "hot water bath heat dissolve stir", stand: "stand clamp cool", thermo: "thermometer temperature" },
+  SEARCH_HINT: "balance, bath, thermometer",
+  sub(k) { const t = st.tube; if (k === "tube") return !t ? "Empty, clean and dry." : "Tube " + NAME[t.k] + (t.at === "bal" ? ", on the balance. " : t.at === "bath" ? ", in the hot bath. " : ", on the stand. ") + look(); if (k === "balance") return t && t.at === "bal" ? "Tube on the pan" + (t.tared ? ", tared." : ".") : "Pan empty."; if (k === "thermo") return t && t.at === "stand" ? "In the tube." : "Reads the room."; if (k === "bath") return VU.BATH + " °C."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["water", "#dff0ff", "Distilled water", "5.00 mL pipette"]].concat(KEYS.map((k, i) => ["jar_" + k, ["#f6f6f2", "#2e8b57", "#c98a2b", "#c0392b"][i], "KNO₃ portion " + NAME[k], "oxidiser"])),
+    equip: [["balance", "#e9edf0", "Balance", "0.01 g"], ["tube", "#cfe6ff", "Test tube", "in a foam block"], ["bath", "#3a4650", "Hot water bath", VU.BATH + " °C"], ["stand", "#39424a", "Stand and clamp", "cooling"], ["thermo", "#dfe5ea", "Digital thermometer", "0.1 °C"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required. Potassium nitrate is an oxidiser: keep it away from paper, cloth and other things that burn, and sweep up spills. The water bath and the tube are hot: handle the tube with the clamp. Never heat a stoppered tube. Solutions go to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each tube is dissolved hot, then cooled with stirring. The temperature at which the first crystals appear is the temperature at which that tube's mixture is saturated. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Tube</th><th scope="col">KNO₃ (g)</th><th scope="col">Water (g)</th><th scope="col">First crystals (°C)</th></tr></thead><tbody></tbody></table>
+    <svg id="solplot" role="img" viewBox="0 0 310 186" style="width:100%;max-width:420px;margin-top:8px;background:#fff;border:1px solid #c9d6de;border-radius:6px"></svg>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Solubility at a tube's temperature = 100 × (g of KNO₃ ÷ g of water), in g per 100 g of water. Then read your own curve between the two neighbouring tubes.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    ${KEYS.map(k => `<span><label for="ans_${k}">Solubility, tube ${NAME[k]} (g/100 g)</label><br><input id="ans_${k}" inputmode="decimal" style="width:100px"></span>`).join("")}
+    <span><label for="ansQ">Solubility at ${S.Tq} °C from your curve (g/100 g)</label><br><input id="ansQ" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansX">A solution in 100 g of water, saturated at tube D's temperature, is cooled to tube A's temperature. Mass of KNO₃ that crystallises (g)</label><br><input id="ansX" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { const t = shownT(); td.set((t === null ? room : t).toFixed(1), "°C"); },
+};
+};
+
+// ---------- Experiment 38: Graham's law of effusion (shared/vlgraham.js, gated by tools/verify_vlgraham.js; used unchanged here: this file is
+// the bench, not the science). A gas syringe under a constant load, a pinhole in foil, two light gates and a 0.01 s timer; cylinders of
+// nitrogen, helium, carbon dioxide and one unknown gas. The student flushes, fills, releases and reads the timer.
+EXPS.graham = function () {
+const CFG0 = { title: "Graham's Law of Effusion", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_graham") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|graham", S = vjSetup(SEED), KEYS = VJ.KEYS, GAS = VJ.GAS, SPEED = 20, low = k => k === "unk" ? "the unknown gas" : GAS[k].name.toLowerCase();
+const st = { syr: { gas: null, M: VJ.AIR, vol: 0 }, prevM: VJ.AIR, flushedFor: null, nRun: 0, run: null, timer: null, tGas: null, tDirty: false, tUsed: true, rec: { n2: ["", ""], he: ["", ""], co2: ["", ""], unk: ["", ""] }, dirty: {}, base: 0, ref: performance.now() };
+const STEPS0 = [
+  ["n2", "Nitrogen: flush the syringe with nitrogen, fill it, release the plunger and record the time for 50.0 mL to effuse. Do it twice."],
+  ["he", "Helium: flush with helium, then time two runs."],
+  ["co2", "Carbon dioxide: flush with carbon dioxide, then time two runs."],
+  ["unk", "Unknown gas: flush with the unknown, then time two runs."],
+  ["calc", "Compare the rates with Graham's law and find the molar mass of the unknown."]];
+// ---------- bench
+const app = new THREE.Group(); app.position.set(.06, TOP, -.08); scene.add(app); app.name = "syringe";
+box(.5, .014, .14, M.dark, 0, .007, 0, app); box(.02, .1, .06, M.dark, -.2, .064, 0, app); box(.02, .1, .06, M.dark, .14, .064, 0, app);
+const barrel = cyl(.024, .024, .34, M.glass, -.03, .12, 0, app, 24, true); barrel.rotation.z = Math.PI / 2; barrel.castShadow = false; barrel.renderOrder = 2;
+{ const cap = cyl(.026, .026, .012, M.steel, -.206, .12, 0, app, 20); cap.rotation.z = Math.PI / 2; const pin = cyl(.004, .004, .02, M.amber, -.22, .12, 0, app, 10); pin.rotation.z = Math.PI / 2; }
+const plunger = new THREE.Group(); app.add(plunger); { const p = cyl(.0225, .0225, .02, M.white, 0, .12, 0, plunger, 20); p.rotation.z = Math.PI / 2; const r = cyl(.005, .005, .3, M.steel, .16, .12, 0, plunger, 10); r.rotation.z = Math.PI / 2; box(.03, .05, .05, M.steel, .32, .12, 0, plunger); }
+[-.185 + 55 / 60 * .3, -.185 + 5 / 60 * .3].forEach(x => { box(.012, .014, .07, M.red, x, .15, 0, app); });
+const tUnit = new THREE.Group(); tUnit.position.set(.5, TOP, .08); scene.add(tUnit); tUnit.name = "timer"; box(.15, .05, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .025, 0, tUnit); const td = display(.12, .036, tUnit, 0, .0505, .01, -Math.PI / 2);
+const CYL = {}; [["n2", M.dark, "N₂"], ["he", M.amber, "He"], ["co2", M.steel, "CO₂"], ["unk", M.red, "X"]].forEach(([k, cap, f], i) => { CYL[k] = bottle(-.62 + .13 * i, -.26, "gas_" + k, [[k === "unk" ? "Unknown gas" : GAS[k].name, 40, true], [f, 54, true, "#0E2841"], ["regulator set", 30, true]], cap, null, .2); });
+// ---------- lab clock (runs 20 times faster than real time, so nobody waits; the timer shows lab seconds)
+function now() { return st.base + (performance.now() - st.ref) / 1000 * SPEED; }
+function place() { const v = st.run ? 55 - VJ.VOL * Math.min(1, (now() - st.run.t0) / st.run.T) : st.syr.vol; plunger.position.x = -.185 + Math.max(0, v) / 60 * .3; }
+function finish() { const r = st.run; if (!r) return; st.run = null; st.timer = r.T; st.tGas = r.gas; st.tDirty = r.dirty; st.tUsed = false; st.syr.vol = 5; st.prevM = st.syr.M; place(); log("The plunger passed the second light gate and the timer stopped."); toast("Timer stopped. Read it yourself."); }
+// ---------- actions
+function busy() { if (st.run) { toast("Gas is effusing. Wait for the timer to stop.", "bad"); return true; } return false; }
+function flush(k) { if (!PPE.on) return need(); if (busy()) return; handTo(handL, wp(app, .2), { dur: .5, hold: .9, done: () => { st.syr = { gas: null, M: st.syr.M, vol: 0 }; st.flushedFor = k; place(); log("Flushed the syringe and its tubing with " + low(k) + ": filled and expelled three times through the side tap."); toast("Flushed with " + low(k) + ". Now fill it."); } }); }
+function fill(k) { if (!PPE.on) return need(); if (busy()) return; if (st.syr.vol >= 60) return toast("The syringe is already full. Release the plunger, or flush to change the gas.", "bad");
+  handTo(handL, wp(app, .2), { dur: .5, hold: .8, done: () => { const Mk = vjM(S, k), M = vjFill(S, k, st.prevM, st.flushedFor === k); st.syr = { gas: k, M, vol: 60, dirty: Math.abs(M - Mk) / Mk > 0.005 }; st.flushedFor = null; st.timer = null; st.tUsed = true; place(); log("Filled the syringe to 60 mL with " + low(k) + " and closed the side tap. The plunger is held by its catch."); focus("syringe"); } }); }
+function release() { if (!PPE.on) return need(); if (busy()) return; if (st.syr.vol < 60) return toast("Fill the syringe to 60 mL first.", "bad");
+  handTo(handR, wp(app, .16), { dur: .4, hold: .5, done: () => { st.run = { T: vjTime(S, st.syr.M, ++st.nRun), gas: st.syr.gas, dirty: !!st.syr.dirty, t0: now() }; st.timer = null; log("Released the catch. The loaded plunger is pushing " + low(st.syr.gas) + " out through the pinhole; the timer started at the 55 mL gate."); } }); }
+function readTimer() { if (busy()) return; const k = st.tGas, slot = k && !st.tUsed ? st.rec[k].indexOf("") : -1, ok = st.timer != null && !st.tUsed && slot >= 0;
+  openReading({ title: "Read the timer", note: st.timer == null ? "The timer is at zero: no run has been timed since the syringe was filled." : st.tUsed ? "This time has already been recorded." : slot < 0 ? "Both trials for " + low(k) + " are already in the notebook. Clear one there if you want to replace it." : "Time for 50.0 mL of " + low(k) + " to effuse. This reading goes in: " + low(k) + ", trial " + (slot + 1) + ".", label: "Time (s)", example: "41.37", dec: 2, decMsg: "Record this timer to 0.01 s (e.g. 41.37).",
+    draw: c => drawDigital(c, (st.timer == null ? 0 : st.timer).toFixed(2) + " s", "Light-gate timer, 0.01 s", st.timer == null ? "Reset" : "Stopped at the 5 mL gate"),
+    record: ok ? v => { st.rec[k][slot] = v.toFixed(2); (st.dirty[k] = st.dirty[k] || [])[slot] = st.tDirty; st.tUsed = true; if (st.rec[k].every(x => x !== "")) mark(k); log("Recorded " + low(k) + ", trial " + (slot + 1) + ": " + v.toFixed(2) + " s (student reading)."); drawTable(); } : null }); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row">${k === "unk" ? "Unknown gas X" : GAS[k].name + " (" + GAS[k].f + ", " + GAS[k].M.toFixed(3) + " g/mol)"}</th>${[0, 1].map(i => `<td><input data-k="${k}" data-i="${i}" aria-label="${k === "unk" ? "Unknown" : GAS[k].name} trial ${i + 1} time" value="${st.rec[k][i]}" inputmode="decimal"></td>`).join("")}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k][+e.target.dataset.i] = num(e.target.value); saved(); }); }
+function data() { const d = {}; KEYS.forEach(k => d[k] = st.rec[k].map(x => x === "" ? 0 : Number(x))); return d; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { phe: val("#ansPhe"), pco2: val("#ansPco2"), rhe: val("#ansRhe"), rco2: val("#ansRco2"), m: val("#ansM") }, g = vjGrade(data(), ans), o = g.own, out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, has, show, missing) => out.push(!has ? "• " + name + ": " + missing : !isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + (k[0] === "p" ? " is what Graham's law predicts." : " follows from your own data.") : "❌ " + name + (k[0] === "p" ? " is not what Graham's law predicts. " : " doesn't follow from your own data (about " + show + "). ") + (g.hint[k] || ""));
+  row("phe", "Predicted rate ratio, He ÷ N₂", true); row("rhe", "Measured rate ratio, He ÷ N₂", o.he, o.he && o.he.rate.toFixed(3), "helium has not been timed yet.");
+  row("pco2", "Predicted rate ratio, CO₂ ÷ N₂", true); row("rco2", "Measured rate ratio, CO₂ ÷ N₂", o.co2, o.co2 && o.co2.rate.toFixed(3), "carbon dioxide has not been timed yet.");
+  row("m", "Molar mass of the unknown", o.unk, o.unk && o.unk.M.toFixed(1) + " g/mol", "the unknown has not been timed yet.");
+  if (g.need.length) out.push("• Two timed runs are needed for every gas; still short: " + g.need.map(k => low(k)).join(", ") + ".");
+  if (g.ok) { const nr = vjNearest(o.unk.M);
+    out.push("Of the four candidates, your molar mass is closest to " + nr.name + " (" + nr.M.toFixed(3) + " g/mol). The cylinder holds " + S.unk.name + " (" + S.unk.M.toFixed(3) + " g/mol); your value is " + (o.unk.M >= S.unk.M ? "high" : "low") + " by " + Math.abs((o.unk.M - S.unk.M) / S.unk.M * 100).toFixed(1) + "% — graded separately. Molar mass goes as the square of the time, so a 1 % error in a time becomes 2 % in M.");
+    const bad = KEYS.filter(k => (st.dirty[k] || []).some((b, i) => b && st.rec[k][i] !== "")); if (bad.length) out.push("A run of " + bad.map(k => low(k)).join(" and ") + " was timed after the syringe was filled without flushing, so about 15 % of the gas in it was whatever it held before. That time belongs to the mixture, not to the pure gas.");
+    const wide = KEYS.filter(k => o[k].spread > 0.01 * o[k].t); if (wide.length && !bad.length) out.push("Your two times for " + wide.map(k => low(k)).join(" and ") + " differ by more than 1 %."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const gasAct = k => () => [["Flush the syringe with this gas (three times)", () => flush(k)], ["Fill the syringe to 60 mL", () => fill(k)], ["Information", () => info(k === "unk" ? "An unknown gas, X. It is one of neon (20.180 g/mol), oxygen (31.998), argon (39.948) or krypton (83.798). Non-flammable; delivered at room pressure through a regulator." : GAS[k].name + ", " + GAS[k].f + ", " + GAS[k].M.toFixed(3) + " g/mol. Delivered at room pressure through a regulator.")]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, finish, now },
+  FOCI: { bench: { p: [0, 1.55, 1.1], t: [0, 1.05, -.05] }, syringe: { p: [.08, 1.35, .55], t: [.06, 1.1, -.08] }, timer: { p: [.5, 1.25, .5], t: [.5, 1.03, .08] } },
+  ACTIONS: {
+    gas_n2: gasAct("n2"), gas_he: gasAct("he"), gas_co2: gasAct("co2"), gas_unk: gasAct("unk"),
+    syringe: () => [["Release the plunger", release], ["Look closely", () => focus("syringe")], ["Information", () => info("A 60 mL gas syringe with a fixed load on its plunger, so every gas is pushed out by the same pressure. The gas leaves through a pinhole in a thin foil. Light gates start the timer at 55 mL and stop it at 5 mL: 50.0 mL effuses in the measured time. The lab clock runs " + SPEED + " times faster than real time; the timer shows lab seconds. Room: " + S.room.toFixed(1) + " °C.")]],
+    timer: () => [["Read the timer", readTimer], ["Look closely", () => focus("timer")]],
+  },
+  NAMES: { gas_n2: "Nitrogen cylinder", gas_he: "Helium cylinder", gas_co2: "Carbon dioxide cylinder", gas_unk: "Unknown gas X", syringe: "Effusion syringe and pinhole", timer: "Light-gate timer" },
+  PICK: { gas_n2: CYL.n2, gas_he: CYL.he, gas_co2: CYL.co2, gas_unk: CYL.unk, syringe: app, timer: tUnit },
+  NEXT: { n2: "gas_n2", he: "gas_he", co2: "gas_co2", unk: "gas_unk" },
+  ORDER: ["gas_n2", "gas_he", "gas_co2", "gas_unk", "syringe", "timer"],
+  WORDS: { gas_n2: "nitrogen n2 cylinder gas", gas_he: "helium he cylinder gas", gas_co2: "carbon dioxide co2 cylinder gas", gas_unk: "unknown gas x cylinder", syringe: "syringe pinhole plunger effusion release", timer: "timer time light gate stopwatch" },
+  SEARCH_HINT: "cylinder, syringe, timer",
+  sub(k) { if (k === "syringe") return st.run ? "Effusing: " + low(st.run.gas) + "." : st.syr.vol >= 60 ? "Full: 60 mL of " + low(st.syr.gas) + ". Ready to release." : st.flushedFor ? "Flushed with " + low(st.flushedFor) + ", empty." : "Empty."; if (k === "timer") return st.run ? "Running." : st.timer == null ? "Reset." : "Stopped. Read it yourself."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["gas_n2", "#39424a", "Nitrogen", "28.014 g/mol"], ["gas_he", "#c98a2b", "Helium", "4.003 g/mol"], ["gas_co2", "#aab4bc", "Carbon dioxide", "44.009 g/mol"], ["gas_unk", "#c0392b", "Unknown gas X", "find its molar mass"]],
+    equip: [["syringe", "#cfe6ff", "Effusion syringe", "pinhole, constant load"], ["timer", "#dfe5ea", "Light-gate timer", "0.01 s"]],
+    safety: "Goggles and gloves are required. Compressed gas cylinders are secured upright and opened only through their regulators. These gases are not toxic, but any of them can displace air: work with the room ventilation on. Keep fingers clear of the loaded plunger." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Time for 50.0 mL of each gas to effuse through the same pinhole, at the same temperature and load. The unknown is one of neon (20.180 g/mol), oxygen (31.998), argon (39.948) or krypton (83.798). Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Gas</th><th scope="col">Trial 1 (s)</th><th scope="col">Trial 2 (s)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Use the mean of your two times for each gas. The same volume effuses each time, so rate(gas) ÷ rate(N₂) = t(N₂) ÷ t(gas). Graham's law: rate(gas) ÷ rate(N₂) = √(M of N₂ ÷ M of gas). For the unknown, M = 28.014 × (t of unknown ÷ t of N₂)².</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansPhe">Predicted rate ratio, He ÷ N₂</label><br><input id="ansPhe" inputmode="decimal" style="width:100px"></span><span><label for="ansRhe">Measured rate ratio, He ÷ N₂</label><br><input id="ansRhe" inputmode="decimal" style="width:100px"></span>
+    <span><label for="ansPco2">Predicted rate ratio, CO₂ ÷ N₂</label><br><input id="ansPco2" inputmode="decimal" style="width:100px"></span><span><label for="ansRco2">Measured rate ratio, CO₂ ÷ N₂</label><br><input id="ansRco2" inputmode="decimal" style="width:100px"></span>
+    <span><label for="ansM">Molar mass of the unknown (g/mol)</label><br><input id="ansM" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { if (st.run && now() - st.run.t0 >= st.run.T) finish(); place(); td.set((st.run ? Math.min(st.run.T, now() - st.run.t0) : st.timer == null ? 0 : st.timer).toFixed(2), "s"); },
 };
 };
 
