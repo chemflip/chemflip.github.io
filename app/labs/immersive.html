@@ -745,6 +745,52 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Iodine clock (persulfate–iodide) on the virtual bench (Part 151 / 173; registry gen-44) ==========
+   Slow:  S2O8 2-(aq) + 2 I-(aq) → 2 SO4 2-(aq) + I2(aq)        rate = k [S2O8 2-][I-]
+   Fast:  I2(aq) + 2 S2O3 2-(aq) → 2 I-(aq) + S4O6 2-(aq)        (the "clock": iodine is removed as fast as it forms)
+   When the thiosulfate is used up, iodine stays and turns the starch dark blue.
+   DETERMINISTIC, never AI. The model's facts:
+     * First order in each reactant, k = 3.0 × 10⁻³ L mol⁻¹ s⁻¹ at 25 °C and Ea = 52 kJ/mol (typical literature
+       values for this reaction; the model's constants), with k(T) from the Arrhenius equation.
+     * While thiosulfate remains, iodide is regenerated, so [I-] stays at its starting value and persulfate decays
+       exactly as [S2O8] = [S2O8]0 · exp(-k [I-]0 t). The blue appears when the persulfate consumed equals half the
+       thiosulfate put in:  t = -ln(1 - [S2O3]0 / (2 [S2O8]0)) / (k [I-]0).  No time is stored for any recipe.
+     * No thiosulfate: blue at once. More thiosulfate than twice the persulfate: it never turns blue.
+     * One drop of 0.010 M copper(II) sulfate multiplies k by 3.0. That factor is the model's own number for
+       "a catalyst makes it faster"; the lab reports the factor the student measures and never grades it against 3.0.
+   The usual student calculation takes rate = [S2O3]0 / (2t), an initial-rate approximation that is about half a
+   percent low here; that small bias is real and is left in. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound, R = 8.314462;
+  const VI = { K25: 3.0e-3, EA: 52000, CAT: 3.0, KI: 0.200, PS: 0.100, TS: 0.00500, VTOT: 25.0,
+    // the six planned runs: millilitres of KI, persulfate and thiosulfate-starch (water makes each up to 25.0 mL), where, catalyst
+    RUNS: [{ ki: 10, ps: 10, ts: 5, where: "room", cat: false }, { ki: 5, ps: 10, ts: 5, where: "room", cat: false }, { ki: 10, ps: 5, ts: 5, where: "room", cat: false },
+           { ki: 10, ps: 10, ts: 5, where: "warm", cat: false }, { ki: 10, ps: 10, ts: 5, where: "cool", cat: false }, { ki: 10, ps: 10, ts: 5, where: "room", cat: true }] };
+  function viSetup(seed) { const r = rngOf("iod|" + seed); return { seed, T: { room: rnd(21.5 + 3 * r(), 1), warm: rnd(33 + 4 * r(), 1), cool: rnd(10 + 4 * r(), 1) } }; }
+  function viK(T, cat) { return VI.K25 * Math.exp(-VI.EA / R * (1 / (T + 273.15) - 1 / 298.15)) * (cat ? VI.CAT : 1); }
+  /* What a 5 mL pipette really delivers on the n-th use (within 0.3 %). */
+  function viDeliver(S, n) { return rnd(5 * (1 + (rngOf("iodp|" + S.seed + "|" + n)() - 0.5) * 0.006), 4); }
+  /* Seconds until the mixture turns blue. m = { nI, nPS, nTS (mol), V (mL), T (°C), cat }. 0 = at once; Infinity = never. */
+  function viTime(m) { const V = m.V / 1000, i = m.nI / V, p = m.nPS / V, t = m.nTS / V; if (!(i > 0 && p > 0)) return Infinity; if (!(t > 0)) return 0; const f = t / (2 * p); if (f >= 1) return Infinity; return -Math.log(1 - f) / (viK(m.T, m.cat) * i); }
+  /* A student's OWN results. d = { t: [t1..t6] seconds, Tw, Tc (°C, their thermometer readings) } for the planned recipes. */
+  function viOwn(d) { const t = d.t || [], ok = x => x > 0 && isFinite(x), o = {};
+    if (ok(t[0]) && ok(t[1])) o.m = Math.log(t[1] / t[0]) / Math.log(2);
+    if (ok(t[0]) && ok(t[2])) o.n = Math.log(t[2] / t[0]) / Math.log(2);
+    if (ok(t[0])) { const I = VI.KI * 10 / VI.VTOT, P = VI.PS * 10 / VI.VTOT, T = VI.TS * 5 / VI.VTOT; o.rate = T / (2 * t[0]); o.k = o.rate / (I * P); }
+    if (ok(t[3]) && ok(t[4]) && isFinite(d.Tw) && isFinite(d.Tc) && d.Tw > d.Tc) o.ea = R * Math.log(t[4] / t[3]) / (1 / (d.Tc + 273.15) - 1 / (d.Tw + 273.15)) / 1000;
+    if (ok(t[0]) && ok(t[5])) o.cat = t[0] / t[5];
+    return o; }
+  /* Grading from own data. a = { m, n, k, ea } (orders to the nearest whole number or one decimal, k in L/(mol·s), Ea in kJ/mol). */
+  function viGrade(d, a) { const o = viOwn(d), part = (name, got, own, pass, acc) => own == null ? { name, ok: false, missing: true } : { name, ok: pass(got, own), own, accuracy: acc };
+    const rows = [part("m", a.m, o.m, (g, w) => Math.abs(g - w) <= 0.15 || (Number.isInteger(g) && Math.round(w) === g), o.m == null ? null : o.m - 1),
+                  part("n", a.n, o.n, (g, w) => Math.abs(g - w) <= 0.15 || (Number.isInteger(g) && Math.round(w) === g), o.n == null ? null : o.n - 1),
+                  part("k", a.k, o.k, (g, w) => Math.abs(g - w) / w <= 0.03, null), part("ea", a.ea, o.ea, (g, w) => Math.abs(g - w) / w <= 0.05, o.ea == null ? null : (o.ea - VI.EA / 1000) / (VI.EA / 1000))];
+    return { ok: rows.every(r => r.ok), rows, own: o }; }
+  const API = { VI, viSetup, viK, viDeliver, viTime, viOwn, viGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1280,7 +1326,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4097,6 +4143,129 @@ return {
   renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">In both systems the species you measure is the product (FeSCN²⁺ at 447 nm, CoCl₄²⁻ at 690 nm). Compare each reading with its control, and decide in the data table whether the change moved the equilibrium toward products, toward reactants, or not at all. A few drops of a colourless reagent dilute the tube very slightly; that alone is not a shift.</p>
     <button class="btn pri" id="check">Check my conclusions</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { showCol(); },
+};
+};
+
+// ---------- Experiment 23: the iodine clock (shared/vliod.js, gated by tools/verify_vliod.js; used unchanged here: this file is the bench,
+// not the science). Flask A takes iodide, thiosulfate–starch, water and the catalyst; beaker B takes persulfate and water. The student
+// pipettes, chooses the temperature, mixes, and stops the stopwatch when the mixture turns dark blue. Lab time can run faster than real time.
+EXPS.iod = function () {
+const CFG0 = { title: "The Iodine Clock: Rate Law and Activation Energy", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_iod") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|iod", S = viSetup(SEED);
+const newA = () => ({ ki: 0, ts: 0, w: 0, nI: 0, nTS: 0, V: 0, cat: 0 }), newB = () => ({ ps: 0, w: 0, nPS: 0, V: 0 });
+const st = { A: newA(), B: newB(), where: "room", run: null, watch: null, nP: 0, base: 0, ref: performance.now(), speed: 4, told: false, rec: { t: ["", "", "", "", "", ""], Troom: "", Tw: "", Tc: "" } };
+const WHERE = { room: "on the bench", warm: "in the warm bath", cool: "in the cool bath" };
+const STEPS0 = [
+  ["r1", "Run 1: flask A gets 10.00 mL of KI and 5.00 mL of thiosulfate–starch; beaker B gets 10.00 mL of persulfate. Record the room temperature. Pour B into A, time until the mixture turns dark blue, and record the time."],
+  ["r2", "Run 2, half the iodide: 5.00 mL of KI and 5.00 mL of water in flask A; everything else as run 1."],
+  ["r3", "Run 3, half the persulfate: 5.00 mL of persulfate and 5.00 mL of water in beaker B; everything else as run 1."],
+  ["r4", "Run 4, warm: the run 1 recipe with both containers standing in the warm bath. Record the bath temperature and the time."],
+  ["r5", "Run 5, cool: the run 1 recipe in the cool bath. Record the bath temperature and the time."],
+  ["r6", "Run 6, catalyst: the run 1 recipe on the bench with one drop of copper(II) sulfate in flask A."],
+  ["calc", "Find the order in each reactant, the rate constant and the activation energy, and how much the catalyst sped the reaction up."]];
+const RECIPE = ["10 KI, 10 persulfate, bench", "5 KI + 5 water, 10 persulfate, bench", "10 KI, 5 persulfate + 5 water, bench", "as run 1, warm bath", "as run 1, cool bath", "as run 1 + 1 drop CuSO₄"];
+// ---------- bench
+const bK = bottle(-.52, -.29, "ki", [["Potassium iodide", 40, true], ["KI  0.200 M", 46, true, "#0E2841"]], M.blueCap);
+const bP = bottle(-.40, -.29, "ps", [["Ammonium persulfate", 36, true], ["(NH₄)₂S₂O₈ 0.100 M", 36, true, "#0E2841"], ["oxidiser", 34, true, "#b3261e"]], M.red);
+const bT = bottle(-.28, -.29, "ts", [["Thiosulfate + starch", 36, true], ["Na₂S₂O₃ 0.00500 M", 36, true, "#0E2841"]], M.green);
+const bW = bottle(-.16, -.29, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap);
+const cu = new THREE.Group(); cu.position.set(-.04, TOP, -.27); scene.add(cu); cu.name = "cu"; cyl(.014, .016, .05, new THREE.MeshPhysicalMaterial({ color: 0x4aa3df, transmission: .4, roughness: .2, transparent: true, opacity: .8 }), 0, .025, 0, cu); cyl(.006, .006, .03, M.dark, 0, .065, 0, cu);
+{ const lb = new THREE.Mesh(new THREE.PlaneGeometry(.05, .02), new THREE.MeshBasicMaterial({ map: label([["CuSO₄ 0.010 M", 60, true]], .05, .02, "#fff") })); lb.position.set(0, .012, .03); lb.rotation.x = -.5; cu.add(lb); }
+const flask = new THREE.Group(); scene.add(flask); flask.name = "flask"; const FP = [[0, 0], [.034, 0], [.036, .003], [.012, .075], [.012, .1], [.014, .102]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+const flLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xffffff, .5)); flLq.renderOrder = 1; flask.add(flLq); let flDrawn = -1;
+const beaker = new THREE.Group(); scene.add(beaker); beaker.name = "beaker"; const BKP = [[0, 0], [.025, 0], [.026, .002], [.026, .07], [.029, .074]]; { const bm = lathe(BKP, M.glass); bm.castShadow = false; bm.renderOrder = 2; beaker.add(bm); }
+const bkLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xffffff, .5)); bkLq.renderOrder = 1; beaker.add(bkLq); let bkDrawn = -1;
+function bathAt(x, z, name, text, col) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = name; box(.22, .07, .16, M.plastic, 0, .035, 0, g); box(.2, .004, .14, liqMat(col, .7), 0, .068, 0, g);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.1, .022), new THREE.MeshBasicMaterial({ map: label([[text, 54, true]], .1, .022, "#fff") })); lbl.position.set(0, .035, .0805); g.add(lbl); g.userData.d = display(.05, .018, g, .07, .09, 0, 0); cyl(.0015, .0015, .06, M.steel, .07, .07, 0, g); return g; }
+const warm = bathAt(.22, .1, "warm", "Warm bath", 0xf2d6c2), cool = bathAt(.5, .1, "cool", "Cool bath", 0xd8f0ff);
+const thermo = new THREE.Group(); thermo.position.set(-.38, TOP, .2); scene.add(thermo); thermo.name = "thermo"; box(.06, .025, .1, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .5 }), 0, .0125, 0, thermo); const td = display(.045, .02, thermo, 0, .0255, .005, -Math.PI / 2);
+const watch = new THREE.Group(); watch.position.set(-.2, TOP, .22); scene.add(watch); watch.name = "watch"; cyl(.035, .035, .012, M.dark, 0, .006, 0, watch); const wd = display(.05, .02, watch, 0, .0125, 0, -Math.PI / 2);
+const SPOT = { room: [-.1, .02], warm: [.22, .1], cool: [.5, .1] };
+// ---------- state
+function now() { return st.base + (performance.now() - st.ref) / 1000 * st.speed; }
+function setSpeed(v) { st.base = now(); st.ref = performance.now(); st.speed = v; }
+function blue() { return !!st.run && now() - st.run.t0 >= st.run.tBlue; }
+function colourName() { return st.A.V < .05 ? "empty" : blue() ? "dark blue" : st.run ? "colourless (mixed, reacting)" : "colourless"; }
+function elapsed() { const w = st.watch; return w ? (w.stop != null ? w.stop : now()) - w.start : 0; }
+function identify() { const a = st.A, b = st.B; return VI.RUNS.findIndex(q => a.ki === q.ki && a.ts === q.ts && b.ps === q.ps && Math.round(a.V + b.V) === VI.VTOT && st.where === q.where && (a.cat === 1) === q.cat && a.cat <= 1); }
+function place() { const p = SPOT[st.where], y = TOP + (st.where === "room" ? 0 : .02); flask.position.set(p[0] - .045, y, p[1]); beaker.position.set(p[0] + .05, y, p[1]); }
+// ---------- actions
+function pip(what, into) { if (!PPE.on) return need(); if (st.run) return toast("This run is already mixed. Empty and rinse both containers to start the next one.", "bad"); const A = st.A, B = st.B;
+  if ((into === "A" ? A.V : B.V) + 5 > 45) return toast("That container is nearly full.", "bad");
+  handTo(handR, wp(into === "A" ? flask : beaker, .14), { dur: .4, hold: .6, done: () => { const v = viDeliver(S, ++st.nP);
+    if (what === "ki") { A.ki += 5; A.nI += v / 1000 * VI.KI; A.V += v; } else if (what === "ts") { A.ts += 5; A.nTS += v / 1000 * VI.TS; A.V += v; } else if (what === "ps") { B.ps += 5; B.nPS += v / 1000 * VI.PS; B.V += v; } else if (into === "A") { A.w += 5; A.V += v; } else { B.w += 5; B.V += v; }
+    log("Pipetted 5.00 mL of " + ({ ki: "0.200 M KI", ts: "thiosulfate–starch solution", ps: "0.100 M persulfate", water: "distilled water" })[what] + " into " + (into === "A" ? "flask A" : "beaker B") + "."); } }); }
+function drop() { if (!PPE.on) return need(); if (st.run) return toast("This run is already mixed.", "bad"); if (st.A.V < .05) return toast("Put the solutions in flask A first.", "bad"); handTo(handR, wp(flask, .14), { dur: .4, hold: .5, done: () => { st.A.cat++; log("Added one drop of 0.010 M copper(II) sulfate to flask A."); } }); }
+function move(where) { if (!PPE.on) return need(); if (st.run) return toast("Choose where the run happens before you mix. Empty both containers to start again.", "bad"); if (st.where === where) return toast("Both containers are already " + WHERE[where] + ".");
+  handTo(handL, wp(where === "warm" ? warm : where === "cool" ? cool : thermo, .14), { dur: .45, hold: .6, done: () => { st.where = where; place(); log("Stood flask A and beaker B " + WHERE[where] + " and waited for them to reach its temperature."); } }); }
+function mix() { if (!PPE.on) return need(); if (st.run) return toast("Already mixed.", "bad"); if (st.A.V < .05 || st.B.V < .05) return toast("Both flask A and beaker B need their solutions first.", "bad");
+  handTo(handR, wp(flask, .16), { dur: .4, hold: .7, during: q => { beaker.rotation.z = Math.sin(q * Math.PI) * 1.3; }, done: () => { beaker.rotation.z = 0; const a = st.A, b = st.B, rid = identify();
+    st.run = { t0: now(), tBlue: viTime({ nI: a.nI, nPS: b.nPS, nTS: a.nTS, V: a.V + b.V, T: S.T[st.where], cat: a.cat > 0 }), rid }; a.V += b.V; b.V = 0; st.watch = { start: st.run.t0, stop: null }; st.told = false;
+    log("Poured beaker B into flask A " + WHERE[st.where] + ", swirled, and started the stopwatch." + (rid < 0 ? " (This mixture is not one of the six planned runs.)" : " This is run " + (rid + 1) + ".")); toast("Watch the flask and stop the stopwatch the moment it turns dark blue."); } }); }
+function stop() { const w = st.watch; if (!w) return toast("The stopwatch hasn't been started.", "bad"); if (w.stop != null) return toast("The stopwatch is already stopped."); w.stop = now(); w.early = !blue(); log("Stopped the stopwatch at " + elapsed().toFixed(1) + " s" + (w.early ? " — note: the mixture was still colourless" : "") + "."); }
+function readWatch() { const w = st.watch; if (!w) return toast("The stopwatch hasn't been started.", "bad"); if (w.stop == null) return toast("Stop the stopwatch first.", "bad"); const rid = st.run ? st.run.rid : -1;
+  openReading({ title: "Read the stopwatch", note: "Record the time to 0.1 s. " + (rid < 0 ? "This mixture is not one of the six planned runs, so the time is not filed in the table." : "This reading goes in: run " + (rid + 1) + "."), label: "Time (s)", example: "52.4", dec: 1, decMsg: "Record the time to 0.1 s (e.g. 52.4).",
+    draw: c => drawDigital(c, elapsed().toFixed(1) + " s", "Stopwatch", "Flask A: " + colourName()),
+    record: v => { if (rid < 0) { toast("Not filed: this is not one of the planned runs."); return; } st.rec.t[rid] = v.toFixed(1); if (!w.early) mark("r" + (rid + 1)); else toast("Recorded. Note: you stopped before the colour change, so this is not the reaction time.");
+      log("Recorded run " + (rid + 1) + ": " + v.toFixed(1) + " s (student reading)."); drawTable(); } }); }
+function readT(k) { const key = { room: "Troom", warm: "Tw", cool: "Tc" }[k], nm = { room: "Room temperature", warm: "Warm bath", cool: "Cool bath" }[k];
+  openReading({ title: "Read the thermometer", note: "Digital thermometer, 0.1 °C. This reading goes in: " + nm + ".", label: "Temperature (°C)", example: "22.4", dec: 1, decMsg: "Record the temperature to 0.1 °C (e.g. 22.4).", draw: c => drawDigital(c, S.T[k].toFixed(1) + " °C", "Thermometer", nm),
+    record: v => { st.rec[key] = v.toFixed(1); log("Recorded " + nm.toLowerCase() + ": " + v.toFixed(1) + " °C (student reading)."); drawTable(); } }); }
+function empty() { if (!PPE.on) return need(); if (st.A.V < .05 && st.B.V < .05) return toast("Both containers are already empty."); st.A = newA(); st.B = newB(); st.run = null; st.watch = null; log("Emptied flask A and beaker B into the waste beaker and rinsed both with distilled water."); toast("Both containers emptied and rinsed."); }
+function cycle() { const nx = st.speed === 1 ? 4 : st.speed === 4 ? 10 : 1; setSpeed(nx); toast("Lab clock now runs " + (nx === 1 ? "in real time." : nx + " times faster than real time. The stopwatch still shows lab seconds.")); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  tb.innerHTML = RECIPE.map((r, i) => `<tr><th scope="row">Run ${i + 1}</th><td>${r}</td><td><input data-t="${i}" aria-label="Time for run ${i + 1} in seconds" value="${R.t[i]}" inputmode="decimal"></td></tr>`).join("") +
+    [["Troom", "Room temperature (°C)"], ["Tw", "Warm bath (°C)"], ["Tc", "Cool bath (°C)"]].map(([k, t]) => `<tr><th scope="row" colspan="2" style="text-align:left;font-weight:400">${t}</th><td><input data-k="${k}" aria-label="${t}" value="${R[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { const d = e.target.dataset; if (d.t) R.t[+d.t] = num(e.target.value); else R[d.k] = num(e.target.value); saved(); }); }
+function sci(s) { if (String(s).trim() === "") return NaN; return Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); }
+function check() { const R = st.rec, nv = s => s === "" ? NaN : Number(s), ans = { m: sci($("#ansM").value), n: sci($("#ansN").value), k: sci($("#ansK").value), ea: sci($("#ansE").value) };
+  const g = viGrade({ t: R.t.map(nv), Tw: nv(R.Tw), Tc: nv(R.Tc) }, ans), NAME = { m: "Order in I⁻", n: "Order in S₂O₈²⁻", k: "Rate constant k", ea: "Activation energy" }, NEED = { m: "runs 1 and 2", n: "runs 1 and 3", k: "run 1", ea: "runs 4 and 5 and both bath temperatures" };
+  const out = g.rows.map(r => r.missing ? "• " + NAME[r.name] + ": record " + NEED[r.name] + " first." : !isFinite(ans[r.name]) ? "• " + NAME[r.name] + ": not entered yet." : (r.ok ? "✅ " : "❌ ") + NAME[r.name] + (r.ok ? " follows from your own data" + (r.name === "ea" ? ". Compared with this model's " + (VI.EA / 1000).toFixed(0) + " kJ/mol, your value is off by " + Math.abs(r.accuracy * 100).toFixed(0) + "% — graded separately." : r.name === "k" ? " at your room temperature." : " (your times give " + r.own.toFixed(2) + ").") : " doesn't follow from your own data" + (r.name === "m" || r.name === "n" ? " (your times give about " + r.own.toFixed(1) + ")." : r.name === "k" ? " (about " + r.own.toExponential(2) + " from run 1)." : " (about " + r.own.toFixed(0) + " kJ/mol from runs 4 and 5).")));
+  const all = g.ok && ["m", "n", "k", "ea"].every(q => isFinite(ans[q])); if (g.own.cat != null) out.push("Catalyst: run 6 was " + g.own.cat.toFixed(1) + " times faster than run 1 by your own times.");
+  if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, now, blue, colourName, elapsed, identify, skip(s) { st.base += s; } },
+  FOCI: { bench: { p: [-.02, 1.5, 1.0], t: [-.02, .98, -.05] }, flask: { p: [-.1, 1.22, .42], t: [-.12, 1.03, .02] }, watch: { p: [-.2, 1.2, .5], t: [-.2, 1.0, .22] } },
+  ACTIONS: {
+    ki: () => [["Pipette 5.00 mL into flask A", () => pip("ki", "A")], ["Information", () => info("Potassium iodide, 0.200 M: the source of I⁻.")]],
+    ts: () => [["Pipette 5.00 mL into flask A", () => pip("ts", "A")], ["Information", () => info("Sodium thiosulfate, 0.00500 M, with starch indicator. It removes iodine as fast as it forms; when it runs out, the starch turns dark blue.")]],
+    ps: () => [["Pipette 5.00 mL into beaker B", () => pip("ps", "B")], ["Information", () => info("Ammonium persulfate, 0.100 M: the source of S₂O₈²⁻. A strong oxidiser; avoid skin contact.")]],
+    water: () => [["Pipette 5.00 mL into flask A", () => pip("water", "A")], ["Pipette 5.00 mL into beaker B", () => pip("water", "B")]],
+    cu: () => [["Add one drop to flask A", drop], ["Information", () => info("Copper(II) sulfate, 0.010 M. Cu²⁺ catalyses the reaction between persulfate and iodide. Harmful to aquatic life.")]],
+    flask: () => [["Pour beaker B in, swirl and start the stopwatch", mix], ["Stand both containers on the bench", () => move("room")], ["Empty and rinse both containers", empty], ["Look closely", () => focus("flask")]],
+    beaker: () => [["Pour it into flask A, swirl and start the stopwatch", mix]],
+    warm: () => [["Stand both containers in it", () => move("warm")], ["Read its thermometer", () => readT("warm")]],
+    cool: () => [["Stand both containers in it", () => move("cool")], ["Read its thermometer", () => readT("cool")]],
+    thermo: () => [["Read the room temperature", () => readT("room")]],
+    watch: () => [["Stop", stop], ["Read the time", readWatch], ["Change the lab clock speed", cycle], ["Look closely", () => focus("watch")]],
+    waste: () => [["Empty both containers", empty]],
+  },
+  NAMES: { ki: "KI 0.200 M", ts: "Thiosulfate–starch 0.00500 M", ps: "Persulfate 0.100 M", water: "Distilled water", cu: "CuSO₄ 0.010 M (catalyst)", flask: "Flask A", beaker: "Beaker B", warm: "Warm bath", cool: "Cool bath", thermo: "Bench thermometer", watch: "Stopwatch", waste: "Waste" },
+  PICK: { ki: bK, ts: bT, ps: bP, water: bW, cu, flask, beaker, warm, cool, thermo, watch },
+  NEXT: { r1: "ki", r2: "ki", r3: "ki", r4: "warm", r5: "cool", r6: "cu" },
+  ORDER: ["ki", "ts", "ps", "water", "cu", "flask", "beaker", "warm", "cool", "thermo", "watch"],
+  WORDS: { ki: "potassium iodide", ts: "sodium thiosulfate starch", ps: "ammonium persulfate peroxydisulfate", water: "distilled water", cu: "copper sulfate catalyst", flask: "flask a mix", beaker: "beaker b", warm: "warm bath temperature", cool: "cool bath cold temperature", thermo: "thermometer room temperature", watch: "stopwatch timer clock" },
+  SEARCH_HINT: "flask A, stopwatch, warm bath",
+  sub(k) { if (k === "flask") { const a = st.A; return a.V < .05 ? "Empty." : (st.run ? "Mixed. " : "Holds " + a.ki + " mL KI, " + a.ts + " mL thiosulfate–starch, " + a.w + " mL water" + (a.cat ? ", " + a.cat + " drop of CuSO₄" : "") + ". ") + "Colour: " + colourName() + ". Standing " + WHERE[st.where] + "."; }
+    if (k === "beaker") { const b = st.B; return b.V < .05 ? "Empty." : "Holds " + b.ps + " mL persulfate, " + b.w + " mL water."; } if (k === "watch") return (st.watch ? elapsed().toFixed(1) + " s" + (st.watch.stop != null ? ", stopped. " : ", running. ") : "Not started. ") + "Lab clock ×" + st.speed + "."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["ki", "#f2f6fa", "KI 0.200 M", "iodide"], ["ps", "#f2f6fa", "(NH₄)₂S₂O₈ 0.100 M", "persulfate, oxidiser"], ["ts", "#f2f6fa", "Na₂S₂O₃ 0.00500 M + starch", "the clock"], ["water", "#dff0ff", "Distilled water", "keeps the total at 25.0 mL"], ["cu", "#4aa3df", "CuSO₄ 0.010 M", "catalyst"]],
+    equip: [["flask", "#cfe6ff", "Flask A", ""], ["beaker", "#cfe6ff", "Beaker B", ""], ["watch", "#2c3338", "Stopwatch", "0.1 s"], ["thermo", "#f0c419", "Thermometer", "0.1 °C"], ["warm", "#f2d6c2", "Warm bath", "about 35 °C"], ["cool", "#d8f0ff", "Cool bath", "about 12 °C"], ["waste", "#f0c419", "Waste beaker", ""]],
+    safety: "Goggles and gloves are required. Ammonium persulfate is a strong oxidiser and a skin sensitiser; copper(II) sulfate is harmful. Collect every mixture in the <b>waste beaker</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Every run totals 25.0 mL (volumes below in mL; each run also has 5 mL of thiosulfate–starch). The stopwatch shows lab seconds; the lab clock can run faster than real time so you are not kept waiting. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Run</th><th scope="col">Recipe</th><th scope="col">Time to dark blue (s)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Every run uses up the same amount of thiosulfate, so rate = [S₂O₃²⁻]₀ ÷ (2 × t) and rate is proportional to 1 ÷ t. Orders: compare runs 1 and 2 (iodide halved) and runs 1 and 3 (persulfate halved). k = rate ÷ ([I⁻][S₂O₈²⁻]) for run 1, with [I⁻] = 0.0800 M, [S₂O₈²⁻] = 0.0400 M and [S₂O₃²⁻]₀ = 0.00100 M. E<sub>a</sub> = R × ln(t<sub>cool</sub> ÷ t<sub>warm</sub>) ÷ (1/T<sub>cool</sub> − 1/T<sub>warm</sub>), with T in kelvin and R = 8.314 J mol⁻¹ K⁻¹.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansM">Order in I⁻</label><br><input id="ansM" inputmode="decimal" style="width:80px"></span><span><label for="ansN">Order in S₂O₈²⁻</label><br><input id="ansN" inputmode="decimal" style="width:80px"></span>
+    <span><label for="ansK">k (L mol⁻¹ s⁻¹)</label><br><input id="ansK" style="width:110px" placeholder="3.1e-3"></span><span><label for="ansE">E<sub>a</sub> (kJ/mol)</label><br><input id="ansE" inputmode="decimal" style="width:90px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { td.set(S.T.room.toFixed(1), "°C"); warm.userData.d.set(S.T.warm.toFixed(1), "°C"); cool.userData.d.set(S.T.cool.toFixed(1), "°C"); wd.set(elapsed().toFixed(1), "s ×" + st.speed);
+    if (Math.abs(st.A.V - flDrawn) > .05) { flLq.geometry.dispose(); flLq.geometry = liquidIn(FP, st.A.V, .002).g; flDrawn = st.A.V; } flLq.visible = st.A.V > .5; const b = blue(); flLq.material.color.set(b ? 0x14204f : 0xffffff); flLq.material.opacity = b ? .92 : .5;
+    if (Math.abs(st.B.V - bkDrawn) > .05) { bkLq.geometry.dispose(); bkLq.geometry = liquidIn(BKP, st.B.V, .0015).g; bkDrawn = st.B.V; } bkLq.visible = st.B.V > .5;
+    if (b && !st.told) { st.told = true; log("The mixture in flask A turned dark blue."); toast("Flask A has turned dark blue."); } },
 };
 };
 
