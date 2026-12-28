@@ -1029,6 +1029,44 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Boiling-point elevation and the van't Hoff factor on the virtual bench (Part 151 / 173; registry gen-41, gen-43) ==========
+   Water and three aqueous solutions are boiled under a reflux condenser (so nothing is lost) and their boiling
+   points read on a 0.01 °C thermometer.
+   DETERMINISTIC, never AI. The model's facts:
+     * ΔTb = i · Kb · m, with Kb(water) = 0.512 °C·kg/mol and m the molality of the solute as weighed.
+     * Sucrose is molecular: i = 1.00. Sodium chloride (2 ions) and calcium chloride (3 ions) do not reach their
+       ideal factors at these concentrations because of ion pairing: this model uses i = 1.87 for NaCl and 2.60
+       for CaCl2, constant over the range weighed. They are model values close to measured ones, and the bench
+       says so; they are compared with the student's result but never graded.
+     * Pure water boils at 100.00 °C only at 760 mmHg. Its boiling point moves 0.037 °C per mmHg, and each
+       student's room has its own pressure (740-765 mmHg). The thermometer also has a small fixed offset. Both
+       cancel when the student's OWN boiling point of pure water is subtracted, which is why it is measured first.
+   Molar masses: sucrose 342.30, NaCl 58.44, CaCl2 110.98 g/mol. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VT = { KB: 0.512, DPDT: 0.037, SOL: { suc: { name: "Sucrose", f: "C₁₂H₂₂O₁₁", M: 342.30, i: 1.00, ideal: 1, m: 1.5 }, nacl: { name: "Sodium chloride", f: "NaCl", M: 58.44, i: 1.87, ideal: 2, m: 1.5 }, cacl2: { name: "Calcium chloride", f: "CaCl₂", M: 110.98, i: 2.60, ideal: 3, m: 1.0 } } };
+  function vtSetup(seed) { const r = rngOf("bpe|" + seed), P = rnd(740 + 25 * r(), 1), port = {};
+    for (const k in VT.SOL) port[k] = rnd(VT.SOL[k].m * VT.SOL[k].M / 10 * (0.96 + 0.08 * r()), 2);            // g of each pre-portioned solute (about m mol/kg in 100 g of water)
+    return { seed, P, Tb0: 100 + (P - 760) * VT.DPDT, offset: rnd((r() - 0.5) * 0.20, 2), port }; }
+  function vtWater(S, n) { return rnd(98 + 4 * rngOf("bpew|" + S.seed + "|" + n)(), 2); }                        // g of water one filling really delivers
+  function vtBalance(S, g, n) { return rnd(g + (rngOf("bpeb|" + S.seed + "|" + n)() - 0.5) * 0.012, 2); }         // 0.01 g balance
+  function vtMolality(key, soluteG, waterG) { return soluteG / VT.SOL[key].M / (waterG / 1000); }
+  function vtBoil(S, key, soluteG, waterG) { return S.Tb0 + (key && soluteG > 0 ? VT.SOL[key].i * VT.KB * vtMolality(key, soluteG, waterG) : 0); }   // true boiling point, °C
+  function vtRead(S, T, n) { return rnd(T + S.offset + (rngOf("bper|" + S.seed + "|" + n)() - 0.5) * 0.012, 2); }  // what the thermometer shows
+  /* From the student's OWN readings. d = { water: { T }, suc|nacl|cacl2: { w, s, T } } (grams, °C). */
+  function vtOwn(d) { const o = {}; if (!d.water || !isFinite(d.water.T)) return null;
+    for (const k in VT.SOL) { const r = d[k]; if (!r || !(r.w > 0) || !(r.s > 0) || !isFinite(r.T)) continue; const m = vtMolality(k, r.s, r.w), dT = r.T - d.water.T; o[k] = { m, dT, ratio: dT / m, i: dT / (VT.KB * m) }; } return o; }
+  function vtGrade(d, ans) { const o = vtOwn(d); if (!o) return { ok: false, reason: "Record the boiling point of pure water first: every other result is a difference from it." };
+    const near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.03 * Math.abs(b), parts = {}, hint = {}, alt = k => { const r = d[k]; return (r.T - 100) / (VT.KB * vtMolality(k, r.s, r.w)); };
+    if (o.suc) { parts.kb = near(ans.kb, o.suc.ratio); if (!parts.kb && near(ans.kb, o.suc.ratio / 1000)) hint.kb = "Molality is moles per KILOGRAM of water: convert the grams of water to kilograms."; if (!parts.kb && near(ans.kb, (d.suc.T - 100) / o.suc.m)) hint.kb = "Subtract YOUR boiling point of pure water, not 100.00 °C: the room is not at 760 mmHg and the thermometer has an offset."; }
+    for (const k of ["nacl", "cacl2"]) if (o[k]) { parts[k] = near(ans[k], o[k].i); if (!parts[k] && near(ans[k], alt(k))) hint[k] = "Subtract YOUR boiling point of pure water, not 100.00 °C."; if (!parts[k] && near(ans[k], o[k].i * VT.KB)) hint[k] = "That is ΔTb ÷ m. Divide by Kb = 0.512 as well to get i."; }
+    const need = ["suc", "nacl", "cacl2"].filter(k => !o[k]);
+    return { ok: !need.length && parts.kb && parts.nacl && parts.cacl2, parts, hint, own: o, need }; }
+  const API = { VT, vtSetup, vtWater, vtBalance, vtMolality, vtBoil, vtRead, vtOwn, vtGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1564,7 +1602,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -5176,6 +5214,102 @@ return {
 }; }; }
 EXPS.vitc = make("vitc"); EXPS.h2o2 = make("h2o2"); EXPS.hard = make("hard");
 })();
+
+// ---------- Experiment 32: boiling-point elevation and the van't Hoff factor (shared/vlbpe.js, gated by tools/verify_vlbpe.js; used unchanged
+// here: this file is the bench, not the science). A 0.01 g balance, a boiling flask, a heating mantle with reflux condenser and a 0.01 °C
+// thermometer, distilled water and three pre-portioned solutes. The student reads the balance and the thermometer.
+EXPS.bpe = function () {
+const CFG0 = { title: "Boiling-Point Elevation and the van't Hoff Factor", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_bpe") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|bpe", S = vtSetup(SEED), SOL = VT.SOL, KEYS = ["suc", "nacl", "cacl2"], room = (21 + 2 * vlRng("bpe-room|" + SEED)()).toFixed(1);
+const st = { flask: null, nFill: 0, nB: 0, nR: 0, disp: "0.00", tShown: null, pendW: "", rec: { water: { T: "" }, suc: { w: "", s: "", T: "" }, nacl: { w: "", s: "", T: "" }, cacl2: { w: "", s: "", T: "" } } };
+const STEPS0 = [
+  ["water", "Pure water: put about 100 mL of distilled water in the flask, boil it under the condenser and record its boiling point."],
+  ["suc", "Sucrose: weigh fresh water in the flask and record its mass, tare, add the sucrose portion and record its mass. Boil and record the boiling point."],
+  ["nacl", "Sodium chloride: empty and rinse the flask, then repeat with the NaCl portion."],
+  ["cacl2", "Calcium chloride: repeat with the CaCl₂ portion."],
+  ["calc", "Calculate Kb from the sucrose solution and the van't Hoff factor of each salt."]];
+// ---------- bench
+const bal = makeBalance(-.4, -.06, "balance");
+const mantle = new THREE.Group(); mantle.position.set(.16, TOP, -.08); scene.add(mantle); mantle.name = "mantle";
+cyl(.075, .08, .07, new THREE.MeshStandardMaterial({ color: 0x3a4650, roughness: .6 }), 0, .035, 0, mantle); cyl(.005, .005, .62, M.steel, .11, .31, -.03, mantle); box(.12, .012, .02, M.dark, .05, .3, -.03, mantle);
+{ const c = cyl(.013, .013, .24, M.glass, 0, .29, 0, mantle, 20); c.castShadow = false; c.renderOrder = 2; }
+const tUnit = new THREE.Group(); tUnit.position.set(.38, TOP, .06); scene.add(tUnit); tUnit.name = "thermo"; box(.13, .045, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .0225, 0, tUnit); const td = display(.1, .034, tUnit, 0, .0455, .01, -Math.PI / 2);
+const flask = new THREE.Group(); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.02, .001], [.042, .018], [.05, .045], [.042, .075], [.016, .095], [.014, .14], [.016, .142]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+const flLq = new THREE.Mesh(liquidIn(FP, 105, .002).g, liqMat(0xeaf4fb, .45)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq);
+const bW = bottle(-.16, -.24, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap, null, .16);
+const JAR = {}; [["suc", -.02, M.white, "Sucrose"], ["nacl", .5, M.green, "Sodium chloride"], ["cacl2", .62, M.amber, "Calcium chloride"]].forEach(([k, x, cap, nm], i) => { JAR[k] = bottle(-.16 + .13 * (i + 1) - (i ? 0 : 0), -.24 - (i ? .0 : 0), "jar_" + k, [[nm, 40, true], [SOL[k].f, 44, true, "#0E2841"], ["one portion", 32, true]], cap, null, .08); });
+JAR.suc.position.set(-.03, TOP, -.26); JAR.nacl.position.set(.42, TOP, -.26); JAR.cacl2.position.set(.54, TOP, -.26);
+// ---------- state
+function place() { const f = st.flask, onM = f && f.at === "mantle"; flask.position.set(onM ? mantle.position.x : bal.g.position.x, onM ? TOP + .068 : bal.panY + .002, onM ? mantle.position.z : bal.g.position.z - .02); flLq.visible = !!(f && f.w > 0); flLq.material.opacity = f && f.boiling ? .6 : .45; }
+function showBal() { const f = st.flask, v = !f || f.at !== "bal" ? 0 : f.tared ? f.s : f.w + f.s; st.disp = (v === 0 ? 0 : vtBalance(S, v, ++st.nB)).toFixed(2); bal.d.set(st.disp + " g"); }
+function trueT() { const f = st.flask; return f && f.boiling ? vtBoil(S, f.key, f.s, f.w) : null; }
+function runKey() { return st.flask && st.flask.key ? st.flask.key : "water"; }
+// ---------- actions
+function addWater() { if (!PPE.on) return need(); if (st.flask) return toast("The flask is in use. Empty and rinse it before starting another liquid.", "bad");
+  handTo(handL, wp(bal.g, .12), { dur: .5, hold: .8, done: () => { st.flask = { w: vtWater(S, ++st.nFill), key: null, s: 0, tared: false, at: "bal", boiling: false }; st.pendW = ""; place(); showBal(); log("Put the clean, dry flask on the balance, tared it, and added about 100 mL of distilled water and two boiling chips (the chips were on the pan when it was tared)."); focus("balance"); } }); }
+function tare() { if (!PPE.on) return need(); const f = st.flask; if (!f || f.at !== "bal") return toast("The flask is not on the balance.", "bad"); if (f.key) return toast("The solute is already in; taring now would lose its mass."); f.tared = true; showBal(); log("Tared the balance with the flask of water on it."); toast("Balance tared: it now shows only what you add."); }
+function addSolute(k) { if (!PPE.on) return need(); const f = st.flask; if (!f || f.at !== "bal") return toast("Put the flask of water on the balance first.", "bad"); if (f.key) return toast("This flask already holds a solute. Use fresh water for each solution.", "bad"); if (st.pendW === "") return toast("Record the mass of the water before adding the solute.", "bad"); if (!f.tared) return toast("Tare the balance first, so that it shows the mass of the solute alone.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { f.key = k; f.s = S.port[k]; st.rec[k].w = st.pendW; showBal(); drawTable(); log("Poured the whole portion of " + SOL[k].name.toLowerCase() + " into the flask through a powder funnel."); } }); }
+function readBal() { const f = st.flask, on = f && f.at === "bal", what = !on ? null : f.key ? "s" : f.tared ? null : "w";
+  openReading({ title: "Read the balance", note: !on ? "The pan is empty." : what === "w" ? "Flask tared before filling: this is the mass of the water." : what === "s" ? "Tared with the water in: this is the mass of the " + SOL[f.key].name.toLowerCase() + "." : "Tared. Nothing has been added yet.", label: what === "s" ? "Mass of solute (g)" : "Mass of water (g)", example: "100.23", dec: 2, decMsg: "Record this balance to 0.01 g (e.g. 100.23).",
+    draw: c => drawDigital(c, st.disp + " g", "Top-loading balance, 0.01 g", on ? "Boiling flask on the pan" : "Pan empty"),
+    record: what ? v => { if (what === "w") { st.pendW = v.toFixed(2); log("Recorded the mass of water: " + v.toFixed(2) + " g (student reading)."); } else { st.rec[f.key].s = v.toFixed(2); log("Recorded the mass of " + SOL[f.key].name.toLowerCase() + ": " + v.toFixed(2) + " g (student reading)."); } drawTable(); } : null }); }
+function toMantle() { if (!PPE.on) return need(); const f = st.flask; if (!f) return toast("There is nothing in the flask.", "bad"); if (f.at === "mantle") return toast("The flask is already in the mantle."); if (f.key && st.rec[f.key].s === "") return toast("Record the mass of the solute before the flask leaves the balance.", "bad");
+  handTo(handR, wp(mantle, .14), { dur: .6, hold: .8, done: () => { f.at = "mantle"; place(); showBal(); log((f.key ? "Swirled until the solid had dissolved completely. " : "") + "Clamped the flask in the heating mantle, fitted the reflux condenser with water running, and lowered the thermometer probe into the liquid."); } }); }
+function heat() { if (!PPE.on) return need(); const f = st.flask; if (!f || f.at !== "mantle") return toast("Clamp the flask in the mantle first.", "bad"); if (f.boiling) return toast("It is already boiling steadily.");
+  handTo(handR, wp(mantle, .05), { dur: .4, hold: .9, done: () => { f.boiling = true; st.tShown = vtRead(S, trueT(), ++st.nR); place(); log("Turned the mantle on. The liquid came to a steady boil with vapour condensing and running back; the thermometer has settled."); } }); }
+function readT() { const f = st.flask, k = runKey();
+  openReading({ title: "Read the thermometer", note: f && f.boiling ? "Boiling steadily under reflux. This reading goes in: boiling point of " + (f.key ? "the " + SOL[f.key].name.toLowerCase() + " solution" : "pure water") + "." : "The probe is reading the room: nothing is boiling.", label: "Temperature (°C)", example: "99.64", dec: 2, decMsg: "Record this thermometer to 0.01 °C (e.g. 99.64).",
+    draw: c => drawDigital(c, (f && f.boiling ? st.tShown.toFixed(2) : room + "0") + " °C", "Digital thermometer, 0.01 °C", f && f.boiling ? "Steady" : "Room temperature"),
+    record: f && f.boiling ? v => { st.rec[k].T = v.toFixed(2); if (k === "water" || (st.rec[k].w !== "" && st.rec[k].s !== "")) mark(k); else toast("Recorded, but this solution's masses are missing."); log("Recorded the boiling point of " + (f.key ? "the " + SOL[f.key].name.toLowerCase() + " solution" : "pure water") + ": " + v.toFixed(2) + " °C (student reading)."); drawTable(); } : null }); }
+function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); const hot = st.flask.boiling; st.flask = null; st.pendW = ""; st.tShown = null; place(); showBal(); log((hot ? "Switched the mantle off and let the flask cool. " : "") + "Poured the contents into aqueous waste, rinsed the flask three times with distilled water and dried it."); toast("Flask emptied, rinsed and dried."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const cell = (k, f) => `<td><input data-k="${k}" data-f="${f}" aria-label="${k} ${f}" value="${st.rec[k][f]}" inputmode="decimal"></td>`;
+  tb.innerHTML = `<tr><th scope="row">Pure water</th><td>–</td><td>–</td>${cell("water", "T")}</tr>` + KEYS.map(k => `<tr><th scope="row">${SOL[k].name} (${SOL[k].f}, ${SOL[k].M.toFixed(2)} g/mol)</th>${cell(k, "w")}${cell(k, "s")}${cell(k, "T")}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k][e.target.dataset.f] = num(e.target.value); saved(); }); }
+function data() { const n = x => x === "" ? NaN : Number(x), d = { water: { T: n(st.rec.water.T) } }; KEYS.forEach(k => d[k] = { w: n(st.rec[k].w), s: n(st.rec[k].s), T: n(st.rec[k].T) }); return d; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { kb: val("#ansKb"), nacl: val("#ansNa"), cacl2: val("#ansCa") }, g = vtGrade(data(), ans), out = [];
+  if (!g.own) { $("#calc-msg").textContent = g.reason; return; } const o = g.own;
+  const row = (k, name, own, show) => out.push(!own ? "• " + name + ": that solution's masses and boiling point are not all recorded yet." : !isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
+  row("kb", "Kb from sucrose", o.suc, o.suc && o.suc.ratio.toFixed(3) + " °C·kg/mol"); row("nacl", "i of NaCl", o.nacl, o.nacl && o.nacl.i.toFixed(2)); row("cacl2", "i of CaCl₂", o.cacl2, o.cacl2 && o.cacl2.i.toFixed(2));
+  if (g.ok) { out.push("The accepted Kb of water is 0.512 °C·kg/mol; yours is " + (o.suc.ratio >= 0.512 ? "high" : "low") + " by " + Math.abs((o.suc.ratio - 0.512) / 0.512 * 100).toFixed(1) + "% — graded separately. Complete dissociation would give i = 2 for NaCl and 3 for CaCl₂; at these concentrations ion pairing makes the measured values smaller (this model uses 1.87 and 2.60). A boiling point is read to 0.01 °C, so an elevation of about 1 °C carries an uncertainty of a few percent."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place(); showBal();
+const jarAct = k => () => [["Add the portion to the flask", () => addSolute(k)], ["Information", () => info(SOL[k].name + ", " + SOL[k].f + ", " + SOL[k].M.toFixed(2) + " g/mol. One pre-portioned sample of about " + S.port[k].toFixed(0) + " g; weigh it yourself." + (k === "cacl2" ? " Anhydrous; irritant; warms when it dissolves." : ""))]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, trueT },
+  FOCI: { bench: { p: [.02, 1.55, 1.05], t: [.02, 1.05, -.05] }, balance: { p: [-.4, 1.3, .45], t: [-.4, 1.02, -.06] }, mantle: { p: [.2, 1.35, .5], t: [.16, 1.12, -.08] }, thermo: { p: [.38, 1.25, .5], t: [.38, 1.02, .06] } },
+  ACTIONS: {
+    water: () => [["Fill the flask with about 100 mL (on the balance)", addWater], ["Information", () => info("Distilled water. Kb = 0.512 °C·kg/mol.")]],
+    jar_suc: jarAct("suc"), jar_nacl: jarAct("nacl"), jar_cacl2: jarAct("cacl2"),
+    balance: () => [["Read the balance", readBal], ["Tare", tare], ["Look closely", () => focus("balance")]],
+    flask: () => [["Move to the heating mantle", toMantle], ["Cool, empty and rinse", emptyFlask]],
+    mantle: () => [["Heat to a steady boil", heat], ["Clamp the flask here", toMantle], ["Information", () => info("Heating mantle with a reflux condenser: vapour condenses and runs back, so the composition of the solution does not change while it boils. Barometer in the room: " + S.P.toFixed(1) + " mmHg.")]],
+    thermo: () => [["Read the thermometer", readT], ["Look closely", () => focus("thermo")]],
+    waste: () => [["Empty the flask", emptyFlask]],
+  },
+  NAMES: { water: "Distilled water", jar_suc: "Sucrose portion", jar_nacl: "Sodium chloride portion", jar_cacl2: "Calcium chloride portion", balance: "Balance", flask: "Boiling flask 250 mL", mantle: "Heating mantle and condenser", thermo: "Digital thermometer", waste: "Aqueous waste" },
+  PICK: { water: bW, jar_suc: JAR.suc, jar_nacl: JAR.nacl, jar_cacl2: JAR.cacl2, balance: bal.g, flask, mantle, thermo: tUnit },
+  NEXT: { water: "water", suc: "jar_suc", nacl: "jar_nacl", cacl2: "jar_cacl2" },
+  ORDER: ["water", "jar_suc", "jar_nacl", "jar_cacl2", "balance", "flask", "mantle", "thermo"],
+  WORDS: { water: "distilled water", jar_suc: "sucrose sugar", jar_nacl: "sodium chloride salt nacl", jar_cacl2: "calcium chloride cacl2", balance: "balance weigh mass tare", flask: "boiling flask", mantle: "heating mantle condenser boil heat", thermo: "thermometer temperature" },
+  SEARCH_HINT: "balance, mantle, thermometer",
+  sub(k) { const f = st.flask; if (k === "flask") return !f ? "Empty, clean and dry." : (f.key ? "Water with " + SOL[f.key].name.toLowerCase() : "Water") + (f.at === "bal" ? ", on the balance." : f.boiling ? ", boiling under reflux." : ", in the mantle, not heated."); if (k === "balance") return f && f.at === "bal" ? "Flask on the pan" + (f.tared ? ", tared." : ".") : "Pan empty."; if (k === "thermo") return f && f.boiling ? "Steady." : "Reads the room."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["water", "#dff0ff", "Distilled water", ""], ["jar_suc", "#f6f6f2", "Sucrose", "one portion"], ["jar_nacl", "#2e8b57", "Sodium chloride", "one portion"], ["jar_cacl2", "#c98a2b", "Calcium chloride", "one portion, irritant"]],
+    equip: [["balance", "#e9edf0", "Balance", "0.01 g"], ["flask", "#cfe6ff", "Boiling flask", "with boiling chips"], ["mantle", "#3a4650", "Heating mantle", "reflux condenser"], ["thermo", "#dfe5ea", "Digital thermometer", "0.01 °C"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required. Boiling liquids and the mantle cause burns: let the flask cool before handling it, and never heat a closed system. Boiling chips prevent bumping; never add them to a hot liquid. Calcium chloride is an irritant. Cooled solutions go to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each liquid is boiled under reflux, so nothing is lost. Barometer: ${S.P.toFixed(1)} mmHg, so pure water does not boil at exactly 100.00 °C here; use your own reading. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Liquid</th><th scope="col">Water (g)</th><th scope="col">Solute (g)</th><th scope="col">Boiling point (°C)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Molality m = (g of solute ÷ molar mass) ÷ kg of water. ΔT<sub>b</sub> = boiling point of the solution − your boiling point of pure water. For sucrose (i = 1), K<sub>b</sub> = ΔT<sub>b</sub> ÷ m. For each salt, i = ΔT<sub>b</sub> ÷ (0.512 × m).</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansKb">K<sub>b</sub> from sucrose (°C·kg/mol)</label><br><input id="ansKb" inputmode="decimal" style="width:110px"></span><span><label for="ansNa">i of NaCl</label><br><input id="ansNa" inputmode="decimal" style="width:90px"></span><span><label for="ansCa">i of CaCl₂</label><br><input id="ansCa" inputmode="decimal" style="width:90px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { const f = st.flask; td.set(f && f.boiling ? st.tShown.toFixed(2) : room + "0", "°C"); },
+};
+};
 
 const X = EXPS[EXP]();
 CFG = X.CFG;
