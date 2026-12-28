@@ -892,6 +892,45 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Copper electroplating and Faraday's law on the virtual bench (Part 151 / 173; registry gen-81, gen-82) ==========
+   Two copper electrodes in acidified 1.0 M CuSO4, a constant-current supply with an ammeter and a timer.
+   Negative lead (cathode): Cu2+ + 2 e- → Cu.  Positive lead (anode): Cu → Cu2+ + 2 e-.
+   DETERMINISTIC, never AI. The model's facts:
+     * Faraday's law: mass = I · t · M ÷ (z · F), with F = 96 485 C/mol, M = 63.546 g/mol, z = 2.
+     * The supply delivers the set current within 0.4 % (a fixed offset for each student); the ammeter shows what
+       really flows, to 0.001 A.
+     * Up to 1.20 A (40 mA/cm² on these 30 cm² plates) all of the deposit adheres. Above that it grows dark and
+       powdery: half of the excess fraction, at most 40 % of the deposit, is loose and comes off when rinsed.
+     * A plate that was not cleaned first holds its deposit poorly: 8 % of it is loose.
+     * The anode loses 1.2 % more than Faraday's law says, as fine particles that fall off (anode sludge).
+     * A plate lifted from the cell carries about 12 mg of solution; rinsed but not dried, about 4 mg of water;
+       after an acetone dip and drying, nothing. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VX = { F: 96485, M: 63.546, Z: 2, IMAX: 1.20, AREA: 30, DIRTY: 0.08, SLUDGE: 0.012, FILM_SOL: 0.012, FILM_WATER: 0.004, SETS: [0.40, 0.60, 0.80, 1.00, 1.50] };
+  function vxSetup(seed) { const r = rngOf("elec|" + seed); return { seed, m: { C: rnd(18 + 4 * r(), 4), A: rnd(24 + 4 * r(), 4) }, off: rnd((r() - 0.5) * 0.008, 5) }; }
+  function vxCurrent(S, set) { return set * (1 + S.off); }                                                     // A, what really flows
+  function vxAmmeter(S, set, n) { return rnd(vxCurrent(S, set) + (rngOf("eleca|" + S.seed + "|" + n)() - 0.5) * 0.002, 3); }
+  function vxFaraday(I, t) { return I * t * VX.M / (VX.Z * VX.F); }                                             // g of copper for I amperes over t seconds
+  /* What `t` seconds at the set current does to the plate on each lead. clean = was the cathode cleaned first. */
+  function vxRun(S, set, t, clean) { const m = vxFaraday(vxCurrent(S, set), t), over = set > VX.IMAX ? Math.min(0.4, 0.5 * (set - VX.IMAX) / VX.IMAX) : 0, loose = Math.min(1, over + (clean ? 0 : VX.DIRTY));
+    return { cathode: { adherent: m * (1 - loose), loose: m * loose }, anode: -m * (1 + VX.SLUDGE), powdery: over > 0 }; }
+  function vxFilm(state) { return state === "solution" ? VX.FILM_SOL : state === "water" ? VX.FILM_WATER : 0; }
+  /* From the student's OWN readings. d = { I (A), t (s), m0, m1 (g) }. */
+  function vxOwn(d) { if (!(d.I > 0) || !(d.t > 0) || !isFinite(d.m0) || !isFinite(d.m1)) return null; const Q = d.I * d.t, dm = d.m1 - d.m0;
+    return { Q, dm, theory: Q * VX.M / (VX.Z * VX.F), F: dm > 0 ? Q * VX.M / (VX.Z * dm) : null }; }
+  function vxGrade(d, ans) { const o = vxOwn(d); if (!o) return { ok: false, reason: "Record the current, the time and both masses of the electrode first." };
+    if (!(o.dm > 0)) return { ok: false, own: o, reason: "Your electrode did not gain mass (" + o.dm.toFixed(4) + " g). Copper is deposited only on the electrode connected to the negative lead; on the positive lead it dissolves." };
+    const near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.02 * Math.abs(b), r = { Q: near(ans.Q, o.Q), theory: near(ans.theory, o.theory), F: near(ans.F, o.F) }, hint = {};
+    if (!r.Q && near(ans.Q, o.Q / 60)) hint.Q = "The time must be in seconds: 1 A = 1 C/s.";
+    if (!r.theory && near(ans.theory, 2 * o.theory)) hint.theory = "Each Cu²⁺ ion needs TWO electrons, so divide the moles of electrons by 2.";
+    if (!r.F && (near(ans.F, 2 * o.F) || near(ans.F, o.F / 2))) hint.F = "Check the factor of 2: moles of electrons = 2 × moles of copper deposited.";
+    return { ok: r.Q && r.theory && r.F, parts: r, hint, own: o, accuracy: rnd((o.F - VX.F) / VX.F, 4), yield: rnd(o.dm / o.theory, 4) }; }
+  const API = { VX, vxSetup, vxCurrent, vxAmmeter, vxFaraday, vxRun, vxFilm, vxOwn, vxGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1427,7 +1466,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4684,6 +4723,138 @@ return {
     <span><label for="ansN">HCl neutralised (mmol)</label><br><input id="ansN" inputmode="decimal" style="width:110px"></span><span><label for="ansM">Active ingredient (mg)</label><br><input id="ansM" inputmode="decimal" style="width:110px"></span><span><label for="ansP">Percentage of the tablet (%)</label><br><input id="ansP" inputmode="decimal" style="width:110px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
+};
+};
+
+// ---------- Experiment 27: copper electroplating and Faraday's law (shared/vlelec.js, gated by tools/verify_vlelec.js; used unchanged here:
+// this file is the bench, not the science). Two copper plates, a cell of acidified CuSO4, a constant-current supply with an ammeter and a
+// timer, an analytical balance, steel wool, distilled water and acetone. The student decides which plate goes on which lead.
+EXPS.elec = function () {
+const CFG0 = { title: "Copper Electroplating and Faraday's Law", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_elec") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|elec", S = vxSetup(SEED), NM = { C: "plate C", A: "plate A" }, LEAD = { neg: "negative (black) lead", pos: "positive (red) lead" };
+const mk = () => ({ clean: false, film: "dry", dep: 0, loose: 0, at: "bench", used: false });
+const st = { el: { C: mk(), A: mk() }, pan: null, nW: 0, disp: "0.0000", set: 0.80, on: false, t0: 0, elapsed: 0, amp: 0, nA: 0, base: 0, ref: performance.now(), speed: 10, powdery: false,
+  rec: { m0: "", a0: "", I: "", t: "", m1: "", a1: "" }, note: { film: null, dirty: null, powdery: null } };
+const STEPS0 = [
+  ["prep", "Clean both copper plates with steel wool. Weigh plate C on the balance and record its mass (weigh plate A too if you want to follow the anode)."],
+  ["cell", "Clamp plate C to the negative (black) lead and plate A to the positive (red) lead, both in the copper sulfate cell."],
+  ["run", "Set the current, switch the supply on and let it run for 15 to 30 minutes of lab time. Record the ammeter reading while it runs."],
+  ["stop", "Switch the supply off and record the time on its timer."],
+  ["dry", "Lift plate C out, rinse it with distilled water, dip it in acetone, let it dry, and weigh it again."],
+  ["calc", "Calculate the charge passed, the mass of copper Faraday's law predicts, and the Faraday constant from your own data."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.08, "balance");
+const cu = () => new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: .65, roughness: .4 });
+const PL = {}; for (const k of ["C", "A"]) { const g = new THREE.Group(); scene.add(g); g.name = "el" + k; const p = box(.032, .1, .0025, cu(), 0, .05, 0, g); p.name = "plate"; box(.012, .014, .003, cu(), 0, .107, 0, g);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.018, .018), new THREE.MeshBasicMaterial({ map: label([["  " + k, 300, true, "#3b1d05"]], .018, .018, "#d9a066") })); lb.position.set(0, .085, .0016); g.add(lb); PL[k] = g; }
+const cell = new THREE.Group(); cell.position.set(.1, TOP, -.06); scene.add(cell); cell.name = "cell";
+const CP = [[0, 0], [.05, 0], [.052, .003], [.052, .1], [.055, .104]]; { const m = lathe(CP, M.glass); m.castShadow = false; m.renderOrder = 2; cell.add(m); const lq = new THREE.Mesh(liquidIn(CP, 520, .002).g, liqMat(0x2f8fd6, .62)); lq.renderOrder = 1; cell.add(lq); }
+box(.14, .008, .02, M.dark, 0, .135, 0, cell); cyl(.004, .004, .14, M.steel, -.08, .07, 0, cell); cyl(.004, .004, .14, M.steel, .08, .07, 0, cell);
+box(.012, .012, .012, M.dark, -.022, .128, .012, cell); box(.012, .012, .012, M.red, .022, .128, .012, cell);
+const sup = new THREE.Group(); sup.position.set(.36, TOP, -.08); scene.add(sup); sup.name = "supply"; box(.2, .1, .16, new THREE.MeshStandardMaterial({ color: 0x2c3a47, roughness: .5 }), 0, .05, 0, sup);
+const dA = display(.085, .034, sup, -.048, .062, .0805, 0), dT = display(.085, .034, sup, .048, .062, .0805, 0); cyl(.012, .012, .012, M.dark, -.05, .025, .084, sup).rotation.x = Math.PI / 2; cyl(.006, .006, .01, M.red, .03, .025, .084, sup).rotation.x = Math.PI / 2; cyl(.006, .006, .01, M.dark, .06, .025, .084, sup).rotation.x = Math.PI / 2;
+const wool = new THREE.Group(); wool.position.set(-.2, TOP, .14); scene.add(wool); wool.name = "wool"; box(.06, .018, .045, new THREE.MeshStandardMaterial({ color: 0x8d949a, roughness: .95 }), 0, .009, 0, wool);
+const ace = new THREE.Group(); ace.position.set(.3, TOP, .14); scene.add(ace); ace.name = "acetone"; { const AP = [[0, 0], [.03, 0], [.031, .002], [.031, .06], [.033, .063]]; const m = lathe(AP, M.glass); m.castShadow = false; m.renderOrder = 2; ace.add(m); const lq = new THREE.Mesh(liquidIn(AP, 90, .002).g, liqMat(0xf4f7fa, .4)); lq.renderOrder = 1; ace.add(lq);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.05, .018), new THREE.MeshBasicMaterial({ map: label([["Acetone", 110, true]], .05, .018, "#fff") })); lb.position.set(0, .03, .0325); ace.add(lb); }
+const bW = bottle(.16, .16, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"], ["wash bottle", 34, true]], M.blueCap);
+// ---------- state
+function now() { return st.base + (performance.now() - st.ref) / 1000 * st.speed; }
+function setSpeed(v) { st.base = now(); st.ref = performance.now(); st.speed = v; }
+function elapsed() { return st.elapsed + (st.on ? now() - st.t0 : 0); }
+function mass(k) { const e = st.el[k]; return S.m[k] + e.dep + e.loose + vxFilm(e.film); }
+function place() { const B = { C: [-.12, .14], A: [-.04, .14] };
+  for (const k of ["C", "A"]) { const e = st.el[k], g = PL[k]; g.rotation.set(0, 0, 0);
+    if (e.at === "bench") { g.position.set(B[k][0], TOP + .002, B[k][1] + .05); g.rotation.x = -Math.PI / 2; }
+    else if (e.at === "pan") { g.position.set(bal.g.position.x, bal.panY + .002, bal.g.position.z + .03); g.rotation.x = -Math.PI / 2; }
+    else g.position.set(cell.position.x + (e.at === "neg" ? -.022 : .022), TOP + .02, cell.position.z);
+    const dark = e.dep > 0 && st.powdery && e.loose > 0; g.getObjectByName("plate").material.color.set(dark ? 0x6b3a1f : e.dep > 0 ? 0xd98a5a : e.clean ? 0xc98146 : 0x9a6a3c); } }
+function showBal() { st.disp = st.pan ? vpBalance(mass(st.pan), SEED, ++st.nW).toFixed(4) : "0.0000"; bal.d.set(st.disp + " g"); }
+function offPan(k) { if (st.pan === k) { st.pan = null; st.el[k].at = "bench"; showBal(); place(); } }
+function who(lead) { return ["C", "A"].find(k => st.el[k].at === lead) || null; }
+// ---------- actions
+function clean(k) { if (!PPE.on) return need(); const e = st.el[k]; offPan(k); if (e.at !== "bench") return toast("Put " + NM[k] + " on the bench first.", "bad"); if (e.used) return toast("This plate has been in the cell. Steel wool would scrape copper off and change its mass.", "bad");
+  handTo(handR, wp(wool, .05), { dur: .4, hold: .8, done: () => { e.clean = true; e.film = "dry"; place(); log("Rubbed " + NM[k] + " bright with steel wool, rinsed it with distilled water, dipped it in acetone and let it dry. Handled by the edges from here on."); } }); }
+function weigh(k) { if (!PPE.on) return need(); const e = st.el[k]; if (e.at === "neg" || e.at === "pos") return toast("Unclamp " + NM[k] + " from the cell first.", "bad"); if (st.pan && st.pan !== k) st.el[st.pan].at = "bench";
+  handTo(handL, wp(bal.g, .1), { dur: .45, hold: .6, done: () => { e.at = "pan"; st.pan = k; showBal(); place(); log("Placed " + NM[k] + " on the balance pan and closed the draft shield."); focus("balance"); } }); }
+function readBal() { const k = st.pan, e = k && st.el[k], key = !k ? null : (k === "C" ? "m" : "a") + (e.used ? "1" : "0"), L = { m0: "Plate C before (g)", m1: "Plate C after (g)", a0: "Plate A before (g)", a1: "Plate A after (g)" };
+  openReading({ title: "Read the balance", note: k ? "On the pan: " + NM[k] + (e.film !== "dry" ? ". Its surface is still wet." : ".") + " This reading goes in: " + L[key] + "." : "The pan is empty.", label: "Mass (g)", example: "19.5432", dec: 4, decMsg: "Record the analytical balance to 0.0001 g (e.g. 19.5432).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance", k ? NM[k] : "Pan empty"),
+    record: k ? v => { st.rec[key] = v.toFixed(4); log("Recorded " + L[key] + ": " + v.toFixed(4) + " (student reading).");
+      if (key === "m0") { if (e.clean && e.film === "dry") mark("prep"); else toast("Recorded. Note: this plate has not been cleaned and dried."); }
+      if (key === "m1") { st.note = { film: e.film, dirty: !e.clean, powdery: st.powdery, loose: e.loose > 0 }; if (e.film === "dry" && e.loose === 0 && st.elapsed > 0) mark("dry"); else toast("Recorded. Note: the plate was not rinsed and dried before this weighing."); }
+      drawTable(); } : null }); }
+function clamp(k, lead) { if (!PPE.on) return need(); const e = st.el[k]; if (st.on) return toast("Switch the supply off before touching the electrodes.", "bad"); if (who(lead) && who(lead) !== k) return toast("The " + LEAD[lead] + " already holds " + NM[who(lead)] + ".", "bad"); if (e.at === lead) return toast(NM[k] + " is already on that lead.");
+  handTo(handR, wp(cell, .14), { dur: .5, hold: .7, done: () => { if (st.pan === k) { st.pan = null; showBal(); } e.at = lead; e.used = true; place(); log("Clamped " + NM[k] + " to the " + LEAD[lead] + " and lowered it into the copper sulfate solution."); if (who("neg") && who("pos")) mark("cell"); } }); }
+function lift(k) { if (!PPE.on) return need(); const e = st.el[k]; if (e.at !== "neg" && e.at !== "pos") return toast(NM[k] + " is not in the cell.", "bad"); if (st.on) return toast("Switch the supply off before touching the electrodes.", "bad");
+  handTo(handR, wp(cell, .14), { dur: .5, hold: .6, done: () => { e.at = "bench"; e.film = "solution"; place(); log("Unclamped " + NM[k] + " and lifted it out. Blue solution clings to it." + (e.loose > 0 && st.powdery ? " The deposit is dark and powdery." : e.dep > 0 ? " It carries a fresh salmon-pink layer of copper." : e.dep < 0 ? " Its surface looks etched." : "")); } }); }
+function rinse(k) { if (!PPE.on) return need(); const e = st.el[k]; offPan(k); if (e.at !== "bench") return toast("Hold " + NM[k] + " over the waste beaker on the bench to rinse it.", "bad");
+  handTo(handR, wp(PL[k], .05), { dur: .4, hold: .6, done: () => { const lost = e.loose; e.loose = 0; e.film = "water"; place(); log("Rinsed " + NM[k] + " gently with distilled water over the waste beaker." + (lost > 0 ? " Some loose, dark copper washed off into the beaker." : "")); } }); }
+function dip(k) { if (!PPE.on) return need(); const e = st.el[k]; offPan(k); if (e.at !== "bench") return toast("Bring " + NM[k] + " to the bench first.", "bad"); if (e.film === "solution") return toast("Rinse off the copper sulfate solution with distilled water first; acetone would leave crystals on the plate.", "bad"); if (e.film === "dry") return toast(NM[k] + " is already dry.");
+  handTo(handR, wp(ace, .08), { dur: .4, hold: .7, done: () => { e.film = "dry"; place(); log("Dipped " + NM[k] + " in acetone and let it evaporate in the air for a minute. The plate is dry."); } }); }
+function setI(v) { if (st.on) return toast("Switch off before changing the current setting.", "bad"); st.set = v; toast("Current set to " + v.toFixed(2) + " A."); log("Set the supply to " + v.toFixed(2) + " A (constant current)."); }
+function power(on) { if (!PPE.on) return need(); if (on === st.on) return toast("The supply is already " + (on ? "on." : "off."));
+  if (on) { if (!who("neg") || !who("pos")) return toast("No current can flow: both leads need a plate in the solution.", "bad"); st.on = true; st.t0 = now(); st.amp = vxAmmeter(S, st.set, ++st.nA); log("Switched the supply on at " + st.set.toFixed(2) + " A. The timer is running."); }
+  else { const dt = now() - st.t0, c = who("neg"), a = who("pos"), r = vxRun(S, st.set, dt, st.el[c].clean); st.on = false; st.elapsed += dt; st.el[c].dep += r.cathode.adherent; st.el[c].loose += r.cathode.loose; st.el[a].dep += r.anode; if (r.powdery) st.powdery = true; place();
+    log("Switched the supply off. The timer shows " + st.elapsed.toFixed(0) + " s." + (r.powdery ? " The plate on the negative lead looks dark and rough." : "")); } }
+function readAmp() { openReading({ title: "Read the ammeter", note: st.on ? "The supply holds the current constant. Record what the ammeter shows, not the dial setting." : "The supply is off, so no current flows.", label: "Current (A)", example: "0.802", dec: 3, decMsg: "Record the ammeter to 0.001 A (e.g. 0.802).",
+  draw: c => drawDigital(c, (st.on ? st.amp.toFixed(3) : "0.000") + " A", "Ammeter", st.on ? "Constant current" : "Supply off"),
+  record: st.on ? v => { st.rec.I = v.toFixed(3); mark("run"); log("Recorded the current: " + v.toFixed(3) + " A (student reading)."); drawTable(); } : null }); }
+function readTime() { openReading({ title: "Read the timer", note: st.on ? "The timer is still running. Switch off first so the time you record is the whole time current flowed." : "Total time the current has flowed, in seconds.", label: "Time (s)", example: "1200", dec: 0, decMsg: "Record the timer in whole seconds (e.g. 1200).",
+  draw: c => drawDigital(c, elapsed().toFixed(0) + " s", "Supply timer", st.on ? "Running" : "Stopped"),
+  record: !st.on && st.elapsed > 0 ? v => { st.rec.t = v.toFixed(0); mark("stop"); log("Recorded the time: " + v.toFixed(0) + " s (student reading)."); drawTable(); } : null }); }
+function cycle() { const nx = st.speed === 1 ? 10 : st.speed === 10 ? 60 : 1; setSpeed(nx); toast("Lab clock now runs " + (nx === 1 ? "in real time." : nx + " times faster than real time. The timer still shows lab seconds.")); }
+// ---------- data and calculation (all from the student's own readings)
+const LBL = { m0: "Plate C before (g)", a0: "Plate A before (g), optional", I: "Current (A)", t: "Time (s)", m1: "Plate C after (g)", a1: "Plate A after (g), optional" };
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function nv(k) { return st.rec[k] === "" ? NaN : Number(st.rec[k]); }
+function check() { const out = [], val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); };
+  const ans = { Q: val("#ansQ"), theory: val("#ansT"), F: val("#ansF") }, g = vxGrade({ I: nv("I"), t: nv("t"), m0: nv("m0"), m1: nv("m1") }, ans);
+  if (!g.parts) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
+  row("Q", "Charge", g.own.Q.toFixed(0) + " C"); row("theory", "Predicted mass of copper", g.own.theory.toFixed(4) + " g"); row("F", "Faraday constant", g.own.F.toFixed(0) + " C/mol");
+  if (g.ok) { out.push("Your plate gained " + g.own.dm.toFixed(4) + " g, " + (g.yield * 100).toFixed(1) + "% of the predicted mass. Compared with 96 485 C/mol, your Faraday constant is " + (g.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy * 100).toFixed(1) + "% — graded separately.");
+    const n = st.note; if (n.film === "water") out.push("The plate was weighed while still wet with water, which adds mass and lowers your Faraday constant."); if (n.film === "solution") out.push("The plate was weighed with copper sulfate solution still on it, which adds mass and lowers your Faraday constant.");
+    if (n.powdery) out.push("At this current the deposit was dark and powdery" + (n.loose ? "." : ", and the loose part washed off when you rinsed, so the plate gained less than predicted.") + " A lower current gives a smooth, adherent layer.");
+    if (n.dirty) out.push("The plate was not cleaned before plating, so part of the deposit did not stick.");
+    if (isFinite(nv("a0")) && isFinite(nv("a1"))) out.push("Plate A changed by " + (nv("a1") - nv("a0")).toFixed(4) + " g.");
+    mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const elAct = k => () => [["Clean with steel wool", () => clean(k)], ["Weigh on the balance", () => weigh(k)], ["Clamp to the negative (black) lead", () => clamp(k, "neg")], ["Clamp to the positive (red) lead", () => clamp(k, "pos")], ["Lift out of the cell", () => lift(k)], ["Rinse with distilled water", () => rinse(k)], ["Dip in acetone and let dry", () => dip(k)]];
+const elSub = k => { const e = st.el[k]; return (e.at === "bench" ? "On the bench" : e.at === "pan" ? "On the balance" : "In the cell on the " + LEAD[e.at]) + ". " + (e.film === "dry" ? (e.clean ? "Clean and dry." : "Dull: not cleaned.") : e.film === "water" ? "Wet with water." : "Wet with blue solution."); };
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, now, elapsed, mass, skip(s) { st.base += s; } },
+  FOCI: { bench: { p: [0, 1.5, 1.0], t: [0, 1.03, -.02] }, balance: { p: [-.42, 1.3, .45], t: [-.42, 1.02, -.08] }, cell: { p: [.14, 1.25, .4], t: [.1, 1.05, -.06] }, supply: { p: [.36, 1.2, .45], t: [.36, 1.04, -.08] } },
+  ACTIONS: {
+    elC: elAct("C"), elA: elAct("A"),
+    balance: () => [["Read the balance", readBal], ["Look closely", () => focus("balance")]],
+    cell: () => [["Look closely", () => focus("cell")], ["Information", () => info("Electrolysis cell: 1.0 M copper(II) sulfate acidified with sulfuric acid. Harmful and an irritant; toxic to aquatic life, so it is collected, never poured down the sink. The black clip is the negative lead, the red clip the positive lead.")]],
+    supply: () => [["Switch on", () => power(true)], ["Switch off", () => power(false)], ["Read the ammeter", readAmp], ["Read the timer", readTime]].concat(VX.SETS.map(v => ["Set " + v.toFixed(2) + " A", () => setI(v)])).concat([["Change the lab clock speed", cycle], ["Look closely", () => focus("supply")]]),
+    wool: () => [["Clean plate C", () => clean("C")], ["Clean plate A", () => clean("A")]],
+    water: () => [["Rinse plate C", () => rinse("C")], ["Rinse plate A", () => rinse("A")]],
+    acetone: () => [["Dip plate C and let it dry", () => dip("C")], ["Dip plate A and let it dry", () => dip("A")], ["Information", () => info("Acetone mixes with water and evaporates in seconds, so a rinsed plate dries without heating. Highly flammable: no flames or hot plates nearby.")]],
+  },
+  NAMES: { elC: "Copper plate C", elA: "Copper plate A", balance: "Analytical balance", cell: "Copper sulfate cell", supply: "Constant-current supply", wool: "Steel wool", water: "Distilled water (wash bottle)", acetone: "Acetone" },
+  PICK: { elC: PL.C, elA: PL.A, balance: bal.g, cell, supply: sup, wool, water: bW, acetone: ace },
+  NEXT: { prep: "wool", cell: "elC", run: "supply", stop: "supply", dry: "elC" },
+  ORDER: ["elC", "elA", "wool", "balance", "cell", "supply", "water", "acetone"],
+  WORDS: { elC: "copper plate c electrode cathode", elA: "copper plate a electrode anode", balance: "balance weigh mass", cell: "cell beaker copper sulfate electrolysis", supply: "power supply ammeter timer current switch", wool: "steel wool clean", water: "distilled water rinse wash bottle", acetone: "acetone dry" },
+  SEARCH_HINT: "plate, supply, balance",
+  sub(k) { if (k === "elC" || k === "elA") return elSub(k.slice(2)); if (k === "supply") return (st.on ? "On, " + st.amp.toFixed(3) + " A. " : "Off, set to " + st.set.toFixed(2) + " A. ") + "Timer " + elapsed().toFixed(0) + " s. Lab clock ×" + st.speed + "."; if (k === "balance") return st.pan ? NM[st.pan] + " on the pan." : "Pan empty."; if (k === "cell") return "Negative lead: " + (who("neg") ? NM[who("neg")] : "free") + ". Positive lead: " + (who("pos") ? NM[who("pos")] : "free") + "."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["cell", "#2f8fd6", "CuSO₄ 1.0 M, acidified", "harmful, irritant"], ["water", "#dff0ff", "Distilled water", "wash bottle"], ["acetone", "#f4f7fa", "Acetone", "highly flammable"]],
+    equip: [["elC", "#b87333", "Copper plate C", ""], ["elA", "#b87333", "Copper plate A", ""], ["wool", "#8d949a", "Steel wool", ""], ["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["supply", "#2c3a47", "Constant-current supply", "ammeter 0.001 A, timer"]],
+    safety: "Goggles and gloves are required. Copper(II) sulfate is harmful and an irritant, and the cell is acidified. Acetone is highly flammable: keep it away from heat. Switch the supply off before touching the electrodes. Used solution and rinsings go to the <b>waste</b> container, never the sink." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Copper leaves the plate on the positive lead and is deposited on the plate on the negative lead. The timer shows lab seconds; the lab clock can run faster than real time so you are not kept waiting. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Charge Q = I × t (amperes × seconds = coulombs). Moles of electrons = Q ÷ F, and Cu²⁺ + 2 e⁻ → Cu, so the predicted mass = Q × 63.546 ÷ (2 × 96 485). From your own plate, F = Q × 63.546 ÷ (2 × mass gained).</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansQ">Charge passed (C)</label><br><input id="ansQ" inputmode="decimal" style="width:110px"></span><span><label for="ansT">Predicted mass of Cu (g)</label><br><input id="ansT" inputmode="decimal" style="width:110px"></span><span><label for="ansF">Your Faraday constant (C/mol)</label><br><input id="ansF" inputmode="decimal" style="width:130px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { dA.set(st.on ? st.amp.toFixed(3) : "0.000", "A"); dT.set(elapsed().toFixed(0), "s ×" + st.speed); },
 };
 };
 
