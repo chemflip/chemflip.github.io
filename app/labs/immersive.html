@@ -1410,6 +1410,80 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Electrical conductivity of solutions on the virtual bench (Part 151 / 173; registry gen-12) ==========
+   A conductivity meter (µS/cm, 25 °C) and its probe are dipped into distilled water, 0.010 M solutions of sucrose,
+   NaCl, HCl and CaCl2, acetic acid at 0.10, 0.010 and 0.0010 M, and a 0.010 M unknown.
+   DETERMINISTIC, never AI. The model's facts:
+     * Molar conductivity Λ (S·cm²/mol) at 0.010 M and 25 °C, tabulated: NaCl 118.5, HCl 412.0, CaCl2 248.4 (twice
+       the tabulated 124.2 per equivalent), KNO3 132.8, MgSO4 152.4. Sucrose and glucose: 0.
+     * Weak acids: Λ = α Λ0, with α from Ka = α²c/(1 − α). Acetic acid Ka 1.75e-5, Λ0 390.7; formic acid
+       Ka 1.8e-4, Λ0 404.4. (Λ0 is used at every concentration; the small effect of ionic strength is ignored.)
+     * κ (µS/cm) = 1000 × Λ × c, plus 1.2 µS/cm for the distilled water itself.
+     * A probe that is not rinsed carries 2 % of the previous solution's conductivity into the next reading; that
+       figure is the model's own. Meter scatter ±0.3 %.
+   Class from the student's own Λ at 0.010 M: 90 or more strong, 2 to 90 weak, below 2 non-electrolyte. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const HAC = { ka: 1.75e-5, l0: 390.7 };
+  const VCD = { WATER: 1.2, CARRY: 0.02, L0: 390.7, KA: 1.75e-5, KEYS: ["water", "suc", "nacl", "hcl", "cacl2", "hac1", "hac2", "hac3", "unk"],
+    SOL: { water: { name: "Distilled water", c: 0 }, suc: { name: "Sucrose", f: "C₁₂H₂₂O₁₁", c: 0.010, lam: 0 }, nacl: { name: "Sodium chloride", f: "NaCl", c: 0.010, lam: 118.5 }, hcl: { name: "Hydrochloric acid", f: "HCl", c: 0.010, lam: 412.0 }, cacl2: { name: "Calcium chloride", f: "CaCl₂", c: 0.010, lam: 248.4 },
+      hac1: Object.assign({ name: "Acetic acid", f: "CH₃COOH", c: 0.10 }, HAC), hac2: Object.assign({ name: "Acetic acid", f: "CH₃COOH", c: 0.010 }, HAC), hac3: Object.assign({ name: "Acetic acid", f: "CH₃COOH", c: 0.0010 }, HAC), unk: { name: "Unknown", f: "X", c: 0.010 } },
+    UNK: [{ name: "potassium nitrate", cls: "strong", lam: 132.8 }, { name: "formic acid", cls: "weak", ka: 1.8e-4, l0: 404.4 }, { name: "glucose", cls: "non", lam: 0 }, { name: "magnesium sulfate", cls: "strong", lam: 152.4 }] };
+  function vcdAlpha(ka, c) { return (-ka + Math.sqrt(ka * ka + 4 * ka * c)) / (2 * c); }
+  function vcdSetup(seed) { const r = rngOf("cond|" + seed); return { seed, unk: VCD.UNK[Math.floor(r() * VCD.UNK.length) % VCD.UNK.length] }; }
+  function vcdSol(S, k) { return k === "unk" ? Object.assign({}, VCD.SOL.unk, S.unk) : VCD.SOL[k]; }
+  function vcdLam(S, k) { const q = vcdSol(S, k); return !q.c ? 0 : q.ka ? vcdAlpha(q.ka, q.c) * q.l0 : q.lam; }
+  function vcdKappa(S, k) { return 1000 * vcdLam(S, k) * vcdSol(S, k).c + VCD.WATER; }                                // µS/cm
+  function vcdShow(x) { return x < 20 ? rnd(x, 2) : x < 200 ? rnd(x, 1) : rnd(x, 0); }
+  /* What the meter shows. carry: key of the solution left on an unrinsed probe, or null. */
+  function vcdRead(S, k, carry, n) { return vcdShow((vcdKappa(S, k) + (carry ? VCD.CARRY * vcdKappa(S, carry) : 0)) * (1 + (rngOf("condr|" + S.seed + "|" + n)() - 0.5) * 0.006)); }
+  function vcdClass(lam) { return lam >= 90 ? "strong" : lam >= 2 ? "weak" : "non"; }
+  /* From the student's OWN readings. d = { water, suc, nacl, hcl, cacl2, hac1, hac2, hac3, unk } in µS/cm. Each quantity is
+     worked out both with the water blank subtracted (.b) and without (.r); either is accepted. */
+  function vcdOwn(d) { const o = {}, w = isFinite(d.water) ? d.water : 0; for (const k of VCD.KEYS) { if (k === "water" || !isFinite(d[k])) continue; const c = VCD.SOL[k].c, r = d[k] / (1000 * c), b = (d[k] - w) / (1000 * c); o[k] = { r, b }; if (k.startsWith("hac")) { o[k].ar = r / VCD.L0; o[k].ab = b / VCD.L0; } }
+    if (o.hac2) { const ka = a => a * a * 0.010 / (1 - a); o.ka = { r: ka(o.hac2.ar), b: ka(o.hac2.ab) }; } if (o.unk) o.cls = vcdClass(o.unk.b); return o; }
+  function vcdGrade(d, ans) { const o = vcdOwn(d), parts = {}, hint = {}, need = VCD.KEYS.filter(k => !isFinite(d[k])).map(k => VCD.SOL[k].name.toLowerCase() + (VCD.SOL[k].c && k.startsWith("hac") ? " " + VCD.SOL[k].c + " M" : ""));
+    const near = (a, q, t) => isFinite(a) && !!q && (Math.abs(a - q.r) <= t * Math.abs(q.r) || Math.abs(a - q.b) <= t * Math.abs(q.b));
+    for (const k of ["nacl", "hcl", "hac2"]) if (o[k]) { parts["l" + k] = near(ans["l" + k], o[k], 0.015); if (!parts["l" + k]) hint["l" + k] = near(ans["l" + k] * 1000, o[k], 0.015) || near(ans["l" + k] / 1000, o[k], 0.015) ? "Check the units: Λ in S·cm²/mol = κ in µS/cm ÷ (1000 × c in mol/L)." : isFinite(ans["l" + k]) && Math.abs(ans["l" + k] - d[k]) <= 0.015 * d[k] ? "That is the meter reading, κ. Divide by 1000 × c to get the molar conductivity." : ""; }
+    for (const k of ["hac1", "hac2", "hac3"]) if (o[k]) { const q = { r: o[k].ar, b: o[k].ab }; parts["a" + k] = near(ans["a" + k], q, 0.02); if (!parts["a" + k] && near(ans["a" + k] / 100, q, 0.02)) hint["a" + k] = "Give α as a fraction between 0 and 1, not as a percentage."; }
+    if (o.ka) { parts.ka = near(ans.ka, o.ka, 0.05); if (!parts.ka && near(ans.ka, { r: o.hac2.ar * o.hac2.ar * 0.010, b: o.hac2.ab * o.hac2.ab * 0.010 }, 0.02) && o.hac2.ab > 0.03) hint.ka = "Divide by (1 − α): Ka = α²c ÷ (1 − α)."; }
+    if (o.unk) parts.cls = ans.cls === o.cls;
+    return { ok: !need.length && ["lnacl", "lhcl", "lhac2", "ahac1", "ahac2", "ahac3", "ka", "cls"].every(k => parts[k]), parts, hint, own: o, need }; }
+  const API = { VCD, vcdAlpha, vcdSetup, vcdSol, vcdLam, vcdKappa, vcdShow, vcdRead, vcdClass, vcdOwn, vcdGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* ========== Osmotic pressure and the molar mass of a polymer on the virtual bench (Part 151 / 173; registry gen-42) ==========
+   A membrane osmometer in a thermostat bath: the solution is separated from pure water by a membrane that passes
+   water but not the polymer. Water flows in until the extra height of the solution column balances the osmotic
+   pressure. Four solutions of one unknown polymer (2.00, 4.00, 6.00, 8.00 g/L) are measured.
+   DETERMINISTIC, never AI. The model's facts:
+     * van't Hoff: Π = (c/M) R T with c in g/m³ (1 g/L = 1000 g/m³), R = 8.314 J/(mol·K), ideal (no second virial term).
+     * Π = ρ g h with ρ = 998 kg/m³ for these dilute solutions and g = 9.81 m/s².
+     * The column reaches 60 % of its final height when first filled and its full height after standing; the 60 %
+       is the model's own number, explained after the check and never graded.
+     * Each student's polymer has a molar mass between 20 000 and 70 000 g/mol; bath 20-27 °C; scale read ±0.1 mm. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VOS = { R: 8.314, RHO: 998, G: 9.81, EARLY: 0.6, C: [2.00, 4.00, 6.00, 8.00] };
+  function vosSetup(seed) { const r = rngOf("osm|" + seed); return { seed, M: Math.round((20000 + 50000 * r()) / 100) * 100, T: rnd(20 + 7 * r(), 1) }; }
+  function vosPi(S, c) { return c * 1000 / S.M * VOS.R * (S.T + 273.15); }                                            // Pa
+  function vosRise(S, c, settled) { return vosPi(S, c) / (VOS.RHO * VOS.G) * 1000 * (settled ? 1 : VOS.EARLY); }      // mm
+  function vosHeight(S, i, settled, n) { return rnd(vosRise(S, VOS.C[i], settled) + (rngOf("osmh|" + S.seed + "|" + n)() - 0.5) * 0.2, 2); }
+  /* From the student's OWN readings. d = { T (°C), h: [mm × 4] } */
+  function vosOwn(d) { if (!isFinite(d.T)) return null; const TK = d.T + 273.15, pts = (d.h || []).map((h, i) => h > 0 ? { h, pi: VOS.RHO * VOS.G * h / 1000, M: VOS.C[i] * 1000 * VOS.R * TK / (VOS.RHO * VOS.G * h / 1000) } : null), ok = pts.filter(Boolean); return { TK, pts, n: ok.length, mbar: ok.length ? ok.reduce((a, p) => a + p.M, 0) / ok.length : NaN }; }
+  function vosGrade(d, ans) { const o = vosOwn(d); if (!o) return { ok: false, reason: "Record the temperature of the bath first: the osmotic pressure depends on it." };
+    const rel = (a, b, t) => isFinite(a) && Math.abs(a - b) <= t * Math.abs(b), parts = {}, hint = {}, p4 = o.pts[3], need = 4 - o.n;
+    if (p4) { parts.pi = rel(ans.pi, p4.pi, 0.015); if (!parts.pi) hint.pi = rel(ans.pi, p4.pi * 1000, 0.015) ? "Convert the height to metres first: Π = 998 × 9.81 × h, with h in m." : rel(ans.pi, p4.pi / 101325, 0.015) ? "That is in atmospheres. Give it in pascals." : "";
+      parts.m4 = rel(ans.m4, p4.M, 0.02); if (!parts.m4) hint.m4 = rel(ans.m4, p4.M / 1000, 0.02) ? "Use the concentration in g/m³ (8.00 g/L = 8000 g/m³) when Π is in pascals." : rel(ans.m4, p4.M * d.T / o.TK, 0.02) ? "Use the temperature in kelvin." : rel(ans.m4, VOS.C[3] * 1000 * 0.08206 * o.TK / p4.pi, 0.02) ? "With Π in pascals use R = 8.314 J/(mol·K), not 0.08206." : ""; }
+    if (o.n === 4) parts.mbar = rel(ans.mbar, o.mbar, 0.02);
+    return { ok: !need && parts.pi && parts.m4 && parts.mbar, parts, hint, own: o, need }; }
+  const API = { VOS, vosSetup, vosPi, vosRise, vosHeight, vosOwn, vosGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1945,7 +2019,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -6528,6 +6602,148 @@ return {
     <span><label for="ansAg">Mass of AgCl (g)</label><br><input id="ansAg" inputmode="decimal" style="width:110px"></span><span><label for="ansCl">Mass of chlorine (g)</label><br><input id="ansCl" inputmode="decimal" style="width:110px"></span><span><label for="ansPc">Chloride in the sample (%)</label><br><input id="ansPc" inputmode="decimal" style="width:110px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
+};
+};
+
+// ---------- Experiment 43: electrical conductivity of solutions (shared/vlcond.js, gated by tools/verify_vlcond.js; used unchanged here:
+// this file is the bench, not the science). A conductivity meter with a dip probe, a wash bottle, and nine labelled solutions. The
+// student dips, rinses (or forgets to) and reads the meter.
+EXPS.cond = function () {
+const CFG0 = { title: "Electrical Conductivity of Solutions", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_cond") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|cond", S = vcdSetup(SEED), KEYS = VCD.KEYS, SOL = VCD.SOL, G1 = ["water", "suc", "nacl", "hcl", "cacl2"], G2 = ["hac1", "hac2", "hac3"];
+const nm = k => k === "water" ? "distilled water" : k === "unk" ? "the unknown" : SOL[k].name.toLowerCase() + " " + SOL[k].c.toFixed(k === "hac3" ? 4 : k === "hac1" ? 2 : 3) + " M";
+const st = { cur: null, carry: null, dirty: null, nR: 0, shown: null, rec: Object.fromEntries(KEYS.map(k => [k, ""])), bad: {} };
+const STEPS0 = [
+  ["ref", "Measure the conductivity of distilled water and of 0.010 M sucrose, sodium chloride, hydrochloric acid and calcium chloride. Rinse the probe before every solution."],
+  ["weak", "Measure acetic acid at 0.10 M, 0.010 M and 0.0010 M."],
+  ["unk", "Measure the 0.010 M unknown."],
+  ["calc", "Calculate molar conductivities, the degree of ionisation and Ka of acetic acid, and classify the unknown."]];
+// ---------- bench
+const meter = new THREE.Group(); meter.position.set(-.1, TOP, .02); scene.add(meter); meter.name = "meter"; box(.17, .05, .11, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .025, 0, meter); const md = display(.13, .038, meter, 0, .0505, .012, -Math.PI / 2);
+const cup = new THREE.Group(); cup.position.set(.14, TOP, -.02); scene.add(cup); cup.name = "probe"; box(.1, .012, .09, M.dark, 0, .006, 0, cup); cyl(.004, .004, .26, M.steel, -.035, .13, -.02, cup); box(.06, .01, .014, M.dark, -.01, .2, -.02, cup);
+{ const b = cyl(.028, .026, .06, M.glass, 0, .042, 0, cup, 22, true); b.castShadow = false; b.renderOrder = 2; cyl(.007, .007, .16, M.dark, 0, .13, 0, cup, 12); cyl(.008, .008, .03, M.steel, 0, .045, 0, cup, 12); }
+const cLq = cyl(.026, .025, .04, liqMat(0xeaf4fb, .5), 0, .033, 0, cup, 22); cLq.visible = false; cLq.castShadow = false;
+const CAP = { water: M.blueCap, suc: M.white, nacl: M.green, hcl: M.red, cacl2: M.amber, hac1: M.dark, hac2: M.dark, hac3: M.dark, unk: M.red }, BOT = {};
+KEYS.forEach((k, i) => { BOT[k] = bottle(-.5 + .115 * i, -.3, "sol_" + k, k === "water" ? [["Distilled", 44, true], ["water", 44, true, "#0E2841"]] : k === "unk" ? [["Unknown X", 42, true], ["0.010 M", 44, true, "#0E2841"]] : [[SOL[k].name.split(" ")[0], 38, true], [SOL[k].f, k.startsWith("hac") ? 34 : 44, true, "#0E2841"], [SOL[k].c.toFixed(k === "hac3" ? 4 : k === "hac1" ? 2 : 3) + " M", 40, true]], CAP[k], null, .14); });
+// ---------- actions
+function place() { cLq.visible = !!st.cur; }
+function dip(k) { if (!PPE.on) return need(); handTo(handR, wp(cup, .14), { dur: .5, hold: .8, done: () => { st.carry = st.dirty && st.dirty !== k ? st.dirty : null; st.cur = k; st.dirty = k; st.shown = vcdRead(S, k, st.carry, ++st.nR); place(); log("Emptied the sample cup, poured in a fresh portion of " + nm(k) + " and lowered the probe into it" + (st.carry ? " without rinsing it after " + nm(st.carry) + "." : ".") + " Stirred gently until the reading was steady."); focus("meter"); } }); }
+function rinse() { if (!PPE.on) return need(); handTo(handL, wp(cup, .2), { dur: .4, hold: .8, done: () => { st.dirty = null; st.cur = null; st.shown = null; place(); log("Lifted the probe, rinsed it thoroughly with distilled water from the wash bottle and blotted it dry. Rinsed the sample cup."); toast("Probe and cup rinsed."); } }); }
+function read() { const k = st.cur;
+  openReading({ title: "Read the conductivity meter", note: k ? "The probe is in " + nm(k) + ", 25 °C. This reading goes in: " + nm(k) + "." : "The probe is in air: the meter reads zero.", label: "Conductivity (µS/cm)", example: "1186", dec: null,
+    draw: c => drawDigital(c, (k ? String(st.shown) : "0.00") + " µS/cm", "Conductivity meter, 25 °C", k ? "Steady" : "Probe in air"),
+    record: k ? (v, raw) => { st.rec[k] = raw; st.bad[k] = st.carry; if (G1.every(x => st.rec[x] !== "")) mark("ref"); if (G2.every(x => st.rec[x] !== "")) mark("weak"); if (st.rec.unk !== "") mark("unk"); log("Recorded the conductivity of " + nm(k) + ": " + raw + " µS/cm (student reading)."); drawTable(); } : null }); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row">${k === "water" ? "Distilled water" : k === "unk" ? "Unknown X" : SOL[k].name + " (" + SOL[k].f + ")"}</th><td>${k === "water" ? "–" : SOL[k].c}</td><td><input data-k="${k}" aria-label="${nm(k)} conductivity" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function data() { const d = {}; KEYS.forEach(k => d[k] = st.rec[k] === "" ? NaN : Number(st.rec[k])); return d; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s.replace(/[−–]/g, "-").replace(/\s*[×x]\s*10\s*\^?\s*(-?\d+)/i, "e$1"))); }, ans = { lnacl: val("#aLn"), lhcl: val("#aLh"), lhac2: val("#aLa"), ahac1: val("#aA1"), ahac2: val("#aA2"), ahac3: val("#aA3"), ka: val("#aKa"), cls: $("#aCls").value }, g = vcdGrade(data(), ans), o = g.own, out = [];
+  const row = (k, name, q, show) => { if (q) out.push((k === "cls" ? !ans.cls : !isFinite(ans[k])) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (" + show + "). " + (g.hint[k] || "")); };
+  row("lnacl", "Λ of NaCl", o.nacl, o.nacl && "about " + o.nacl.b.toFixed(1)); row("lhcl", "Λ of HCl", o.hcl, o.hcl && "about " + o.hcl.b.toFixed(1)); row("lhac2", "Λ of 0.010 M acetic acid", o.hac2, o.hac2 && "about " + o.hac2.b.toFixed(1));
+  [["hac1", "0.10 M"], ["hac2", "0.010 M"], ["hac3", "0.0010 M"]].forEach(([k, c]) => row("a" + k, "α of acetic acid at " + c, o[k], o[k] && "about " + o[k].ab.toFixed(4)));
+  row("ka", "Ka of acetic acid", o.ka, o.ka && "about " + o.ka.b.toExponential(2)); row("cls", "Class of the unknown", o.unk, o.unk && "its molar conductivity from your reading is about " + o.unk.b.toFixed(1) + "; 90 or more is strong, 2 to 90 weak, below 2 a non-electrolyte");
+  if (g.need.length) out.push("• Still to measure: " + g.need.join(", ") + ".");
+  if (g.ok) { out.push("The unknown is " + S.unk.name + ", " + (S.unk.cls === "strong" ? "a strong electrolyte" : S.unk.cls === "weak" ? "a weak electrolyte" : "a non-electrolyte") + (o.cls === S.unk.cls ? ", as you found" : ", not what your reading suggested") + ". The accepted Ka of acetic acid is 1.75e-5; yours is " + o.ka.b.toExponential(2) + " — graded separately. HCl conducts about three and a half times as well as NaCl because H⁺ moves through water far faster than any other ion. Diluting acetic acid a hundredfold raised its degree of ionisation about tenfold: a weak electrolyte ionises more completely the more dilute it is.");
+    const bad = KEYS.filter(k => st.bad[k] && st.rec[k] !== ""); if (bad.length) out.push("The probe was not rinsed before " + bad.map(nm).join(", ") + ". About 2 % of the previous solution's conductivity was carried into " + (bad.length > 1 ? "those readings" : "that reading") + ", which matters most for poorly conducting solutions."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const solAct = k => () => [["Measure this solution (fresh portion in the cup)", () => dip(k)], ["Information", () => info(k === "water" ? "Distilled water. It conducts very slightly because of traces of dissolved carbon dioxide." : k === "unk" ? "Unknown X, 0.010 M in water. Decide whether it is a strong electrolyte, a weak electrolyte or a non-electrolyte." : SOL[k].name + ", " + SOL[k].f + ", " + SOL[k].c + " M." + (k === "hcl" ? " Irritant." : ""))]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.55, 1.1], t: [0, 1.05, -.08] }, meter: { p: [-.08, 1.3, .5], t: [-.1, 1.04, .02] }, probe: { p: [.16, 1.3, .45], t: [.14, 1.1, -.02] } },
+  ACTIONS: Object.assign({ meter: () => [["Read the meter", read], ["Look closely", () => focus("meter")]], probe: () => [["Rinse the probe and cup with distilled water", rinse], ["Look closely", () => focus("probe")], ["Information", () => info("Conductivity probe (two platinised plates) in a small sample cup. The meter reports conductivity in microsiemens per centimetre, corrected to 25 °C. Anything left on the probe is carried into the next solution.")]] }, Object.fromEntries(KEYS.map(k => ["sol_" + k, solAct(k)]))),
+  NAMES: Object.assign({ meter: "Conductivity meter", probe: "Probe and sample cup" }, Object.fromEntries(KEYS.map(k => ["sol_" + k, k === "water" ? "Distilled water" : k === "unk" ? "Unknown X 0.010 M" : SOL[k].name + " " + SOL[k].c + " M"]))),
+  PICK: Object.assign({ meter, probe: cup }, Object.fromEntries(KEYS.map(k => ["sol_" + k, BOT[k]]))),
+  NEXT: { ref: "sol_water", weak: "sol_hac1", unk: "sol_unk" },
+  ORDER: KEYS.map(k => "sol_" + k).concat(["probe", "meter"]),
+  WORDS: Object.assign({ meter: "conductivity meter read", probe: "probe electrode cup rinse" }, Object.fromEntries(KEYS.map(k => ["sol_" + k, nm(k) + " solution"]))),
+  SEARCH_HINT: "meter, probe, solution",
+  sub(k) { if (k === "probe") return st.cur ? "In " + nm(st.cur) + "." : st.dirty ? "Out of the cup, not rinsed since " + nm(st.dirty) + "." : "Rinsed and clean."; if (k === "meter") return st.cur ? "Steady. Read it yourself." : "Probe in air."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: KEYS.map(k => ["sol_" + k, k === "hcl" || k === "unk" ? "#c0392b" : "#dff0ff", k === "water" ? "Distilled water" : k === "unk" ? "Unknown X" : SOL[k].name, k === "water" ? "" : SOL[k].c + " M"]), equip: [["meter", "#dfe5ea", "Conductivity meter", "µS/cm at 25 °C"], ["probe", "#39424a", "Probe and sample cup", "rinse between solutions"]],
+    safety: "Goggles and gloves are required. Dilute hydrochloric and acetic acids are irritants. The probe's plates are fragile: never wipe them, only rinse and blot. All of these solutions may go down the drain with plenty of water." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Conductivity κ in µS/cm at 25 °C. Molar conductivity Λ (S·cm²/mol) = κ ÷ (1000 × c). Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Solution</th><th scope="col">c (mol/L)</th><th scope="col">κ (µS/cm)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab, w) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:${w || 100}px"></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Λ = κ ÷ (1000 × c); you may subtract the reading for distilled water from κ first. For acetic acid, α = Λ ÷ 390.7 (its molar conductivity if fully ionised) and K<sub>a</sub> = α²c ÷ (1 − α), from the 0.010 M solution. Type K<sub>a</sub> like 1.75e-5.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${inp("aLn", "Λ of NaCl (S·cm²/mol)")}${inp("aLh", "Λ of HCl")}${inp("aLa", "Λ of 0.010 M acetic acid")}${inp("aA1", "α at 0.10 M")}${inp("aA2", "α at 0.010 M")}${inp("aA3", "α at 0.0010 M")}${inp("aKa", "K<sub>a</sub> of acetic acid", 110)}
+    <span><label for="aCls">The unknown is a…</label><br><select id="aCls"><option value="">Choose…</option><option value="strong">strong electrolyte</option><option value="weak">weak electrolyte</option><option value="non">non-electrolyte</option></select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { md.set(st.cur ? String(st.shown) : "0.00", "µS/cm"); },
+};
+};
+
+// ---------- Experiment 44: osmotic pressure and the molar mass of a polymer (shared/vlosm.js, gated by tools/verify_vlosm.js; used
+// unchanged here: this file is the bench, not the science). A membrane osmometer in a thermostat bath with a millimetre scale, a
+// thermometer, and four solutions of one unknown polymer. The student fills, lets it stand (or not) and reads the column.
+EXPS.osm = function () {
+const CFG0 = { title: "Osmotic Pressure and the Molar Mass of a Polymer", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_osm") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|osm", S = vosSetup(SEED), C = VOS.C;
+const st = { cell: null, nH: 0, nT: 0, hShown: null, tShown: null, rec: { T: "", h: ["", "", "", ""] }, early: [] };
+const STEPS0 = [
+  ["temp", "Read and record the temperature of the thermostat bath."],
+  ["sols", "For each of the four polymer solutions: rinse and fill the osmometer, let it stand until the column is steady, and record the height of the column above the water level."],
+  ["calc", "Convert a height to an osmotic pressure, then find the molar mass of the polymer."]];
+// ---------- bench
+const osm = new THREE.Group(); osm.position.set(0, TOP, -.08); scene.add(osm); osm.name = "osm";
+{ const b = cyl(.08, .08, .16, M.glass, 0, .08, 0, osm, 28, true); b.castShadow = false; b.renderOrder = 2; cyl(.077, .077, .12, liqMat(0xcfe6fb, .3), 0, .062, 0, osm, 28).castShadow = false; cyl(.03, .03, .05, M.glass, 0, .06, 0, osm, 20).castShadow = false; cyl(.031, .031, .004, M.white, 0, .034, 0, osm, 20); cyl(.004, .004, .3, M.glass, 0, .235, 0, osm, 8).castShadow = false; box(.03, .26, .005, M.white, .03, .25, -.01, osm); box(.2, .012, .2, M.dark, 0, .006, 0, osm); }
+const col = cyl(.0028, .0028, 1, liqMat(0x2a6fb0, .9), 0, .125, 0, osm, 6); col.visible = false; col.castShadow = false;
+const tUnit = new THREE.Group(); tUnit.position.set(.3, TOP, .06); scene.add(tUnit); tUnit.name = "thermo"; box(.13, .045, .09, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .0225, 0, tUnit); const td = display(.1, .034, tUnit, 0, .0455, .01, -Math.PI / 2);
+const BOT = C.map((c, i) => bottle(-.5 + .13 * i, -.28, "sol_" + i, [["Polymer P", 42, true], [c.toFixed(2) + " g/L", 46, true, "#0E2841"], ["in water", 32, true]], [M.white, M.green, M.amber, M.red][i], null, .16));
+// ---------- actions
+function place() { const c = st.cell; col.visible = !!c; if (c) { const h = Math.max(.004, vosRise(S, C[c.i], c.settled) / 1000 * 2.2); col.scale.y = h; col.position.y = .125 + h / 2; } }
+function fill(i) { if (!PPE.on) return need(); handTo(handL, wp(osm, .2), { dur: .5, hold: .9, done: () => { st.cell = { i, settled: false }; st.hShown = vosHeight(S, i, false, ++st.nH); place(); log("Rinsed the osmometer cell twice with the " + C[i].toFixed(2) + " g/L solution, filled it without bubbles, fitted the capillary and lowered the cell into the bath with the water level at the zero of the scale. The column is climbing."); toast("Filled. The column is still rising."); focus("osm"); } }); }
+function stand() { if (!PPE.on) return need(); const c = st.cell; if (!c) return toast("Fill the osmometer with a solution first.", "bad"); if (c.settled) return toast("The column is already steady.");
+  handTo(handR, wp(osm, .3), { dur: .4, hold: .8, done: () => { c.settled = true; st.hShown = vosHeight(S, c.i, true, ++st.nH); place(); log("Left the osmometer in the bath until two readings of the column ten minutes apart were the same (the lab clock ran forward)."); toast("The column is steady."); } }); }
+function readH() { const c = st.cell;
+  openReading({ title: "Read the column", note: c ? "Height of the " + C[c.i].toFixed(2) + " g/L solution above the water level in the bath" + (c.settled ? ", steady." : ". It is still rising.") + " Scale in millimetres; estimate tenths. This reading goes in: solution " + (c.i + 1) + "." : "The osmometer is empty.", label: "Height (mm)", example: "50.6", dec: 1, decMsg: "Read the scale to 0.1 mm (e.g. 50.6).",
+    draw: c2 => c ? drawMeniscus(c2, st.hShown, { minor: 1, labelEvery: 5, span: 16, foot: "Osmometer scale, mm above the water level" }) : drawDigital(c2, "—", "Osmometer", "Empty"),
+    record: c ? v => { st.rec.h[c.i] = v.toFixed(1); st.early[c.i] = !c.settled; if (st.rec.h.every(x => x !== "")) mark("sols"); log("Recorded the column of solution " + (c.i + 1) + " (" + C[c.i].toFixed(2) + " g/L): " + v.toFixed(1) + " mm (student reading)."); drawTable(); } : null }); }
+function readT() { st.tShown = vlRound(S.T + (vlRng("osmT|" + SEED + "|" + (++st.nT))() - .5) * .08, 1);
+  openReading({ title: "Read the thermometer", note: "The probe is in the thermostat bath that holds the osmometer.", label: "Temperature (°C)", example: "25.0", dec: 1, decMsg: "Record this thermometer to 0.1 °C (e.g. 25.0).", draw: c => drawDigital(c, st.tShown.toFixed(1) + " °C", "Digital thermometer, 0.1 °C", "Thermostat bath"),
+    record: v => { st.rec.T = v.toFixed(1); mark("temp"); log("Recorded the bath temperature: " + v.toFixed(1) + " °C (student reading)."); drawTable(); } }); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const t = $("#dtT"); if (t) { t.value = st.rec.T; t.onchange = e => { st.rec.T = num(e.target.value); saved(); }; }
+  tb.innerHTML = C.map((c, i) => `<tr><th scope="row">Solution ${i + 1}</th><td>${c.toFixed(2)}</td><td><input data-i="${i}" aria-label="Solution ${i + 1} height" value="${st.rec.h[i]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec.h[+e.target.dataset.i] = num(e.target.value); saved(); }); }
+function data() { const n = x => x === "" ? NaN : Number(x); return { T: n(st.rec.T), h: st.rec.h.map(n) }; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { pi: val("#ansPi"), m4: val("#ansM4"), mbar: val("#ansMb") }, g = vosGrade(data(), ans), o = g.own, out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; } const p4 = o.pts[3];
+  if (!p4) out.push("• Solution 4 (8.00 g/L) has not been measured yet."); else { out.push(!isFinite(ans.pi) ? "• Osmotic pressure of solution 4: not entered yet." : g.parts.pi ? "✅ Osmotic pressure of solution 4 follows from your own data." : "❌ Osmotic pressure of solution 4 doesn't follow from your own data (about " + p4.pi.toFixed(1) + " Pa). " + (g.hint.pi || ""));
+    out.push(!isFinite(ans.m4) ? "• Molar mass from solution 4: not entered yet." : g.parts.m4 ? "✅ Molar mass from solution 4 follows from your own data." : "❌ Molar mass from solution 4 doesn't follow from your own data (about " + Math.round(p4.M / 100) * 100 + " g/mol). " + (g.hint.m4 || "")); }
+  if (g.need) out.push("• " + g.need + " more solution" + (g.need > 1 ? "s are" : " is") + " needed before the mean can be checked."); else out.push(!isFinite(ans.mbar) ? "• Mean molar mass: not entered yet." : g.parts.mbar ? "✅ Mean molar mass follows from your own data." : "❌ Mean molar mass doesn't follow from your own data (about " + Math.round(o.mbar / 100) * 100 + " g/mol, the mean of your four values).");
+  if (g.ok) { out.push("The polymer's molar mass is " + S.M.toLocaleString("en-US") + " g/mol; your mean is " + (o.mbar >= S.M ? "high" : "low") + " by " + Math.abs((o.mbar - S.M) / S.M * 100).toFixed(1) + "% — graded separately. Your four values range from " + Math.round(Math.min(...o.pts.map(p => p.M)) / 100) * 100 + " to " + Math.round(Math.max(...o.pts.map(p => p.M)) / 100) * 100 + " g/mol; the most dilute solution has the shortest column, so its reading carries the largest relative uncertainty. Osmotic pressure suits large molecules: a freezing-point depression for these solutions would be less than 0.001 °C.");
+    const e = C.map((c, i) => st.early[i] && st.rec.h[i] !== "" ? i + 1 : 0).filter(Boolean); if (e.length) out.push("Solution " + e.join(" and ") + " was read while its column was still rising. A column read early is too short, so the molar mass from it is too high."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, shownH: () => st.hShown },
+  FOCI: { bench: { p: [0, 1.55, 1.1], t: [0, 1.08, -.08] }, osm: { p: [.04, 1.45, .55], t: [0, 1.2, -.08] }, thermo: { p: [.3, 1.25, .5], t: [.3, 1.02, .06] } },
+  ACTIONS: Object.assign({
+    osm: () => [["Let it stand until the column is steady", stand], ["Read the height of the column", readH], ["Look closely", () => focus("osm")], ["Information", () => info("Membrane osmometer. The cell holds the solution; its membrane lets water through but not the polymer. Water flows into the cell until the extra height of the column, h, balances the osmotic pressure: Π = ρ g h. The cell sits in a thermostat bath of pure water.")]],
+    thermo: () => [["Read the thermometer", readT], ["Look closely", () => focus("thermo")]],
+  }, Object.fromEntries(C.map((c, i) => ["sol_" + i, () => [["Rinse and fill the osmometer with this solution", () => fill(i)], ["Information", () => info("Polymer P in water, " + c.toFixed(2) + " g/L, made up by mass in a volumetric flask. Polymer P is a water-soluble, non-ionic polymer of unknown molar mass.")]]]))),
+  NAMES: Object.assign({ osm: "Membrane osmometer in its bath", thermo: "Bath thermometer" }, Object.fromEntries(C.map((c, i) => ["sol_" + i, "Polymer P " + c.toFixed(2) + " g/L"]))),
+  PICK: Object.assign({ osm, thermo: tUnit }, Object.fromEntries(C.map((c, i) => ["sol_" + i, BOT[i]]))),
+  NEXT: { temp: "thermo", sols: "sol_0" },
+  ORDER: ["thermo"].concat(C.map((c, i) => "sol_" + i), ["osm"]),
+  WORDS: Object.assign({ osm: "osmometer membrane column height osmotic", thermo: "thermometer temperature bath" }, Object.fromEntries(C.map((c, i) => ["sol_" + i, "polymer solution " + c.toFixed(2) + " g/l"]))),
+  SEARCH_HINT: "osmometer, thermometer, solution",
+  sub(k) { const c = st.cell; if (k === "osm") return !c ? "Empty." : "Holds the " + C[c.i].toFixed(2) + " g/L solution; column " + (c.settled ? "steady." : "still rising."); if (k === "thermo") return "In the bath."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: C.map((c, i) => ["sol_" + i, ["#f6f6f2", "#2e8b57", "#c98a2b", "#c0392b"][i], "Polymer P", c.toFixed(2) + " g/L"]), equip: [["osm", "#cfe6ff", "Membrane osmometer", "scale read to 0.1 mm"], ["thermo", "#dfe5ea", "Bath thermometer", "0.1 °C"]],
+    safety: "Goggles and gloves are required. The polymer solutions are not hazardous, but treat every unknown with care. The osmometer's capillary and membrane are fragile: handle the cell by its body. Used solutions go to the aqueous waste container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Height of each solution's column above the water level, once steady. Π = ρ g h, with ρ = 998 kg/m³ and g = 9.81 m/s². Read every value yourself. <span class="tag">Simulated</span></p>
+    <p style="margin:0 0 8px"><label for="dtT">Bath temperature (°C)</label> <input id="dtT" inputmode="decimal" style="width:80px"></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Solution</th><th scope="col">c (g/L)</th><th scope="col">Column height (mm)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Π (Pa) = 998 × 9.81 × h, with h in metres. van't Hoff: Π = (c ÷ M) R T, so M = c R T ÷ Π, with c in g/m³ (1 g/L = 1000 g/m³), R = 8.314 J/(mol·K) and T in kelvin.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansPi">Osmotic pressure of solution 4 (Pa)</label><br><input id="ansPi" inputmode="decimal" style="width:110px"></span><span><label for="ansM4">Molar mass from solution 4 (g/mol)</label><br><input id="ansM4" inputmode="decimal" style="width:120px"></span><span><label for="ansMb">Mean molar mass from all four (g/mol)</label><br><input id="ansMb" inputmode="decimal" style="width:120px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { td.set((st.tShown == null ? S.T : st.tShown).toFixed(1), "°C"); },
 };
 };
 
