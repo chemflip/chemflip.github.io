@@ -843,6 +843,55 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Antacid analysis by back-titration on the virtual bench (Part 151 / 173; registry gen-70) ==========
+   A weighed tablet is dissolved in a measured excess of standard HCl; the acid left over is titrated with standard
+   NaOH to the first pale pink of phenolphthalein. Acid neutralised by the tablet = acid added - acid left over.
+   DETERMINISTIC, never AI. The pH of the flask is never stored: it is the charge balance of shared/vlacid.js applied
+   to what is really in the flask. The model's facts:
+     * CaCO3 + 2 HCl → CaCl2 + H2O + CO2 and Mg(OH)2 + 2 HCl → MgCl2 + 2 H2O go to completion in the excess acid.
+       Binders and flavourings are inert and do not react.
+     * Carbon dioxide leaves as gas, but the solution stays saturated with it (0.033 mol/L at 25 °C under CO2, the
+       tabulated solubility) until it is boiled. Boiling removes all of it. Dissolved CO2 is carbonic acid, so an
+       unboiled flask uses extra NaOH on the way to pH 8.2 and the tablet appears weaker than it is.
+     * Phenolphthalein is colourless below pH 8.2, pale pink from 8.2 and pink above 9.0.
+     * Magnesium hydroxide is not allowed to precipitate again near the end point (it would start close to pH 9).
+   Tablets: brand A and brand B are calcium carbonate (labels 500 mg and 750 mg), brand C is magnesium hydroxide
+   (label 400 mg). Each student's tablets hold 97-103 % of the label and have their own mass. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const Z = typeof vzPH === "function" ? { vzPH, vzMix, vzSol } : require("./vlacid.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VA = { HCL: 0.5000, NAOH: 0.5000, VHCL: 50.00, DROP: 0.05, CO2SAT: 0.033, PINK: 8.2, DEEP: 9.0,
+    BRANDS: { A: { name: "Brand A", f: "CaCO₃", active: "calcium carbonate", M: 100.09, label: 500, co3: true },
+              B: { name: "Brand B", f: "CaCO₃", active: "calcium carbonate", M: 100.09, label: 750, co3: true },
+              C: { name: "Brand C", f: "Mg(OH)₂", active: "magnesium hydroxide", M: 58.32, label: 400, co3: false } } };
+  function vaSetup(seed) { const r = rngOf("ant|" + seed), tab = {};
+    for (const k of ["A", "B", "C"]) { const mg = rnd(VA.BRANDS[k].label * (0.97 + 0.06 * r()), 1); tab[k] = { mg, mass: rnd(mg / 1000 + 0.55 + 0.20 * r(), 4) }; }
+    return { seed, tab }; }
+  function vaBalance(S, brand, n) { return rnd(S.tab[brand].mass + (rngOf("antb|" + S.seed + "|" + n)() - 0.5) * 0.0006, 3); }   // g, 0.001 g balance
+  function vaPipette(S, n) { return rnd(VA.VHCL * (1 + (rngOf("antp|" + S.seed + "|" + n)() - 0.5) * 0.0016), 3); }               // mL really delivered
+  function vaBurStart(S, n) { return rnd(0.20 + 1.6 * rngOf("antu|" + S.seed + "|" + n)(), 2); }
+  /* The flask after one tablet has dissolved in `mL` of the standard HCl (still saturated with CO2 if a carbonate). */
+  function vaDissolve(S, brand, mL) { const b = VA.BRANDS[brand], n = S.tab[brand].mg / 1000 / b.M, V = mL / 1000;
+    return { V, cat: 2 * n, an: VA.HCL * V, sys: b.co3 ? { co3: Math.min(n, VA.CO2SAT * V) } : {}, n }; }
+  function vaBoil(m) { return { V: m.V, cat: m.cat, an: m.an, sys: {}, n: m.n }; }
+  function vaAt(m, v) { return Z.vzMix(m, Z.vzSol("NaOH", VA.NAOH, v / 1000)); }
+  function vaPH(m, v) { return Z.vzPH(vaAt(m, v)); }
+  function vaColour(pH) { return pH < VA.PINK ? "colourless" : pH < VA.DEEP ? "pale pink" : "pink"; }
+  /* mL of NaOH at which the flask first reaches pH 8.2 (found by bisection on the real pH, not from a formula). */
+  function vaEnd(m) { let lo = 0, hi = 60; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (vaPH(m, mid) < VA.PINK) lo = mid; else hi = mid; } return (lo + hi) / 2; }
+  /* From the student's OWN readings. d = { mass (g), v0, v1 (burette, mL) }. */
+  function vaOwn(brand, d) { const dv = d.v1 - d.v0; if (!(dv > 0) || !(d.mass > 0)) return null; const b = VA.BRANDS[brand], naoh = VA.NAOH * dv, neut = VA.HCL * VA.VHCL - naoh, mg = neut / 2 * b.M;
+    return { dv, naoh, neut, mg, pct: mg / (d.mass * 1000) * 100 }; }                                                           // mmol, mmol, mg, %
+  function vaGrade(S, brand, d, ans) { const o = vaOwn(brand, d); if (!o || !isFinite(d.v0) || !isFinite(d.v1)) return { ok: false, reason: "Record the tablet's mass and the starting and final burette readings first (the final reading is the larger one)." };
+    const near = (a, b) => isFinite(a) && Math.abs(a - b) <= 0.02 * Math.abs(b), r = { neut: near(ans.neut, o.neut), mg: near(ans.mg, o.mg), pct: near(ans.pct, o.pct) };
+    const hint = {}; if (!r.neut && near(ans.neut, o.naoh)) hint.neut = "That is the acid LEFT OVER (what the NaOH neutralised). Subtract it from the 25.00 mmol of HCl added.";
+    if (!r.mg && near(ans.mg, o.neut * VA.BRANDS[brand].M)) hint.mg = "One mole of " + VA.BRANDS[brand].f + " neutralises TWO moles of HCl, so divide the millimoles of HCl by 2.";
+    return { ok: r.neut && r.mg && r.pct, parts: r, hint, own: o, truth: S.tab[brand].mg, label: VA.BRANDS[brand].label, accuracy: rnd((o.mg - S.tab[brand].mg) / S.tab[brand].mg, 4) }; }
+  const API = { VA, vaSetup, vaBalance, vaPipette, vaBurStart, vaDissolve, vaBoil, vaAt, vaPH, vaColour, vaEnd, vaOwn, vaGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1378,7 +1427,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4511,6 +4560,130 @@ return {
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { ld.set(st.probe ? shown().toFixed(2) : "-.--", st.probe ? st.v.toFixed(2) + " mL" : "pH");
     const V = st.flask ? (st.flask.V * 1000 + st.v) : 0; if (Math.abs(V - drawn) > .5) { bkLq.geometry.dispose(); bkLq.geometry = liquidIn(BKP, V, .002).g; drawn = V; } bkLq.visible = V > 1; },
+};
+};
+
+// ---------- Experiment 26: antacid analysis by back-titration (shared/vlant.js on shared/vlacid.js, gated by tools/verify_vlant.js; used
+// unchanged here: this file is the bench, not the science). A weighed tablet, 50.00 mL of standard HCl, a hot plate to drive off CO2, and a
+// burette of standard NaOH with phenolphthalein. The student reads the balance and the burette and decides where the end point is.
+EXPS.ant = function () {
+const CFG0 = { title: "Antacid Analysis by Back-Titration", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_ant") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|ant", S = vaSetup(SEED), BR = VA.BRANDS;
+const st = { pan: null, nW: 0, disp: "0.000", flask: null, bur: null, nFill: 0, nPip: 0, rec: { brand: "", mass: "", v0: "", v1: "", boiled: null }, runs: [] };
+const STEPS0 = [
+  ["weigh", "Choose a brand, put one tablet on the balance and record its mass."],
+  ["acid", "Crush the tablet into the flask and pipette in 50.00 mL of the 0.5000 M HCl. Swirl until it has reacted."],
+  ["boil", "Heat the flask to a gentle boil for a few minutes to drive off dissolved CO₂, then let it cool."],
+  ["v0", "Fill the burette with the 0.5000 M NaOH, add phenolphthalein to the flask and record the starting burette reading."],
+  ["v1", "Titrate, swirling, until the first pale pink stays. Record the final burette reading."],
+  ["calc", "Calculate the HCl neutralised by the tablet, the mass of active ingredient and its percentage of the tablet."]];
+// ---------- bench
+const bal = makeBalance(-.44, -.06, "balance");
+const tabOnPan = cyl(.011, .011, .005, M.white, bal.g.position.x, bal.panY + .003, bal.g.position.z - .02, scene, 20); tabOnPan.visible = false;
+const stand = new THREE.Group(); stand.position.set(.08, TOP, -.1); scene.add(stand); stand.name = "burette";
+box(.16, .012, .22, M.dark, 0, .006, .04, stand); cyl(.005, .005, .78, M.steel, 0, .39, -.05, stand); box(.03, .02, .06, M.dark, 0, .52, -.02, stand);
+const BL = .5, BY = .2; { const t = cyl(.0065, .0065, BL + .06, M.glass, 0, BY + .03 + (BL + .06) / 2, .02, stand, 20, true); t.castShadow = false; t.renderOrder = 2; cyl(.0065, .0015, .03, M.glass, 0, BY + .015, .02, stand, 16).castShadow = false; box(.03, .008, .008, M.blueCap, 0, BY + .034, .02, stand); }
+const burLq = cyl(.0055, .0055, 1, liqMat(0xe8f1fb, .6), 0, BY + .04, .02, stand, 16); burLq.renderOrder = 1; burLq.visible = false;
+const flask = new THREE.Group(); flask.position.set(.08, TOP + .012, -.08); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.04, 0], [.042, .003], [.014, .09], [.014, .115], [.016, .117]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 2; flask.add(fm); }
+const flLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xffffff, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq); let drawn = -1;
+const flTab = cyl(.011, .011, .005, M.white, 0, .004, 0, flask, 20); flTab.visible = false;
+const hot = new THREE.Group(); hot.position.set(.42, TOP, .08); scene.add(hot); hot.name = "hotplate"; box(.16, .05, .16, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .5 }), 0, .025, 0, hot); box(.13, .006, .13, M.dark, 0, .053, 0, hot);
+const TB = {}; [["A", -.24, M.blueCap], ["B", -.13, M.green], ["C", -.02, M.amber]].forEach(([k, x, cap]) => { TB[k] = bottle(x, -.26, "tab" + k, [[BR[k].name, 50, true], [BR[k].f + "  " + BR[k].label + " mg", 40, true, "#0E2841"], ["per tablet (label)", 32, true]], cap, null, .07); });
+const bH = bottle(.26, -.24, "hcl", [["Hydrochloric acid", 42, true], ["HCl  0.5000 M", 44, true, "#0E2841"], ["standardised", 34, true]], M.red);
+const bN = bottle(.38, -.24, "naoh", [["Sodium hydroxide", 42, true], ["NaOH  0.5000 M", 44, true, "#0E2841"], ["standardised", 34, true]], M.dark);
+const ind = new THREE.Group(); ind.position.set(.26, TOP, .08); scene.add(ind); ind.name = "ind"; cyl(.014, .016, .05, M.amber, 0, .025, 0, ind); cyl(.006, .006, .03, M.dark, 0, .065, 0, ind);
+{ const lb = new THREE.Mesh(new THREE.PlaneGeometry(.05, .02), new THREE.MeshBasicMaterial({ map: label([["Phenolphthalein", 62, true]], .05, .02, "#fff") })); lb.position.set(0, .012, .03); lb.rotation.x = -.5; ind.add(lb); }
+// ---------- state
+function pH() { return st.flask && st.flask.m ? vaPH(st.flask.m, st.flask.v) : null; }
+function colourName() { if (!st.flask || !st.flask.m) return st.flask ? "a dry crushed tablet" : "empty"; if (!st.flask.ind) return "colourless (no indicator)"; return vaColour(pH()); }
+function place() { burLq.visible = st.bur != null && st.bur < 50; if (st.bur != null) { const h = Math.max(.0001, (50 - st.bur) / 50 * BL + .01); burLq.scale.y = h; burLq.position.y = BY + .03 + h / 2; }
+  tabOnPan.visible = !!st.pan; flTab.visible = !!(st.flask && !st.flask.m); const V = st.flask && st.flask.m ? st.flask.m.V * 1000 + st.flask.v : 0; flLq.visible = V > 0;
+  if (V > 0) { if (Math.abs(V - drawn) > .5) { flLq.geometry.dispose(); flLq.geometry = liquidIn(FP, V, .002).g; drawn = V; } const c = colourName(); flLq.material.color.set(c === "pink" ? 0xff5fa8 : c === "pale pink" ? 0xffd3e6 : 0xf7f7f2); flLq.material.opacity = c === "pink" ? .7 : .55; } }
+function showBal() { st.disp = st.pan ? vaBalance(S, st.pan, ++st.nW).toFixed(3) : "0.000"; bal.d.set(st.disp + " g"); }
+// ---------- actions
+function take(k) { if (!PPE.on) return need(); if (st.pan) return toast("There is already a tablet on the balance.", "bad"); if (st.flask) return toast("Finish with the flask (empty and rinse it) before starting another tablet.", "bad");
+  handTo(handL, wp(bal.g, .1), { dur: .45, hold: .6, done: () => { st.pan = k; showBal(); place(); log("Placed one " + BR[k].name + " tablet on the tared balance with tweezers."); focus("balance"); } }); }
+function readBal() { openReading({ title: "Read the balance", note: st.pan ? "One " + BR[st.pan].name + " tablet on the tared pan." : "The pan is empty.", label: "Mass of the tablet (g)", example: "1.213", dec: 3, decMsg: "Record the balance to 0.001 g (e.g. 1.213).",
+  draw: c => drawDigital(c, st.disp + " g", "Top-loading balance, 0.001 g", st.pan ? BR[st.pan].name + " tablet" : "Pan empty"),
+  record: st.pan ? v => { if (st.rec.v1 !== "") st.runs.push(Object.assign({}, st.rec)); st.rec = { brand: st.pan, mass: v.toFixed(3), v0: "", v1: "", boiled: null }; mark("weigh"); log("Recorded the mass of the " + BR[st.pan].name + " tablet: " + v.toFixed(3) + " g (student reading)."); drawTable(); } : null }); }
+function toFlask() { if (!PPE.on) return need(); if (!st.pan) return toast("There is no tablet on the balance.", "bad"); if (st.flask) return toast("The flask is in use. Empty and rinse it first.", "bad"); if (st.rec.brand !== st.pan || st.rec.mass === "") return toast("Record the tablet's mass before you move it.", "bad");
+  handTo(handL, wp(flask, .14), { dur: .5, hold: .7, done: () => { st.flask = { brand: st.pan, m: null, boiled: false, ind: false, v: 0 }; st.pan = null; showBal(); place(); log("Crushed the tablet in a mortar and transferred all of the powder into the clean flask, rinsing the mortar in with a little distilled water."); } }); }
+function addAcid() { if (!PPE.on) return need(); if (!st.flask) return toast("Put the weighed tablet in the flask first.", "bad"); if (st.flask.m) return toast("The acid has already been added. A second portion would change the amount of HCl you started with.", "bad");
+  handTo(handR, wp(flask, .16), { dur: .5, hold: .9, done: () => { const f = st.flask; f.m = vaDissolve(S, f.brand, vaPipette(S, ++st.nPip)); place(); mark("acid");
+    log("Pipetted 50.00 mL of 0.5000 M HCl into the flask and swirled. " + (BR[f.brand].co3 ? "The powder fizzed steadily as carbon dioxide was released; the fizzing has stopped." : "The powder dissolved without fizzing.") + " A little insoluble binder leaves the liquid slightly cloudy."); } }); }
+function boil() { if (!PPE.on) return need(); const f = st.flask; if (!f || !f.m) return toast("There is nothing to heat yet: the tablet and the acid go in first.", "bad"); if (f.v > 0) return toast("The titration has started. Heating now would not undo the NaOH already used.", "bad"); if (f.boiled) return toast("The flask has already been boiled and cooled.");
+  handTo(handR, wp(hot, .12), { dur: .5, hold: 1.0, done: () => { f.m = vaBoil(f.m); f.boiled = true; mark("boil"); place(); log("Heated the flask on the hot plate to a gentle boil for three minutes, rinsed the walls down with distilled water and cooled it to room temperature. Dissolved carbon dioxide has been driven off."); } }); }
+function fillBur() { if (!PPE.on) return need(); if (st.flask && st.flask.v > 0) return toast("A titration is under way. Finish it before refilling the burette.", "bad");
+  handTo(handR, wp(stand, .75), { dur: .5, hold: .9, done: () => { st.bur = vaBurStart(S, ++st.nFill); place(); log("Rinsed the burette twice with the 0.5000 M NaOH, filled it, and cleared the air bubble from the tip."); toast("Burette filled. Read it yourself."); } }); }
+function addInd() { if (!PPE.on) return need(); const f = st.flask; if (!f || !f.m) return toast("There is no solution in the flask.", "bad"); if (f.ind) return toast("The indicator is already in.");
+  handTo(handR, wp(flask, .16), { dur: .4, hold: .5, done: () => { f.ind = true; place(); log("Added three drops of phenolphthalein. The solution is " + colourName() + "."); } }); }
+function deliver(dv) { if (!PPE.on) return need(); const f = st.flask; if (st.bur == null) return toast("Fill the burette first.", "bad"); if (!f || !f.m) return toast("The flask under the burette has no solution in it.", "bad"); if (st.bur + dv > 50.001) return toast("The burette is nearly empty.", "bad");
+  const before = colourName(); st.bur = vlRound(st.bur + dv, 2); f.v = vlRound(f.v + dv, 2); place(); const after = colourName();
+  if (!f.ind && f.v === dv) toast("Note: there is no indicator in the flask, so you will not see the end point.", "bad");
+  if (before !== after) { log("After " + f.v.toFixed(2) + " mL delivered, the solution turned " + after + "."); toast("The solution is now " + after + "."); } }
+function readBur() { if (st.bur == null) return toast("The burette is empty.", "bad"); const f = st.flask; if (!f || !f.m) return toast("Prepare the flask first, so this reading belongs to a titration.", "bad");
+  const k = f.v > 0 ? "v1" : "v0", L = k === "v0" ? "Starting burette reading (mL)" : "Final burette reading (mL)";
+  openReading({ title: "Read the burette", note: "Eye level with the bottom of the meniscus. The scale reads downward; 0.1 mL marks, estimate to 0.01 mL. This reading goes in: " + L + ".", label: "Burette reading (mL)", example: "11.35", dec: 2, decMsg: "Read a burette to 0.01 mL (e.g. 11.35).",
+    draw: c => drawMeniscus(c, st.bur, { down: true, minor: .1, labelEvery: 1, span: 3, foot: "50 mL burette · 0.5000 M NaOH" }),
+    record: v => { st.rec[k] = v.toFixed(2);
+      if (k === "v0") { if (f.ind) mark("v0"); else toast("Recorded. Add the indicator before you titrate."); }
+      else { st.rec.boiled = f.boiled || !BR[f.brand].co3; if (f.ind && colourName() !== "colourless") mark("v1"); else toast("Recorded. Note: the solution is not pink yet, so this is not the end point."); }
+      log("Recorded " + L + ": " + v.toFixed(2) + " (student reading)."); drawTable(); } }); }
+function swirl() { if (!st.flask) return toast("The flask is empty."); handTo(handL, wp(flask, .1), { dur: .3, hold: .6 }); log("Swirled the flask. It holds " + colourName() + (st.flask.m ? " solution." : ".")); }
+function emptyFlask() { if (!PPE.on) return need(); if (!st.flask) return toast("The flask is already empty."); st.flask = null; place(); log("Poured the flask into aqueous waste and rinsed it three times with distilled water."); toast("Flask emptied and rinsed."); }
+// ---------- data and calculation (all from the student's own readings)
+const LBL = { mass: "Mass of the tablet (g)", v0: "Starting burette reading (mL)", v1: "Final burette reading (mL)" };
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const b = st.rec.brand;
+  tb.innerHTML = `<tr><th scope="row" style="text-align:left;font-weight:400">Tablet</th><td>${b ? BR[b].name + " (" + BR[b].f + ", label " + BR[b].label + " mg)" : "none weighed yet"}</td></tr>` + Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); });
+  const h = $("#hist"); if (h) h.innerHTML = st.runs.length ? "Earlier tablets: " + st.runs.map(r => BR[r.brand].name + " " + r.mass + " g, burette " + r.v0 + " → " + r.v1 + " mL").join("; ") + "." : ""; }
+function nv(k) { return st.rec[k] === "" ? NaN : Number(st.rec[k]); }
+function check() { const b = st.rec.brand, out = [], val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); };
+  if (!b) { $("#calc-msg").textContent = "Weigh a tablet and record its mass first."; return; }
+  const ans = { neut: val("#ansN"), mg: val("#ansM"), pct: val("#ansP") }, g = vaGrade(S, b, { mass: nv("mass"), v0: nv("v0"), v1: nv("v1") }, ans);
+  if (!g.own) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, unit, dp) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + g.own[k].toFixed(dp) + " " + unit + "). " + (g.hint[k] || ""));
+  row("neut", "HCl neutralised by the tablet", "mmol", 2); row("mg", "Mass of " + BR[b].f, "mg", 0); row("pct", "Percentage of the tablet", "%", 1);
+  if (g.ok) { out.push("Compared with what this tablet really contains, your " + g.own.mg.toFixed(0) + " mg is " + (g.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy * 100).toFixed(1) + "% — graded separately. The label claims " + g.label + " mg.");
+    if (st.rec.boiled === false) out.push("This flask was not boiled before titrating. Dissolved CO₂ is carbonic acid and used some of your NaOH, so the tablet appears weaker than it is.");
+    mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const tabAct = k => () => [["Put one tablet on the balance", () => take(k)], ["Information", () => info(BR[k].name + " antacid tablets. Active ingredient: " + BR[k].active + ", " + BR[k].f + " (" + BR[k].M.toFixed(2) + " g/mol). Label: " + BR[k].label + " mg per tablet. The rest of the tablet is binder and flavouring that does not react with acid.")]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, pH, colourName },
+  FOCI: { bench: { p: [-.02, 1.55, 1.05], t: [-.02, 1.05, -.05] }, balance: { p: [-.44, 1.3, .45], t: [-.44, 1.02, -.06] }, burette: { p: [.14, 1.5, .5], t: [.08, 1.3, -.08] }, flask: { p: [.14, 1.2, .3], t: [.08, 1.02, -.08] } },
+  ACTIONS: {
+    tabA: tabAct("A"), tabB: tabAct("B"), tabC: tabAct("C"),
+    balance: () => [["Read the balance", readBal], ["Crush the tablet into the flask", toFlask], ["Look closely", () => focus("balance")]],
+    hcl: () => [["Pipette 50.00 mL into the flask", addAcid], ["Information", () => info("Standardised hydrochloric acid, HCl, 0.5000 M. 50.00 mL holds 25.00 mmol of HCl. Corrosive.")]],
+    hotplate: () => [["Boil the flask gently, then cool it", boil], ["Information", () => info("Heating drives dissolved carbon dioxide out of the acidic solution. Left in, it would react with the NaOH as carbonic acid.")]],
+    naoh: () => [["Rinse and fill the burette", fillBur], ["Information", () => info("Standardised sodium hydroxide, NaOH, 0.5000 M. Corrosive.")]],
+    ind: () => [["Add three drops to the flask", addInd], ["Information", () => info("Phenolphthalein: colourless in acid, pale pink from about pH 8.2. The end point is the first pale pink that stays after swirling.")]],
+    burette: () => [["Read the burette", readBur], ["Add 1 mL", () => deliver(1)], ["Add 0.1 mL", () => deliver(.1)], ["Add one drop (0.05 mL)", () => deliver(VA.DROP)], ["Look closely", () => focus("burette")]],
+    flask: () => [["Swirl", swirl], ["Add three drops of phenolphthalein", addInd], ["Empty and rinse", emptyFlask], ["Look closely", () => focus("flask")]],
+    waste: () => [["Empty the flask", emptyFlask]],
+  },
+  NAMES: { tabA: "Brand A tablets (CaCO₃ 500 mg)", tabB: "Brand B tablets (CaCO₃ 750 mg)", tabC: "Brand C tablets (Mg(OH)₂ 400 mg)", balance: "Balance", hcl: "HCl 0.5000 M", hotplate: "Hot plate", naoh: "NaOH 0.5000 M", ind: "Phenolphthalein", burette: "Burette 50 mL", flask: "Erlenmeyer flask 250 mL", waste: "Aqueous waste" },
+  PICK: { tabA: TB.A, tabB: TB.B, tabC: TB.C, balance: bal.g, hcl: bH, hotplate: hot, naoh: bN, ind, burette: stand, flask },
+  NEXT: { weigh: "tabA", acid: "hcl", boil: "hotplate", v0: "naoh", v1: "burette" },
+  ORDER: ["tabA", "tabB", "tabC", "balance", "hcl", "hotplate", "naoh", "ind", "burette", "flask"],
+  WORDS: { tabA: "antacid tablets brand a calcium carbonate", tabB: "antacid tablets brand b calcium carbonate", tabC: "antacid tablets brand c magnesium hydroxide", balance: "balance weigh mass", hcl: "hydrochloric acid hcl pipette", hotplate: "hot plate heat boil", naoh: "sodium hydroxide naoh titrant", ind: "phenolphthalein indicator", burette: "burette titrate", flask: "erlenmeyer flask" },
+  SEARCH_HINT: "tablets, balance, burette",
+  sub(k) { if (k === "flask") return !st.flask ? "Empty and clean." : !st.flask.m ? "Holds a crushed " + BR[st.flask.brand].name + " tablet." : "Tablet dissolved in HCl" + (st.flask.boiled ? ", boiled and cooled" : "") + ". Colour: " + colourName() + "."; if (k === "burette") return st.bur == null ? "Empty." : "Filled with NaOH. Read it yourself."; if (k === "balance") return st.pan ? "One " + BR[st.pan].name + " tablet on the pan." : "Pan empty, tared."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["tabA", "#2f6fb3", "Brand A tablets", "CaCO₃, label 500 mg"], ["tabB", "#2e8b57", "Brand B tablets", "CaCO₃, label 750 mg"], ["tabC", "#c98a2b", "Brand C tablets", "Mg(OH)₂, label 400 mg"], ["hcl", "#b8322a", "HCl 0.5000 M", "standardised, corrosive"], ["naoh", "#2c3338", "NaOH 0.5000 M", "standardised, corrosive"], ["ind", "#c98a2b", "Phenolphthalein", "indicator"]],
+    equip: [["balance", "#e9edf0", "Balance", "0.001 g"], ["flask", "#cfe6ff", "Erlenmeyer flask", "50.00 mL pipette"], ["hotplate", "#dfe5ea", "Hot plate", ""], ["burette", "#cfe6ff", "Burette 50 mL", "read to 0.01 mL"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required: 0.5 M hydrochloric acid and sodium hydroxide are corrosive. Hot glassware looks the same as cold glassware; let the flask cool before handling. Never taste laboratory samples, even of products sold as medicines. Titrated mixtures go to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">50.00 mL of 0.5000 M HCl (25.00 mmol) is added to one weighed tablet, and the acid left over is titrated with 0.5000 M NaOH. This model keeps the solution saturated with CO₂ until it is boiled and treats binders as inert. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table><p id="hist" style="font-size:13px;margin:8px 0 0"></p>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">mmol NaOH = 0.5000 × (final − starting reading) = mmol of HCl left over. HCl neutralised by the tablet = 25.00 − mmol left over. CaCO₃ and Mg(OH)₂ each neutralise 2 HCl, so mmol of active ingredient = mmol neutralised ÷ 2; multiply by the molar mass (CaCO₃ 100.09, Mg(OH)₂ 58.32 g/mol) for milligrams. Percentage = mg ÷ (tablet mass in mg) × 100.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansN">HCl neutralised (mmol)</label><br><input id="ansN" inputmode="decimal" style="width:110px"></span><span><label for="ansM">Active ingredient (mg)</label><br><input id="ansM" inputmode="decimal" style="width:110px"></span><span><label for="ansP">Percentage of the tablet (%)</label><br><input id="ansP" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
 };
 };
 
