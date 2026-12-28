@@ -409,6 +409,73 @@ function vkArrhenius(seed, tempList, opts) {
 if (typeof module !== "undefined" && module.exports)
   module.exports = { VK, vkRate, vkRun, vkFit, vkFromRun, vkOrder, vkArrhenius };
 
+/* ========== Freezing-point depression on the virtual bench (Part 151 / 173; registry gen-39, gen-40) ==========
+   Molar mass of an unknown non-electrolyte from the freezing point of its solution in water.
+   DETERMINISTIC, never AI. Everything a student reads follows from the four facts below, and the tests check that
+   they agree with each other rather than each formula alone.
+
+     * ΔTf = Kf · m, with Kf(water) = 1.86 °C·kg/mol and m the molality of the solute. The unknowns are molecular
+       solids that do not ionise (i = 1), so no van't Hoff factor is needed and none is hidden.
+     * m = (grams of solute ÷ molar mass) ÷ kilograms of water.
+     * A cooling liquid supercools a little below its freezing point, then warms back to it when the first crystals
+       form. Pure water then sits on a flat plateau. A solution's plateau slopes gently down, because the water that
+       freezes out leaves the remaining solution more concentrated; the freezing point of the ORIGINAL solution is
+       the temperature right after the recovery, which is what the student is told to read.
+     * The thermometer has a small fixed offset (it reads pure water's freezing point as slightly off 0.00 °C). That
+       is why the procedure measures pure water first and uses the DIFFERENCE: the offset cancels. A student who
+       assumes 0.00 °C instead of measuring it carries the offset into the answer, as at a real bench.
+
+   Molar masses (g/mol) from standard atomic weights: urea CH4N2O 60.06, erythritol C4H10O4 122.12,
+   glucose C6H12O6 180.16, sucrose C12H22O11 342.30. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VF_KF = 1.86;   // °C·kg/mol, water
+  const VF_UNK = { urea: { name: "Urea", M: 60.06 }, erythritol: { name: "Erythritol", M: 122.12 }, glucose: { name: "Glucose", M: 180.16 }, sucrose: { name: "Sucrose", M: 342.30 } };
+
+  /* One student's experiment. The solute mass is chosen so the depression is between about 1.6 and 2.6 °C whatever
+     the unknown is: large enough to read on a 0.01 °C thermometer, small enough to stay a dilute solution. */
+  function vfSetup(seed, opts) {
+    const r = rngOf("fpd|" + seed), list = (opts && opts.unknowns && opts.unknowns.length ? opts.unknowns : Object.keys(VF_UNK)).filter(k => VF_UNK[k]);
+    const unk = list[Math.floor(r() * list.length)] || "glucose", M = VF_UNK[unk].M;
+    const water = rnd(24.6 + 0.8 * r(), 4);                  // g of water delivered by the 25 mL pipette (about 25 g)
+    const dT = 1.6 + 1.0 * r(), solute = rnd(dT / VF_KF * (water / 1000) * M, 4);   // g of unknown in the weighing boat
+    const tube = rnd(31.5 + 3.0 * r(), 4);                   // g, empty test tube with stopper and stirrer
+    const offset = rnd((r() - 0.5) * 0.30, 2);               // °C, thermometer offset, the same all experiment
+    const bath = rnd(-9.0 - 2.0 * r(), 1), room = rnd(20.5 + 2.0 * r(), 1);
+    return { seed, unk, M, water, solute, tube, offset, bath, room };
+  }
+  /* True freezing point (°C) of `soluteG` grams of the unknown in `waterG` grams of water; 0 for pure water. */
+  function vfPoint(S, soluteG, waterG) { return soluteG > 0 && waterG > 0 ? -VF_KF * (soluteG / S.M) / (waterG / 1000) : 0; }
+  /* The temperature of the liquid `t` seconds after it went into the ice–salt bath, starting at T0.
+     Returns the true temperature and the stage, without the thermometer offset or reading noise. */
+  const VF_TAU = 14, VF_SUPER = 0.7, VF_REC = 3, VF_SLOPE = 0.0025;
+  function vfCurve(S, soluteG, waterG, T0, t) {
+    const Tf = vfPoint(S, soluteG, waterG), low = Tf - VF_SUPER;
+    if (t <= 0) return { T: T0, stage: "liquid", Tf };
+    const cool = S.bath + (T0 - S.bath) * Math.exp(-t / VF_TAU);
+    if (T0 <= low) return { T: Tf, stage: "freezing", Tf, tFreeze: 0 };
+    const tLow = -VF_TAU * Math.log((low - S.bath) / (T0 - S.bath));          // when it reaches the bottom of the supercooling dip
+    if (t < tLow) return { T: cool, stage: cool < Tf ? "supercooled" : "liquid", Tf, tFreeze: tLow + VF_REC };
+    if (t < tLow + VF_REC) return { T: low + (Tf - low) * (t - tLow) / VF_REC, stage: "recovering", Tf, tFreeze: tLow + VF_REC };
+    const after = t - tLow - VF_REC;                                           // on the plateau
+    return { T: Tf - (soluteG > 0 ? Math.min(0.6, VF_SLOPE * after) : 0), stage: "freezing", Tf, tFreeze: tLow + VF_REC };
+  }
+  /* What the thermometer shows: the true temperature, the instrument's fixed offset, and ±0.01 °C of flicker. */
+  function vfRead(S, T, n) { return rnd(T + S.offset + (rngOf("fpdr|" + S.seed + "|" + n)() - 0.5) * 0.02, 2); }
+  /* Grading: the student's molar mass must follow from the student's OWN data. Accuracy against the true molar
+     mass, and the identification, are reported separately and never decide whether the calculation is right. */
+  function vfGrade(S, d) {   // d: { mw (g water), mu (g unknown), t0 (°C pure water), ts (°C solution), answer (g/mol), id }
+    if (!(d.mw > 0 && d.mu > 0) || !isFinite(d.t0) || !isFinite(d.ts) || !(d.t0 > d.ts)) return { ok: false, reason: "Record the mass of water, the mass of unknown and both freezing points first (the solution must freeze below the pure water)." };
+    const dT = d.t0 - d.ts, own = VF_KF * d.mu * 1000 / (d.mw * dT), err = Math.abs(d.answer - own) / own;
+    const near = Object.keys(VF_UNK).sort((a, b) => Math.abs(VF_UNK[a].M - own) - Math.abs(VF_UNK[b].M - own))[0];
+    return { ok: err <= 0.02, own: rnd(own, 1), dT: rnd(dT, 2), nearest: near, idOk: d.id === S.unk, accuracy: rnd(Math.abs(own - S.M) / S.M, 4),
+      reason: err <= 0.02 ? "Your molar mass follows from your own data (ΔTf = Kf × molality)." : "Your answer doesn't follow from your own data (expected about " + own.toFixed(1) + " g/mol from your readings)." };
+  }
+  const API = { VF_KF, VF_UNK, vfSetup, vfPoint, vfCurve, vfRead, vfGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -944,7 +1011,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3004,6 +3071,152 @@ function drawTable() {
   tb.innerHTML = st.rec.map(r => "<tr><td>" + r.t + "</td><td>" + r.a.toFixed(3) + "</td><td>" + Math.log(r.a).toFixed(3) + "</td></tr>").join("") ||
     '<tr><td colspan="3" style="color:#9ab">No readings yet.</td></tr>';
 }
+};
+
+// ---------- Experiment 17: molar mass by freezing-point depression (shared/vlfpd.js, gated by tools/verify_vlfpd.js; used unchanged here:
+// this file is the bench, not the science). Water as the solvent, an unknown molecular solid, an ice–salt bath and a 0.01 °C thermometer.
+// The student measures pure water's freezing point first and uses the difference, which is what cancels the thermometer's offset.
+EXPS.fpd = function () {
+const CFG0 = { title: "Molar Mass by Freezing-Point Depression", guide: "guided", unknowns: "urea,erythritol,glucose,sucrose", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_fpd") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|fpd", S = vfSetup(SEED, { unknowns: String(CFG.unknowns).split(",").map(x => x.trim()).filter(Boolean) });
+const st = { where: "rack", pan: "empty", water: false, solute: false, weighed: false, T: S.room, T0: S.room, since: performance.now(), n: 0, disp: "0.0000", trace: [], lastStage: "liquid",
+             rec: { tube: "", tubeW: "", unk: "", t0: "", ts: "" } };
+const STEPS0 = [
+  ["tube", "Weigh the empty, dry test tube with its stopper and stirrer, and record the mass."],
+  ["water", "Pipette 25 mL of distilled water into the tube, weigh it again and record the mass."],
+  ["f0", "Cool the water in the ice–salt bath while stirring. After the temperature dips and comes back up, record the freezing point of pure water."],
+  ["unk", "Weigh the unknown solid in the tared weighing boat and record its mass."],
+  ["mix", "Warm the tube until the ice has melted, add all of the unknown and stir until it dissolves."],
+  ["fs", "Cool the solution in the ice–salt bath while stirring. Record the temperature right after it comes back up from the dip."],
+  ["calc", "Calculate ΔTf, the molality and the molar mass of the unknown."]];
+const LBL = { tube: "Empty tube (g)", tubeW: "Tube + water (g)", unk: "Unknown solid (g)", t0: "Freezing point, pure water (°C)", ts: "Freezing point, solution (°C)" };
+// ---------- bench
+const bal = makeBalance(-.42, -.12, "balance");
+const rack = new THREE.Group(); rack.position.set(.02, TOP, -.10); scene.add(rack); rack.name = "rack";
+box(.12, .012, .06, M.plastic, 0, .006, 0, rack); box(.12, .008, .06, M.plastic, 0, .075, 0, rack); box(.008, .075, .06, M.plastic, -.056, .0375, 0, rack); box(.008, .075, .06, M.plastic, .056, .0375, 0, rack);
+const tube = new THREE.Group(); scene.add(tube); tube.name = "tube";
+const TP = [[0, 0], [.009, .002], [.0125, .010], [.0125, .15], [.014, .152]], tg = lathe(TP, M.glass); tg.castShadow = false; tube.add(tg);
+const liq = cyl(.0115, .0115, .055, liqMat(0xdff0ff, .55), 0, .034, 0, tube, 24); liq.visible = false; liq.renderOrder = 1; tg.renderOrder = 2;
+const slush = cyl(.0118, .0118, .05, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .0, roughness: .9 }), 0, .034, 0, tube, 24); slush.visible = false;
+cyl(.013, .011, .012, M.dark, 0, .156, 0, tube); cyl(.0012, .0012, .19, M.steel, .004, .10, 0, tube); cyl(.002, .002, .17, M.plastic, -.004, .11, 0, tube);
+const meter = new THREE.Group(); meter.position.set(.02, TOP, .06); scene.add(meter); meter.name = "meter";
+box(.09, .02, .05, M.dark, 0, .01, 0, meter); const md = display(.075, .026, meter, 0, .0205, 0, -Math.PI / 2);
+const bath = new THREE.Group(); bath.position.set(.30, TOP, -.12); scene.add(bath); bath.name = "bath";
+{ const BP = [[0, 0], [.065, 0], [.066, .002], [.066, .13], [.07, .135]], bm = lathe(BP, M.glass); bm.castShadow = false; bath.add(bm);
+  const lq = new THREE.Mesh(liquidIn(BP, 1100, .002).g, liqMat(0xd8f0ff, .5)); lq.renderOrder = 1; bm.renderOrder = 2; bath.add(lq);
+  for (let i = 0; i < 12; i++) { const r = vlRng("fpdice|" + i); box(.018, .018, .018, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: .6, roughness: .2, transparent: true, opacity: .8 }), (r() - .5) * .085, .085 + r() * .02, (r() - .5) * .085, bath); }
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.1, .022), new THREE.MeshBasicMaterial({ map: label([["Ice + rock salt", 50, true]], .1, .022, "#fff") })); lbl.position.set(0, .04, .0705); bath.add(lbl);
+  bath.userData.d = display(.05, .018, bath, 0, .15, 0, 0); }
+const warm = new THREE.Group(); warm.position.set(-.20, TOP, .03); scene.add(warm); warm.name = "warm";
+{ const BP = [[0, 0], [.045, 0], [.046, .002], [.046, .10], [.05, .104]], bm = lathe(BP, M.glass); bm.castShadow = false; warm.add(bm);
+  const lq = new THREE.Mesh(liquidIn(BP, 420, .002).g, liqMat(0xf2e6d8, .45)); lq.renderOrder = 1; bm.renderOrder = 2; warm.add(lq);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.075, .02), new THREE.MeshBasicMaterial({ map: label([["Warm water", 50, true]], .075, .02, "#fff") })); lbl.position.set(0, .035, .0505); warm.add(lbl); }
+const wat = new THREE.Group(); wat.position.set(-.18, TOP, -.26); scene.add(wat); wat.name = "water";
+cyl(.03, .03, .11, M.plastic, 0, .055, 0, wat); cyl(.012, .012, .02, M.blueCap, 0, .12, 0, wat);
+{ const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.055, .03), new THREE.MeshBasicMaterial({ map: label([["Distilled", 60, true], ["water", 60, true]], .055, .03, "#fff") })); lbl.position.set(0, .06, .0305); wat.add(lbl); }
+const unk = new THREE.Group(); unk.position.set(.52, TOP, .02); scene.add(unk); unk.name = "unknown";
+cyl(.028, .028, .07, M.amber, 0, .035, 0, unk); cyl(.02, .02, .014, M.dark, 0, .077, 0, unk);
+{ const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.05, .03), new THREE.MeshBasicMaterial({ map: label([["Unknown", 62, true], ["solid", 62, true]], .05, .03, "#fff") })); lbl.position.set(0, .035, .0285); unk.add(lbl); }
+const boat = box(.045, .008, .045, M.white, bal.g.position.x, bal.panY + .004, bal.g.position.z - .02); boat.visible = false;
+const heap = cyl(.0, .012, .008, M.white, 0, .008, 0, boat); heap.visible = false;
+// ---------- state
+function solG() { return st.solute ? S.solute : 0; }
+function curve() { return vfCurve(S, solG(), S.water, st.T0, (performance.now() - st.since) / 1000); }
+function liqT() {   // the liquid's temperature now: the freezing curve in the bath, an exponential approach to the surroundings elsewhere
+  if (!st.water) return S.room;
+  if (st.where === "bath") return curve().T;
+  const target = st.where === "warm" ? 40 : S.room, tau = st.where === "warm" ? 5 : 30;
+  return target + (st.T0 - target) * Math.exp(-(performance.now() - st.since) / 1000 / tau); }
+function stage() { return st.water && st.where === "bath" ? curve().stage : "liquid"; }
+function tubePos() { if (st.where === "pan") return new THREE.Vector3(bal.g.position.x, bal.panY, bal.g.position.z - .02);
+  if (st.where === "bath") return new THREE.Vector3(bath.position.x, TOP + .03, bath.position.z); if (st.where === "warm") return new THREE.Vector3(warm.position.x, TOP + .02, warm.position.z);
+  return new THREE.Vector3(rack.position.x, TOP + .012, rack.position.z); }
+function place() { tube.position.copy(tubePos()); liq.visible = st.water; const sg = stage(), icy = sg === "freezing" || sg === "recovering"; slush.visible = st.water && icy; slush.material.opacity = icy ? .55 : 0;
+  liq.material.color.set(st.solute ? 0xe9f1f4 : 0xdff0ff); boat.visible = st.pan === "boat"; heap.visible = st.pan === "boat"; }
+function panTrue() { return st.pan === "tube" ? S.tube + (st.water ? S.water : 0) + solG() : st.pan === "boat" ? S.solute : 0; }
+function showBal() { st.disp = vpBalance(panTrue(), SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); }
+function shown() { return vfRead(S, liqT(), Math.floor(performance.now() / 700)); }
+// ---------- actions
+function moveTube(w) { if (!PPE.on) return need(); if (w === st.where) return toast("The tube is already there.");
+  if (w === "pan" && st.pan === "boat") return toast("Take the weighing boat off the balance first.", "bad");
+  handTo(handR, wp(w === "pan" ? bal.g : w === "bath" ? bath : w === "warm" ? warm : rack, .14), { dur: .5, hold: .5, done: () => {
+    st.T0 = liqT(); st.since = performance.now(); if (st.where === "pan") st.pan = "empty"; st.where = w; if (w === "pan") st.pan = "tube"; if (w === "bath") st.trace = [];
+    place(); showBal();
+    log(w === "pan" ? "Put the test tube on the balance pan (in a beaker so it stands)." : w === "bath" ? "Put the test tube in the ice–salt bath and began stirring." : w === "warm" ? "Stood the tube in warm water to melt the ice." : "Put the test tube back in the rack.");
+    if (w === "bath" && st.water) toast("Keep stirring and watch the thermometer: it dips, then comes back up as ice forms."); } }); }
+function addWater() { if (!PPE.on) return need(); if (st.water) return toast("The tube already holds the water.", "bad"); if (st.where !== "rack") return toast("Put the tube in the rack to fill it.", "bad");
+  handTo(handL, wp(tube, .15), { dur: .45, hold: .6, done: () => { st.water = true; st.T0 = S.room; st.since = performance.now(); place(); log("Pipetted 25 mL of distilled water into the test tube."); } }); }
+function weighUnk() { if (!PPE.on) return need(); if (st.solute) return toast("The unknown is already in the tube.", "bad"); if (st.pan === "tube") return toast("Take the test tube off the balance first.", "bad");
+  handTo(handL, wp(bal.g, .1), { dur: .45, hold: .6, done: () => { st.pan = "boat"; st.weighed = true; place(); showBal(); log("Tared a weighing boat on the balance and scooped the unknown solid into it."); focus("balance"); } }); }
+function addUnk() { if (!PPE.on) return need(); if (st.solute) return toast("The unknown is already in the tube.", "bad"); if (!st.weighed || st.pan !== "boat") return toast("Weigh the unknown in the weighing boat first.", "bad");
+  if (!st.water) return toast("Add the water to the tube first.", "bad"); if (st.where !== "rack") return toast("Put the tube in the rack to add the solid.", "bad");
+  if (liqT() < 5) return toast("There is still ice in the tube. Warm it until the thermometer is above 5 °C, so the solid can dissolve.", "bad");
+  handTo(handL, wp(tube, .15), { dur: .5, hold: .7, done: () => { st.solute = true; st.pan = "empty"; st.T0 = liqT(); st.since = performance.now(); place(); showBal(); mark("mix");
+    log("Poured all of the weighed unknown into the tube and stirred until it dissolved. The solution is clear and colourless."); } }); }
+function readBal() { const k = st.pan === "boat" ? "unk" : st.water ? "tubeW" : "tube";
+  openReading({ title: "Read the balance", note: "Analytical balance, 0.0001 g. This reading goes in: " + LBL[k] + ".", label: "Mass (g)", example: "33.4172", dec: 4, decMsg: "Record four decimal places (e.g. 33.4172).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.pan === "tube" ? "Test tube on the pan" + (st.solute ? " (with the solution)" : st.water ? " (with water)" : " (empty)") : st.pan === "boat" ? "Tared weighing boat with the unknown" : "Pan empty"),
+    record: v => { st.rec[k] = v.toFixed(4); if (st.pan === "tube" && !st.solute) mark(k === "tube" ? "tube" : "water"); if (st.pan === "boat") mark("unk");
+      log("Recorded " + LBL[k] + ": " + v.toFixed(4) + " g (student reading)" + (st.pan === "empty" ? " — note: nothing is on the pan" : st.pan === "tube" && st.solute ? " — note: the unknown is already in the tube" : "") + "."); drawTable(); } }); }
+function readT() { const k = st.solute ? "ts" : "t0";
+  openReading({ title: "Read the thermometer", note: "Digital thermometer in the tube, 0.01 °C. This reading goes in: " + LBL[k] + ".", label: "Temperature (°C)", example: "-1.87", dec: 2, decMsg: "Record two decimal places (e.g. -1.87).",
+    draw: c => { const sg = stage(); drawDigital(c, shown().toFixed(2) + " °C", "Thermometer in the tube", !st.water ? "The tube is empty" : sg === "freezing" || sg === "recovering" ? "Ice crystals are forming" : st.where === "bath" ? "Clear liquid, cooling" : "Clear liquid"); },
+    extra: [["Refresh", () => {}]],
+    record: v => { const sg = stage(); st.rec[k] = v.toFixed(2); const icy = sg === "freezing" || sg === "recovering";
+      if (icy && st.water) mark(k === "t0" ? "f0" : "fs"); else toast("Recorded. Note: no ice has formed yet, so this is not a freezing point.");
+      log("Recorded " + LBL[k] + ": " + v.toFixed(2) + " °C (student reading)" + (icy ? "" : " — note: read before ice formed") + "."); drawTable(); } }); }
+function reset() { if (!PPE.on) return need(); Object.assign(st, { where: "rack", pan: "empty", water: false, solute: false, weighed: false, T0: S.room, since: performance.now(), trace: [] }); st.rec = { tube: "", tubeW: "", unk: "", t0: "", ts: "" };
+  unmark("tube", "water", "f0", "unk", "mix", "fs", "calc"); place(); showBal(); drawTable(); drawPlot(); log("Emptied and dried the tube to start again."); }
+// ---------- data, cooling curve, calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function drawPlot() { const c = $("#cplot"); if (!c) return; const gg = c.getContext("2d"), W = c.width, H = c.height; gg.fillStyle = "#0f2b45"; gg.fillRect(0, 0, W, H); gg.strokeStyle = "#2b5578"; gg.strokeRect(46, 10, W - 56, H - 38);
+  gg.fillStyle = "#a9c3d6"; gg.font = "12px Inter, Arial"; gg.fillText("Thermometer (°C) against time in the bath, this cooling", 50, H - 8); const P = st.trace; if (P.length < 2) { gg.fillText("Put the tube in the ice–salt bath to see its cooling curve.", 60, 40); return; }
+  const t1 = Math.max(30, P[P.length - 1][0]), hi = Math.max(...P.map(p => p[1])) + 1, lo = Math.min(-4, Math.min(...P.map(p => p[1])) - 1), X = t => 46 + (W - 56) * t / t1, Y = v => 10 + (H - 38) * (hi - v) / (hi - lo);
+  gg.strokeStyle = "#2b5578"; gg.beginPath(); gg.moveTo(46, Y(0)); gg.lineTo(W - 10, Y(0)); gg.stroke(); gg.fillText("0 °C", 50, Y(0) - 3);
+  gg.strokeStyle = "#ffb547"; gg.lineWidth = 2; gg.beginPath(); P.forEach((p, i) => i ? gg.lineTo(X(p[0]), Y(p[1])) : gg.moveTo(X(p[0]), Y(p[1]))); gg.stroke(); gg.lineWidth = 1; }
+function own() { const r = st.rec; return { mw: Number(r.tubeW) - Number(r.tube), mu: Number(r.unk), t0: r.t0 === "" ? NaN : Number(r.t0), ts: r.ts === "" ? NaN : Number(r.ts) }; }
+function check() { const d = own(), gr = vfGrade(S, Object.assign(d, { answer: Number(num($("#ans").value)), id: $("#idsel").value }));
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason + " ΔTf = " + gr.dT.toFixed(2) + " °C. Closest substance on the list to your value: " + VF_UNK[gr.nearest].name + ". " + ($("#idsel").value ? (gr.idOk ? "Your identification is correct. " : "Your identification does not match the unknown you were given. ") : "") + "Compared with the true molar mass, your value is off by " + (gr.accuracy * 100).toFixed(1) + "% — graded separately from your calculation." : "❌ " + gr.reason;
+  if (gr.ok) mark("calc"); }
+place(); showBal();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, liqT, stage, shown },
+  FOCI: { bench: { p: [-.02, 1.47, .95], t: [-.02, .97, -.05] }, balance: { p: [-.38, 1.28, .4], t: [-.42, 1.0, -.12] }, bath: { p: [.28, 1.3, .42], t: [.3, 1.03, -.12] }, tube: { p: [.04, 1.2, .3], t: [.02, 1.05, -.1] } },
+  ACTIONS: {
+    balance: () => [["Read the display", readBal], [st.where === "pan" ? "Take the test tube off" : "Put the test tube on", () => moveTube(st.where === "pan" ? "rack" : "pan")], ["Look closely", () => focus("balance")]],
+    tube: () => [["Read the thermometer", readT], ["Put it in the ice–salt bath and stir", () => moveTube("bath")], ["Stand it in warm water", () => moveTube("warm")], ["Put it in the rack", () => moveTube("rack")], ["Put it on the balance", () => moveTube("pan")], ["Empty and start again", reset], ["Look closely", () => focus("tube")]],
+    meter: () => [["Read the thermometer", readT]],
+    water: () => [["Pipette 25 mL into the test tube", addWater]],
+    unknown: () => [["Weigh it in a tared weighing boat", weighUnk], ["Add the weighed solid to the test tube", addUnk]],
+    bath: () => [["Put the test tube in and stir", () => moveTube("bath")], ["Look closely", () => focus("bath")], ["Information", () => info("Ice with rock salt is colder than ice alone, about −10 °C, so water and dilute solutions freeze in it.")]],
+    warm: () => [["Stand the test tube in it", () => moveTube("warm")]],
+    rack: () => [["Put the test tube here", () => moveTube("rack")]],
+    waste: () => [["Information", () => info("The unknowns are harmless organic solids in water: pour the solution down the drain with plenty of water, and return unused solid to your instructor.")]],
+  },
+  NAMES: { balance: "Analytical balance", tube: "Test tube with stirrer and thermometer", meter: "Digital thermometer", water: "Distilled water and 25 mL pipette", unknown: "Unknown solid", bath: "Ice–salt bath", warm: "Warm water", rack: "Test-tube rack", waste: "Bench" },
+  PICK: { balance: bal.g, tube, meter, water: wat, unknown: unk, bath, warm, rack },
+  NEXT: { tube: "balance", water: "water", f0: "tube", unk: "unknown", mix: "unknown", fs: "tube" },
+  ORDER: ["balance", "tube", "meter", "water", "unknown", "bath", "warm", "rack"],
+  WORDS: { tube: "test tube stirrer thermometer freezing point solution", meter: "thermometer temperature", water: "distilled water pipette solvent", unknown: "unknown solid solute weighing boat", bath: "ice salt bath cooling freezing", warm: "warm water melt", balance: "balance mass weigh" },
+  SEARCH_HINT: "test tube, ice bath",
+  sub(k) { if (k === "tube") return (st.water ? (st.solute ? "Holds the solution. " : "Holds water. ") : "Empty and dry. ") + ({ rack: "In the rack.", pan: "On the balance.", bath: "In the ice–salt bath.", warm: "In warm water." })[st.where] + " Read it yourself."; return ""; },
+  FIELDS: [{ id: "unknowns", label: "Unknowns to deal from (urea, erythritol, glucose, sucrose)", type: "text" }],
+  inv() { return { chem: [["water", "#dff0ff", "Distilled water", "the solvent, Kf = 1.86 °C·kg/mol"], ["unknown", "#f6f6f2", "Unknown molecular solid", "does not ionise in water"], ["bath", "#d8f0ff", "Ice and rock salt", "about −10 °C"]],
+    equip: [["balance", "#cfe6ff", "Analytical balance", "0.0001 g"], ["tube", "#cfe6ff", "Test tube, stopper, stirrer", ""], ["meter", "#cfe6ff", "Digital thermometer", "0.01 °C"], ["warm", "#cfe6ff", "Warm water", "to melt the ice"]],
+    safety: "Goggles are required. The ice–salt bath is cold enough to hurt bare skin: handle the tube by its top. Do not taste the unknown, even though the substances on the list are food-grade." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Freezing points of pure water and of your solution in the same tube with the same thermometer. Read every value yourself. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table>
+    <canvas id="cplot" width="440" height="200" style="border-radius:8px;max-width:100%" aria-label="Cooling curve: thermometer reading against time in the bath"></canvas></div>`; drawTable(); drawPlot(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">ΔTf = (freezing point of pure water) − (freezing point of the solution). Molality = ΔTf ÷ K<sub>f</sub>, with K<sub>f</sub> = 1.86 °C·kg/mol. Moles of unknown = molality × kilograms of water. Molar mass = grams of unknown ÷ moles.</p>
+    <label for="ans">Molar mass of the unknown (g/mol)</label> <input id="ans" inputmode="decimal" style="width:120px">
+    <label for="idsel" style="margin-inline-start:10px">The unknown is</label> <select id="idsel"><option value="">Choose…</option>${Object.keys(VF_UNK).map(k => `<option value="${k}">${VF_UNK[k].name} (${VF_UNK[k].M.toFixed(2)} g/mol)</option>`).join("")}</select>
+    <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { place(); md.set(st.water ? shown().toFixed(2) : "--.--", "°C"); bath.userData.d.set(S.bath.toFixed(1), "°C");
+    if (st.where === "bath" && st.water) { const t = (performance.now() - st.since) / 1000, L = st.trace[st.trace.length - 1]; if (!L || t - L[0] >= .5) { st.trace.push([t, shown()]); if (st.trace.length > 900) st.trace.shift(); if (st.trace.length % 4 === 0) drawPlot(); } } },
+};
 };
 
 const X = EXPS[EXP]();
