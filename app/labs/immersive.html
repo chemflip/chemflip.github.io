@@ -1345,6 +1345,71 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Calibration of volumetric glassware on the virtual bench (Part 151 / 173; registry gen-1) ==========
+   Water delivered by a 10 mL volumetric pipette, and by a 10 mL graduated cylinder, is weighed on an analytical
+   balance in a stoppered flask and converted to volume.
+   DETERMINISTIC, never AI. The model's facts:
+     * Density of air-free water, g/mL, tabulated every degree from 15 to 30 °C (below), interpolated linearly.
+     * A mass read in air is 0.105 % low for water against steel weights: true volume = mass × 1.00105 ÷ density.
+     * Each student's pipette really delivers between 9.97 and 10.03 mL, repeating within ±0.008 mL. Blowing out the
+       last drop of this to-deliver pipette adds 0.035 mL. The cylinder, filled to its 10 mL mark and poured out,
+       delivers 9.80-9.95 mL (a film stays behind) and repeats only within ±0.08 mL. These glassware figures are the
+       model's own.
+     * Balance 0.0001 g; thermometer 0.1 °C; one water temperature for the session. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VCB = { BUOY: 1.00105, BLOW: 0.035, NOM: 10, N: 4, RHO: { 15: 0.99910, 16: 0.99894, 17: 0.99877, 18: 0.99860, 19: 0.99841, 20: 0.99820, 21: 0.99799, 22: 0.99777, 23: 0.99754, 24: 0.99730, 25: 0.99705, 26: 0.99678, 27: 0.99652, 28: 0.99623, 29: 0.99594, 30: 0.99565 } };
+  function vcbRho(T) { const t = Math.max(15, Math.min(30, T)), a = Math.floor(t), b = Math.min(30, a + 1); return VCB.RHO[a] + (t - a) * (VCB.RHO[b] - VCB.RHO[a]); }
+  function vcbSetup(seed) { const r = rngOf("calib|" + seed); return { seed, T: rnd(19 + 7 * r(), 1), vp: rnd(9.97 + 0.06 * r(), 4), vc: rnd(9.80 + 0.15 * r(), 3) }; }
+  /* True volume of delivery n. tool: "pip" | "cyl"; blown: the last drop was blown out of the pipette. */
+  function vcbDeliver(S, tool, n, blown) { const u = rngOf("calibd|" + S.seed + "|" + tool + "|" + n)() - 0.5; return tool === "pip" ? S.vp + u * 0.016 + (blown ? VCB.BLOW : 0) : S.vc + u * 0.16; }
+  function vcbMass(S, vol) { return vol * vcbRho(S.T) / VCB.BUOY; }                                                   // what a perfect balance shows in air, g
+  function vcbStats(v) { const x = v.filter(a => isFinite(a) && a > 0), n = x.length; if (!n) return null; const mean = x.reduce((a, b) => a + b, 0) / n, ss = x.reduce((a, b) => a + (b - mean) * (b - mean), 0); return { n, mean, s: n > 1 ? Math.sqrt(ss / (n - 1)) : NaN, sp: Math.sqrt(ss / n) }; }
+  /* From the student's OWN readings. d = { T (°C), pip: [g…], cyl: [g…] }. */
+  function vcbOwn(d) { if (!isFinite(d.T)) return null; const rho = vcbRho(d.T), o = { rho }; for (const k of ["pip", "cyl"]) { const m = (d[k] || []).filter(a => isFinite(a) && a > 0); o[k] = vcbStats(m.map(a => a * VCB.BUOY / rho)); if (o[k]) o[k].mbar = m.reduce((a, b) => a + b, 0) / m.length; } return o; }
+  function vcbGrade(d, ans) { const o = vcbOwn(d); if (!o) return { ok: false, reason: "Record the temperature of the water first: the density depends on it." };
+    const parts = {}, hint = {}, need = [];
+    for (const k of ["pip", "cyl"]) { const q = o[k], name = k === "pip" ? "pipette" : "cylinder"; if (!q || q.n < VCB.N) { need.push((VCB.N - (q ? q.n : 0)) + " more " + name + " deliveries"); if (!q) continue; }
+      const m = ans[k + "m"], s = ans[k + "s"]; parts[k + "m"] = isFinite(m) && Math.abs(m - q.mean) <= 0.003;
+      if (!parts[k + "m"]) hint[k + "m"] = isFinite(m) && Math.abs(m - q.mbar) <= 0.003 ? "That is the mean MASS in grams. Convert to volume: × 1.00105 ÷ the density of water at your temperature." : isFinite(m) && Math.abs(m - q.mbar / o.rho) <= 0.003 ? "Include the buoyancy factor: volume = mass × 1.00105 ÷ density." : "";
+      if (q.n > 1) { parts[k + "s"] = isFinite(s) && Math.abs(s - q.s) <= Math.max(0.00015, 0.06 * q.s); if (!parts[k + "s"] && isFinite(s) && Math.abs(s - q.sp) <= Math.max(0.00015, 0.06 * q.sp) && q.n > 1) hint[k + "s"] = "That divides by n. A sample standard deviation divides by n − 1."; } }
+    return { ok: !need.length && ["pipm", "pips", "cylm", "cyls"].every(k => parts[k]), parts, hint, own: o, need }; }
+  const API = { VCB, vcbRho, vcbSetup, vcbDeliver, vcbMass, vcbStats, vcbOwn, vcbGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* ========== Gravimetric determination of chloride on the virtual bench (Part 151 / 173; registry gen-8) ==========
+   A weighed portion of a soluble chloride sample is dissolved, acidified, and its chloride precipitated as silver
+   chloride with 0.1000 M silver nitrate. The precipitate is coagulated by heating, filtered in a weighed sintered-glass
+   crucible, washed, dried at 110 °C to constant mass and weighed.  Ag+ + Cl- → AgCl(s), taken to be complete.
+   DETERMINISTIC, never AI. Molar masses: Cl 35.453, AgCl 143.32 g/mol (gravimetric factor 0.24737).
+   The model's own numbers for what goes wrong (explained after the check, never graded):
+     * too little silver nitrate: only the chloride that met silver is precipitated;
+     * not heated before filtering: 3 % of the precipitate is colloidal and passes through the filter;
+     * not washed: adsorbed salts add 1.5 % to the mass;
+     * drying: the wet precipitate carries 25 % water; one hour in the oven leaves 1.2 %, a second 0.08 %, a third none. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VGR = { CL: 35.453, AGCL: 143.32, AG: 0.1000, LOST: 0.03, DIRTY: 0.015, WET: [0.25, 0.012, 0.0008, 0], CONST: 0.0005 };
+  function vgrSetup(seed) { const r = rngOf("grav|" + seed); return { seed, pct: rnd(35 + 25 * r(), 2), m: rnd(0.20 + 0.10 * r(), 4), cruc: rnd(28 + 4 * r(), 4) }; }
+  function vgrNeed(S, m) { return m * S.pct / 100 / VGR.CL / VGR.AG * 1000; }                                         // mL of AgNO3 for complete precipitation
+  function vgrLeft(S, m, mL) { return Math.max(0, m * S.pct / 100 / VGR.CL - VGR.AG * mL / 1000); }                   // mol of chloride still in solution
+  /* What is in the crucible, g. c = { m (g of sample), ag (mL added), digested, washed, dries } */
+  function vgrSolid(S, c) { const agcl = Math.min(c.m * S.pct / 100 / VGR.CL, VGR.AG * c.ag / 1000) * VGR.AGCL; return agcl * (c.digested ? 1 : 1 - VGR.LOST) * (c.washed ? 1 : 1 + VGR.DIRTY) * (1 + VGR.WET[Math.min(3, c.dries)]); }
+  /* From the student's OWN readings. d = { s (sample, g), c (empty crucible, g), f (last mass of crucible + AgCl, g) } */
+  function vgrOwn(d) { if (!(d.s > 0) || !(d.c > 0) || !(d.f > d.c)) return null; const agcl = d.f - d.c, cl = agcl * VGR.CL / VGR.AGCL; return { agcl, cl, pct: 100 * cl / d.s }; }
+  function vgrGrade(d, ans) { const o = vgrOwn(d); if (!o) return { ok: false, reason: "Record the mass of the sample, of the empty crucible, and of the crucible with the dried precipitate first." };
+    const rel = (a, b, t) => isFinite(a) && Math.abs(a - b) <= t * Math.abs(b), parts = {}, hint = {};
+    parts.agcl = isFinite(ans.agcl) && Math.abs(ans.agcl - o.agcl) <= 0.00025; if (!parts.agcl && isFinite(ans.agcl) && Math.abs(ans.agcl - d.f) <= 0.00025) hint.agcl = "That is the crucible and the precipitate together. Subtract the mass of the empty crucible.";
+    parts.cl = rel(ans.cl, o.cl, 0.004); if (!parts.cl) hint.cl = rel(ans.cl, o.agcl * VGR.AGCL / VGR.CL, 0.004) ? "The factor is upside down: chlorine is only part of AgCl. Multiply by 35.453 ÷ 143.32." : rel(ans.cl, o.agcl, 0.004) ? "That is the mass of AgCl. Only 35.453 ÷ 143.32 of it is chlorine." : rel(ans.cl, o.agcl / VGR.AGCL, 0.004) ? "That is moles of AgCl. Multiply by 35.453 g/mol for the mass of chlorine." : "";
+    parts.pct = rel(ans.pct, o.pct, 0.004); if (!parts.pct) hint.pct = rel(ans.pct, 100 * o.agcl / d.s, 0.004) ? "That is the percentage of AgCl. Use the mass of chlorine, not of AgCl." : rel(ans.pct, o.pct / 100, 0.004) ? "Multiply by 100 to give a percentage." : "";
+    return { ok: parts.agcl && parts.cl && parts.pct, parts, hint, own: o }; }
+  const API = { VGR, vgrSetup, vgrNeed, vgrLeft, vgrSolid, vgrOwn, vgrGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1880,7 +1945,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -6272,6 +6337,197 @@ return {
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${three("ansEta", "Viscosity", "mPa·s")}<span><label for="ansRad">Radius of the capillary (mm)</label><br><input id="ansRad" inputmode="decimal" style="width:100px"></span>${three("ansGam", "Surface tension", "mN/m")}
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { if (st.run && elapsed() >= st.run.T) finish(); if (st.run) place(); td.set((st.run ? elapsed() : st.timer == null ? 0 : st.timer).toFixed(2), "s"); },
+};
+};
+
+// ---------- Experiment 41: calibration of volumetric glassware (shared/vlcalib.js, gated by tools/verify_vlcalib.js; used unchanged here:
+// this file is the bench, not the science). An analytical balance, a stoppered weighing flask, a beaker of distilled water with a
+// 0.1 °C thermometer, a 10 mL volumetric pipette and a 10 mL graduated cylinder. The student tares, delivers and reads the balance.
+EXPS.calib = function () {
+const CFG0 = { title: "Calibration of Volumetric Glassware", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_calib") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|calib", S = vcbSetup(SEED), N = VCB.N, NAME = { pip: "pipette", cyl: "graduated cylinder" };
+const st = { flask: 0, tareAt: 0, last: null, nD: { pip: 0, cyl: 0 }, nW: 0, nT: 0, disp: "0.0000", tShown: null, rec: { T: "", pip: ["", "", "", ""], cyl: ["", "", "", ""] }, blown: {} };
+const STEPS0 = [
+  ["temp", "Read and record the temperature of the distilled water."],
+  ["pip", "Pipette: tare the balance with the stoppered flask on it, deliver 10 mL from the volumetric pipette, and record the mass. Do this four times."],
+  ["cyl", "Graduated cylinder: in the same way, weigh four 10 mL portions measured with the cylinder."],
+  ["calc", "Convert each mass to a volume, then find the mean and the standard deviation for each piece of glassware."]];
+// ---------- bench
+const bal = makeBalance(-.3, -.06, "balance");
+const flask = new THREE.Group(); flask.position.set(bal.g.position.x, bal.panY + .002, bal.g.position.z - .02); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.03, 0], [.032, .003], [.012, .07], [.012, .09], [.014, .092]]; { const m = lathe(FP, M.glass); m.castShadow = false; m.renderOrder = 2; flask.add(m); cyl(.012, .01, .016, M.dark, 0, .098, 0, flask, 12); }
+const fl = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdcefff, .5)); fl.renderOrder = 1; fl.visible = false; flask.add(fl); let drawn = -1;
+const water = new THREE.Group(); water.position.set(.05, TOP, -.14); scene.add(water); water.name = "water"; { const b = cyl(.05, .05, .11, M.glass, 0, .055, 0, water, 26, true); b.castShadow = false; b.renderOrder = 2; cyl(.047, .047, .08, liqMat(0xdcefff, .45), 0, .042, 0, water, 26).castShadow = false; cyl(.003, .003, .2, M.glass, .03, .1, 0, water, 8).castShadow = false; }
+const pip = new THREE.Group(); pip.position.set(.26, TOP, -.02); scene.add(pip); pip.name = "pip"; box(.1, .012, .08, M.dark, 0, .006, 0, pip); cyl(.004, .004, .3, M.steel, -.035, .15, 0, pip); cyl(.003, .003, .3, M.glass, .01, .17, 0, pip, 8).castShadow = false; { const b = new THREE.Mesh(new THREE.SphereGeometry(.012, 12, 10), M.glass); b.scale.y = 2.2; b.position.set(.01, .19, 0); b.castShadow = false; pip.add(b); }
+const gc = makeCylinder(.44, -.04, 10, "cyl");
+// ---------- state
+function place() { fl.visible = st.flask > 0; if (st.flask > 0 && Math.abs(st.flask - drawn) > .5) { fl.geometry.dispose(); fl.geometry = liquidIn(FP, Math.min(95, st.flask), .002).g; drawn = st.flask; } }
+function showBal() { st.disp = vpBalance(60 + vcbMass(S, st.flask) - st.tareAt, SEED, ++st.nW).toFixed(4); bal.d.set(st.disp + " g"); }
+// ---------- actions
+function tare() { if (!PPE.on) return need(); st.tareAt = 60 + vcbMass(S, st.flask); st.last = null; st.disp = "0.0000"; bal.d.set("0.0000 g"); log("Tared the balance with the stoppered flask on the pan."); toast("Tared: the balance shows 0.0000 g."); }
+function deliver(tool, blown) { if (!PPE.on) return need(); if (st.last) return toast("Record this delivery and tare the balance before adding another.", "bad"); if (st.flask > 85) return toast("The flask is nearly full. Empty it first.", "bad");
+  if (tool === "cyl") gc.setV(10);
+  handTo(handR, wp(flask, .16), { dur: .5, hold: .9, done: () => { const v = vcbDeliver(S, tool, ++st.nD[tool], blown); st.flask += v; st.last = { tool, blown: !!blown }; place(); showBal(); if (tool === "cyl") gc.setV(0);
+    log(tool === "pip" ? "Filled the pipette to its mark with distilled water, wiped the outside, and let it drain into the flask with the tip against the wall" + (blown ? ", then blew out the last drop with the bulb." : "; the last drop was left in the tip.") + " Stoppered the flask." : "Filled the graduated cylinder to its 10.0 mL mark, poured it into the flask and stoppered the flask."); } }); }
+function readBal() { const l = st.last, slot = l ? st.rec[l.tool].indexOf("") : -1;
+  openReading({ title: "Read the balance", note: !l ? "Nothing has been delivered since the balance was tared." : slot < 0 ? "All four " + NAME[l.tool] + " deliveries are already in the notebook. Clear one there if you want to replace it." : "Tared before the delivery: this is the mass of the water from the " + NAME[l.tool] + ". This reading goes in: " + NAME[l.tool] + ", delivery " + (slot + 1) + ".", label: "Mass of water (g)", example: "9.9783", dec: 4, decMsg: "Record the analytical balance to 0.0001 g (e.g. 9.9783).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance, 0.0001 g", "Stoppered flask on the pan"),
+    record: l && slot >= 0 ? v => { st.rec[l.tool][slot] = v.toFixed(4); (st.blown[l.tool] = st.blown[l.tool] || [])[slot] = l.blown; st.last = null; if (st.rec[l.tool].every(x => x !== "")) mark(l.tool); log("Recorded " + NAME[l.tool] + " delivery " + (slot + 1) + ": " + v.toFixed(4) + " g (student reading)."); drawTable(); } : null }); }
+function readT() { st.tShown = vlRound(S.T + (vlRng("calibT|" + SEED + "|" + (++st.nT))() - .5) * .08, 1);
+  openReading({ title: "Read the thermometer", note: "The thermometer stands in the beaker of distilled water that is used for every delivery.", label: "Temperature (°C)", example: "22.4", dec: 1, decMsg: "Record this thermometer to 0.1 °C (e.g. 22.4).",
+    draw: c => drawDigital(c, st.tShown.toFixed(1) + " °C", "Digital thermometer, 0.1 °C", "In the distilled water"), record: v => { st.rec.T = v.toFixed(1); mark("temp"); log("Recorded the water temperature: " + v.toFixed(1) + " °C (student reading)."); drawTable(); } }); }
+function emptyFlask() { if (!PPE.on) return need(); st.flask = 0; st.last = null; st.tareAt = 60; drawn = -1; place(); st.disp = "0.0000"; bal.d.set("0.0000 g"); log("Emptied the weighing flask, dried it, stoppered it, put it back on the pan and tared."); toast("Flask emptied, dried and tared."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const t = $("#dtT"); if (t) t.value = st.rec.T;
+  tb.innerHTML = [0, 1, 2, 3].map(i => `<tr><th scope="row">Delivery ${i + 1}</th>${["pip", "cyl"].map(k => `<td><input data-k="${k}" data-i="${i}" aria-label="${NAME[k]} delivery ${i + 1} mass" value="${st.rec[k][i]}" inputmode="decimal"></td>`).join("")}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k][+e.target.dataset.i] = num(e.target.value); saved(); }); if (t) t.onchange = e => { st.rec.T = num(e.target.value); saved(); }; }
+function data() { const n = x => x === "" ? NaN : Number(x); return { T: n(st.rec.T), pip: st.rec.pip.map(n), cyl: st.rec.cyl.map(n) }; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { pipm: val("#ansPm"), pips: val("#ansPs"), cylm: val("#ansCm"), cyls: val("#ansCs") }, g = vcbGrade(data(), ans), o = g.own, out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, q, show) => { if (q) out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + " mL). " + (g.hint[k] || "")); };
+  row("pipm", "Mean volume, pipette", o.pip, o.pip && o.pip.mean.toFixed(3)); row("pips", "Standard deviation, pipette", o.pip && o.pip.n > 1, o.pip && o.pip.s.toFixed(4)); row("cylm", "Mean volume, cylinder", o.cyl, o.cyl && o.cyl.mean.toFixed(3)); row("cyls", "Standard deviation, cylinder", o.cyl && o.cyl.n > 1, o.cyl && o.cyl.s.toFixed(3));
+  if (g.need.length) out.push("• Still needed: " + g.need.join(", ") + ".");
+  if (g.ok) { out.push("Your pipette delivers " + o.pip.mean.toFixed(3) + " mL, so its correction is " + (o.pip.mean - 10 >= 0 ? "+" : "−") + Math.abs(o.pip.mean - 10).toFixed(3) + " mL on its nominal 10.00 mL; a Class A 10 mL pipette is allowed ±0.02 mL. The cylinder's deliveries scatter about " + Math.max(1, Math.round(o.cyl.s / Math.max(o.pip.s, 1e-4))) + " times as widely, and their mean is below 10 mL because a film of water stays in a cylinder that is poured out. Use the pipette when the volume matters. Density used: " + o.rho.toFixed(5) + " g/mL at " + data().T.toFixed(1) + " °C.");
+    if ((st.blown.pip || []).some((b, i) => b && st.rec.pip[i] !== "")) out.push("A pipette delivery was blown out. This pipette is made to deliver with the last drop left in the tip, so that delivery is about 0.035 mL too large and it widens your standard deviation."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place(); st.tareAt = 60; bal.d.set("0.0000 g");
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [.05, 1.55, 1.05], t: [.05, 1.05, -.05] }, balance: { p: [-.3, 1.3, .45], t: [-.3, 1.02, -.06] }, water: { p: [.06, 1.3, .4], t: [.05, 1.08, -.14] } },
+  ACTIONS: {
+    balance: () => [["Read the balance", readBal], ["Tare", tare], ["Look closely", () => focus("balance")]],
+    flask: () => [["Empty, dry and tare the flask", emptyFlask], ["Information", () => info("A stoppered weighing flask, so that water does not evaporate while it is weighed. It need not be dry inside between deliveries: the balance is tared each time.")]],
+    water: () => [["Read the thermometer", readT], ["Information", () => info("Distilled water that has stood in the room long enough to reach room temperature, with a thermometer in it.")]],
+    pip: () => [["Deliver 10 mL into the flask (leave the last drop)", () => deliver("pip", false)], ["Deliver 10 mL and blow out the last drop", () => deliver("pip", true)], ["Information", () => info("10 mL volumetric (transfer) pipette, marked TD: calibrated To Deliver its volume by free drainage, with the tip touched to the wall and the last drop left in the tip.")]],
+    cyl: () => [["Fill to the 10.0 mL mark and pour into the flask", () => deliver("cyl")], ["Information", () => info("10 mL graduated cylinder, read to 0.1 mL. It is calibrated to contain its volume; when it is poured out, a film of water stays on the glass.")]],
+    waste: () => [["Empty the flask", emptyFlask]],
+  },
+  NAMES: { balance: "Analytical balance", flask: "Stoppered weighing flask", water: "Distilled water and thermometer", pip: "10 mL volumetric pipette", cyl: "10 mL graduated cylinder", waste: "Sink" },
+  PICK: { balance: bal.g, flask, water, pip, cyl: gc.g },
+  NEXT: { temp: "water", pip: "pip", cyl: "cyl" },
+  ORDER: ["water", "balance", "flask", "pip", "cyl"],
+  WORDS: { balance: "balance weigh mass tare", flask: "weighing flask stopper", water: "distilled water thermometer temperature", pip: "pipette volumetric transfer deliver", cyl: "graduated cylinder" },
+  SEARCH_HINT: "balance, pipette, cylinder",
+  sub(k) { if (k === "balance") return st.last ? "A delivery is waiting to be recorded." : "Tared."; if (k === "flask") return st.flask > 0 ? "Holds about " + st.flask.toFixed(0) + " mL of water, stoppered." : "Empty, stoppered."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["water", "#dff0ff", "Distilled water", "at room temperature"]], equip: [["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["flask", "#cfe6ff", "Weighing flask", "stoppered"], ["pip", "#cfe6ff", "Volumetric pipette", "10 mL, TD"], ["cyl", "#cfe6ff", "Graduated cylinder", "10 mL"]],
+    safety: "Goggles are required whenever glassware is in use. Never pipette by mouth: use the bulb. A pipette is fragile at its tip; hold it near the top when fitting the bulb. Wipe up spilled water at once: wet floors and wet balances are both hazards." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Mass of water from each delivery (the balance is tared before every one). Volume = mass × 1.00105 ÷ density of water at your temperature. Read every value yourself. <span class="tag">Simulated</span></p>
+    <p style="margin:0 0 8px"><label for="dtT">Water temperature (°C)</label> <input id="dtT" inputmode="decimal" style="width:80px"></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Delivery</th><th scope="col">Pipette: mass (g)</th><th scope="col">Cylinder: mass (g)</th></tr></thead><tbody></tbody></table>
+    <p style="margin:8px 0 0;font-size:12.5px">Density of water, g/mL: ${[18, 19, 20, 21, 22, 23, 24, 25, 26, 27].map(t => t + " °C " + VCB.RHO[t].toFixed(5)).join("; ")}. Interpolate between whole degrees.</p>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Convert each mass to a volume, then for each piece of glassware find the mean and the sample standard deviation, s = √[Σ(x − mean)² ÷ (n − 1)].</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansPm">Pipette: mean volume (mL)</label><br><input id="ansPm" inputmode="decimal" style="width:110px"></span><span><label for="ansPs">Pipette: standard deviation (mL)</label><br><input id="ansPs" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansCm">Cylinder: mean volume (mL)</label><br><input id="ansCm" inputmode="decimal" style="width:110px"></span><span><label for="ansCs">Cylinder: standard deviation (mL)</label><br><input id="ansCs" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 42: gravimetric determination of chloride (shared/vlgrav.js, gated by tools/verify_vlgrav.js; used unchanged here:
+// this file is the bench, not the science). An analytical balance, a beaker on a hotplate, 0.1000 M silver nitrate, a sintered-glass
+// crucible on a filter flask, and a drying oven with a desiccator. The student decides how much to add, when to filter and when it is dry.
+EXPS.grav = function () {
+const CFG0 = { title: "Gravimetric Determination of Chloride", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_grav") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|grav", S = vgrSetup(SEED);
+const st = { on: null, bk: null, cr: { has: false, washed: false, dries: 0, c: null, hot: false }, nW: 0, disp: "0.0000", tested: null, rec: { s: "", c: "", d: ["", "", ""] } };
+const STEPS0 = [
+  ["weigh", "Weigh a portion of the sample into the beaker and record its mass. Weigh the clean, dry crucible and record its mass."],
+  ["ppt", "Dissolve the sample in water with a little nitric acid. Add silver nitrate in portions, stirring, until a drop added to the clear liquid gives no more cloudiness."],
+  ["filter", "Heat the mixture to coagulate the precipitate, then filter it through the weighed crucible and wash it."],
+  ["dry", "Dry the crucible in the oven, cool it in the desiccator and weigh it. Repeat until two successive masses agree within 0.5 mg."],
+  ["calc", "Calculate the mass of AgCl, the mass of chlorine in it, and the percentage of chloride in the sample."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.06, "balance");
+const hot = new THREE.Group(); hot.position.set(-.1, TOP, -.1); scene.add(hot); hot.name = "beaker"; box(.16, .04, .16, new THREE.MeshStandardMaterial({ color: 0x3a4650, roughness: .6 }), 0, .02, 0, hot); box(.14, .005, .14, M.steel, 0, .0425, 0, hot);
+const bk = new THREE.Group(); hot.add(bk); bk.position.y = .045; { const b = cyl(.045, .045, .09, M.glass, 0, .045, 0, bk, 26, true); b.castShadow = false; b.renderOrder = 2; }
+const bkLq = cyl(.043, .043, .05, liqMat(0xeef4f8, .45), 0, .026, 0, bk, 26); bkLq.castShadow = false; bkLq.visible = false; const bkPp = cyl(.042, .042, .006, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), 0, .004, 0, bk, 22); bkPp.visible = false; bkPp.castShadow = false;
+const fil = new THREE.Group(); fil.position.set(.14, TOP, -.06); scene.add(fil); fil.name = "cruc"; { const f = lathe([[0, 0], [.045, 0], [.047, .004], [.014, .1], [.014, .12], [.016, .122]], M.glass); f.castShadow = false; f.renderOrder = 2; fil.add(f); }
+const cru = new THREE.Group(); scene.add(cru); { const c = cyl(.018, .014, .035, M.white, 0, .0175, 0, cru, 20, true); c.castShadow = false; cyl(.0135, .0135, .003, M.steel, 0, .004, 0, cru, 16); } const crPp = cyl(.0125, .0125, .008, new THREE.MeshStandardMaterial({ color: 0xf4f4f8, roughness: .9 }), 0, .01, 0, cru, 14); crPp.visible = false; crPp.castShadow = false;
+const oven = new THREE.Group(); oven.position.set(.42, TOP, -.14); scene.add(oven); oven.name = "oven"; box(.2, .18, .16, new THREE.MeshStandardMaterial({ color: 0xcfd6db, roughness: .5 }), 0, .09, 0, oven); box(.15, .12, .006, M.dark, 0, .09, .081, oven); { const d = cyl(.06, .06, .05, M.glass, .22, .025, .02, oven, 24); d.castShadow = false; cyl(.062, .05, .03, M.glass, .22, .065, .02, oven, 24).castShadow = false; }
+const jar = bottle(-.7, -.26, "sample", [["Chloride", 42, true], ["sample U", 44, true, "#0E2841"], ["find % Cl", 32, true]], M.white, null, .08);
+const bAg = bottle(-.26, -.3, "agno3", [["Silver nitrate", 40, true], ["AgNO₃ 0.1000 M", 38, true, "#0E2841"], ["stains skin", 30, true]], M.amber, null, .16);
+// ---------- state
+function solid() { return st.bk || st.cr.c ? vgrSolid(S, st.cr.c || Object.assign({ dries: 0, washed: false }, st.bk)) : 0; }
+function crMass() { return S.cruc + (st.cr.has ? vgrSolid(S, Object.assign({}, st.cr.c, { washed: st.cr.washed, dries: st.cr.dries })) : 0); }
+function place() { const b = st.bk; bkLq.visible = !!(b && b.dissolved); bkPp.visible = !!(b && b.ag > 0 && !b.gone); if (b && b.dissolved) { const h = .03 + .0004 * Math.min(100, b.ag); bkLq.scale.y = h / .05; bkLq.position.y = .001 + h / 2; bkLq.material.opacity = b.ag > 0 && !b.digested && !b.gone ? .8 : .45; }
+  bk.visible = st.on !== "bk"; const onB = st.on === "cr"; cru.position.set(onB ? bal.g.position.x : st.cr.hot ? oven.position.x + .22 : fil.position.x, onB ? bal.panY + .002 : st.cr.hot ? TOP + .03 : TOP + .122, onB ? bal.g.position.z - .02 : st.cr.hot ? oven.position.z + .02 : fil.position.z); crPp.visible = st.cr.has; }
+function showBal() { const v = st.on === "bk" ? st.bk.m : st.on === "cr" ? crMass() : 0; st.disp = (v ? vpBalance(v, SEED, ++st.nW) : 0).toFixed(4); bal.d.set(st.disp + " g"); }
+// ---------- actions
+function takeSample() { if (!PPE.on) return need(); if (st.bk) return toast("A portion is already in use. To start again, discard it at the waste container.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .9, done: () => { st.bk = { m: S.m, ag: 0, dissolved: false, digested: false, gone: false }; st.on = "bk"; place(); showBal(); log("Put the clean 250 mL beaker on the balance, tared it, and tipped in a portion of sample U from the weighing bottle."); focus("balance"); } }); }
+function crToBal() { if (!PPE.on) return need(); if (st.on === "bk" && st.rec.s === "") return toast("Record the mass of the sample before taking the beaker off the balance.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .8, done: () => { st.on = "cr"; st.cr.hot = false; place(); showBal(); log("Carried the crucible to the balance with tongs" + (st.cr.has ? "." : " (clean, dried to constant mass beforehand).")); focus("balance"); } }); }
+function readBal() { const what = st.on === "bk" ? "s" : st.on === "cr" ? (st.cr.has ? "d" : "c") : null, slot = what === "d" ? st.rec.d.indexOf("") : 0, wet = what === "d" && st.cr.dries === 0;
+  openReading({ title: "Read the balance", note: !what ? "The pan is empty." : what === "s" ? "Beaker tared before the sample went in: this is the mass of the sample." : what === "c" ? "The empty crucible. This reading goes in: empty crucible." : wet ? "The precipitate is still wet from filtering. A wet crucible is never weighed for the result: dry it first." : slot < 0 ? "Three weighings are already in the notebook. Clear one there to record another." : "Crucible with the precipitate, after drying number " + st.cr.dries + ". This reading goes in: weighing " + (slot + 1) + ".", label: "Mass (g)", example: "30.5053", dec: 4, decMsg: "Record the analytical balance to 0.0001 g (e.g. 30.5053).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance, 0.0001 g", what === "s" ? "Beaker with the sample" : what ? "Crucible on the pan" : "Pan empty"),
+    record: what && !wet && slot >= 0 ? v => { const t = v.toFixed(4); if (what === "s") st.rec.s = t; else if (what === "c") st.rec.c = t; else { st.rec.d[slot] = t; const dd = st.rec.d.filter(x => x !== "").map(Number); if (dd.length > 1 && Math.abs(dd[dd.length - 1] - dd[dd.length - 2]) <= VGR.CONST) mark("dry"); else if (dd.length > 1) toast("Recorded. It changed by more than 0.5 mg since the last weighing, so it is not yet at constant mass."); }
+      if (st.rec.s !== "" && st.rec.c !== "") mark("weigh"); log("Recorded " + (what === "s" ? "the mass of the sample" : what === "c" ? "the mass of the empty crucible" : "weighing " + (slot + 1) + " of the crucible and precipitate") + ": " + t + " g (student reading)."); drawTable(); } : null }); }
+function dissolve() { if (!PPE.on) return need(); const b = st.bk; if (!b) return toast("Weigh a portion of the sample into the beaker first.", "bad"); if (st.rec.s === "") return toast("Record the mass of the sample first.", "bad"); if (b.dissolved) return toast("The sample is already dissolved.");
+  handTo(handL, wp(hot, .16), { dur: .5, hold: .8, done: () => { b.dissolved = true; if (st.on === "bk") st.on = null; place(); showBal(); log("Moved the beaker to the hotplate (off), dissolved the sample in about 100 mL of distilled water and added 1 mL of 6 M nitric acid. The solution is clear and colourless."); } }); }
+function addAg() { if (!PPE.on) return need(); const b = st.bk; if (!b || !b.dissolved) return toast("Dissolve the sample first.", "bad"); if (b.gone) return toast("The mixture has already been filtered.", "bad"); if (b.ag >= 100) return toast("The beaker cannot take more.", "bad");
+  handTo(handR, wp(hot, .18), { dur: .4, hold: .6, done: () => { const before = vgrLeft(S, b.m, b.ag) > 0; b.ag += 10; b.digested = false; st.tested = null; place(); log("Added 10 mL of 0.1000 M silver nitrate slowly, stirring (" + b.ag + " mL in all). " + (before ? "A white, curdy precipitate formed where it entered." : "No new precipitate formed where it entered.")); toast(before ? "White precipitate forms." : "Nothing new forms."); } }); }
+function test() { if (!PPE.on) return need(); const b = st.bk; if (!b || !b.ag || b.gone) return toast("There is nothing to test yet.", "bad");
+  handTo(handR, wp(hot, .18), { dur: .4, hold: .7, done: () => { const left = vgrLeft(S, b.m, b.ag) > 0; st.tested = !left; if (!left) mark("ppt"); log("Let the precipitate settle and added one drop of silver nitrate to the clear liquid above it: " + (left ? "it turned cloudy, so chloride is still in solution." : "it stayed clear, so precipitation is complete.")); toast(left ? "The drop makes the liquid cloudy: more silver nitrate is needed." : "The liquid stays clear: precipitation is complete."); } }); }
+function digest() { if (!PPE.on) return need(); const b = st.bk; if (!b || !b.ag || b.gone) return toast("There is no precipitate to coagulate.", "bad"); if (b.digested) return toast("The precipitate has already coagulated.");
+  handTo(handL, wp(hot, .08), { dur: .4, hold: .9, done: () => { b.digested = true; place(); log("Heated the mixture nearly to boiling for a few minutes, stirring, away from bright light. The fine precipitate gathered into curds and the liquid above it cleared. Let it cool."); toast("The precipitate has coagulated; the liquid is clear."); } }); }
+function filter() { if (!PPE.on) return need(); const b = st.bk; if (!b || !b.ag) return toast("There is no precipitate to filter.", "bad"); if (b.gone) return toast("It has already been filtered."); if (st.rec.c === "") return toast("Weigh the empty crucible and record its mass before anything is filtered into it.", "bad"); if (st.on === "cr") return toast("The crucible is on the balance. Put it on the filter flask first.", "bad");
+  handTo(handL, wp(fil, .2), { dur: .6, hold: 1, done: () => { st.cr.c = { m: b.m, ag: b.ag, digested: b.digested }; st.cr.has = true; b.gone = true; place(); mark("filter"); log("Poured the mixture through the crucible under gentle suction, moving all of the precipitate across with a rubber policeman and small portions of wash liquid." + (b.digested ? "" : " The filtrate ran through slightly cloudy.")); toast(b.digested ? "Filtered: the filtrate is clear." : "Filtered, but the filtrate is slightly cloudy."); } }); }
+function washPp() { if (!PPE.on) return need(); if (!st.cr.has) return toast("There is no precipitate in the crucible.", "bad"); if (st.cr.dries > 0) return toast("The precipitate has already been dried. Washing is done before drying.", "bad"); if (st.cr.washed) return toast("The precipitate is already washed.");
+  handTo(handR, wp(fil, .2), { dur: .5, hold: .9, done: () => { st.cr.washed = true; log("Washed the precipitate with several small portions of very dilute nitric acid until the washings gave no cloudiness with a drop of hydrochloric acid."); toast("Washed free of excess silver nitrate."); } }); }
+function toFilter() { if (!PPE.on) return need(); if (st.on !== "cr" && !st.cr.hot) return toast("The crucible is already on the filter flask."); handTo(handR, wp(fil, .2), { dur: .5, hold: .6, done: () => { st.on = null; st.cr.hot = false; place(); showBal(); log("Seated the crucible in its adapter on the filter flask."); } }); }
+function dry() { if (!PPE.on) return need(); if (!st.cr.has) return toast("There is no precipitate to dry.", "bad");
+  handTo(handR, wp(oven, .2), { dur: .6, hold: 1, done: () => { st.cr.dries++; st.cr.hot = true; if (st.on === "cr") st.on = null; place(); showBal(); log("Dried the crucible in the oven at 110 °C for one hour (drying number " + st.cr.dries + "), then let it cool to room temperature in the desiccator."); toast("Dried and cooled in the desiccator. Weigh it."); } }); }
+function reset() { if (!PPE.on) return need(); if (!st.bk) return toast("There is nothing to discard."); st.bk = null; st.on = null; st.cr = { has: false, washed: false, dries: 0, c: null, hot: false }; st.tested = null; st.rec = { s: "", c: "", d: ["", "", ""] }; place(); showBal(); drawTable(); log("Discarded this portion into the silver waste, cleaned the beaker and the crucible, dried the crucible to constant mass, and cleared the notebook table to start again with a fresh portion."); toast("Everything is clean. Start with a fresh portion."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const cell = (k, i, lab) => `<td><input data-k="${k}" data-i="${i}" aria-label="${lab}" value="${i < 0 ? st.rec[k] : st.rec[k][i]}" inputmode="decimal"></td>`;
+  tb.innerHTML = `<tr><th scope="row">Sample</th>${cell("s", -1, "Sample mass")}</tr><tr><th scope="row">Empty crucible</th>${cell("c", -1, "Empty crucible mass")}</tr>` + [0, 1, 2].map(i => `<tr><th scope="row">Crucible + AgCl, weighing ${i + 1}</th>${cell("d", i, "Weighing " + (i + 1))}</tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { const k = e.target.dataset.k, j = +e.target.dataset.i; if (j < 0) st.rec[k] = num(e.target.value); else st.rec[k][j] = num(e.target.value); saved(); }); }
+function data() { const n = x => x === "" ? NaN : Number(x), dd = st.rec.d.filter(x => x !== "").map(Number); return { s: n(st.rec.s), c: n(st.rec.c), f: dd.length ? dd[dd.length - 1] : NaN, dd }; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, ans = { agcl: val("#ansAg"), cl: val("#ansCl"), pct: val("#ansPc") }, d = data(), g = vgrGrade(d, ans), o = g.own, out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  const row = (k, name, show) => out.push(!isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own data." : "❌ " + name + " doesn't follow from your own data (about " + show + "). " + (g.hint[k] || ""));
+  row("agcl", "Mass of AgCl", o.agcl.toFixed(4) + " g, from your last weighing"); row("cl", "Mass of chlorine", o.cl.toFixed(4) + " g"); row("pct", "Chloride in the sample", o.pct.toFixed(2) + " %");
+  if (g.ok) { const c = st.cr.c || {}, konst = d.dd.length > 1 && Math.abs(d.dd[d.dd.length - 1] - d.dd[d.dd.length - 2]) <= VGR.CONST;
+    out.push("Sample U really contains " + S.pct.toFixed(2) + " % chloride; your result is " + (o.pct >= S.pct ? "high" : "low") + " by " + Math.abs((o.pct - S.pct) / S.pct * 100).toFixed(1) + "% of that — graded separately.");
+    if (c.m && vgrLeft(S, c.m, c.ag) > 0) out.push("Too little silver nitrate was added (" + c.ag + " mL; this portion needed " + vgrNeed(S, c.m).toFixed(1) + " mL), so some chloride stayed in solution and the result is low. Test the clear liquid with a drop before filtering.");
+    if (c.m && !c.digested) out.push("The mixture was filtered without being heated first. Part of the precipitate was still colloidal and passed through the filter, so the result is low.");
+    if (st.cr.has && !st.cr.washed) out.push("The precipitate was not washed, so salts left on it were weighed as AgCl and the result is high.");
+    if (!konst) out.push("The crucible was not brought to constant mass (two successive weighings within 0.5 mg), so water may still be in the precipitate and the result may be high."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place(); showBal();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, solid },
+  FOCI: { bench: { p: [0, 1.55, 1.1], t: [0, 1.05, -.05] }, balance: { p: [-.42, 1.3, .45], t: [-.42, 1.02, -.06] }, beaker: { p: [-.08, 1.3, .4], t: [-.1, 1.08, -.1] }, cruc: { p: [.16, 1.3, .4], t: [.14, 1.1, -.06] }, oven: { p: [.45, 1.35, .5], t: [.45, 1.1, -.12] } },
+  ACTIONS: {
+    sample: () => [["Weigh a portion into the beaker (on the balance)", takeSample], ["Information", () => info("Sample U: a dry, water-soluble salt mixture. Its chloride content is what you find. It has been dried at 110 °C and kept in a desiccator.")]],
+    balance: () => [["Read the balance", readBal], ["Look closely", () => focus("balance")]],
+    beaker: () => [["Dissolve the sample (water and nitric acid)", dissolve], ["Heat nearly to boiling and stir (coagulate)", digest], ["Look closely", () => focus("beaker")]],
+    agno3: () => [["Add 10 mL slowly, stirring", addAg], ["Let it settle; add one drop to the clear liquid (test)", test], ["Information", () => info("Silver nitrate, 0.1000 M. Ag⁺ + Cl⁻ → AgCl(s). Stains skin and benches black; toxic to aquatic life: all silver waste goes to the silver waste container. Silver chloride darkens in light.")]],
+    cruc: () => [["Put the crucible on the balance", crToBal], ["Put the crucible on the filter flask", toFilter], ["Filter the mixture through the crucible", filter], ["Wash the precipitate", washPp], ["Look closely", () => focus("cruc")]],
+    waste: () => [["Discard this portion and start again (clears the table)", reset]],
+    oven: () => [["Dry the crucible 1 h at 110 °C, then cool it in the desiccator", dry], ["Information", () => info("Drying oven at 110 °C with a desiccator beside it. A crucible is cooled in the desiccator before weighing: a warm object weighs light on a balance, and a cooling one takes up moisture from the air.")]],
+  },
+  NAMES: { sample: "Chloride sample U", balance: "Analytical balance", beaker: "Beaker on the hotplate", agno3: "Silver nitrate 0.1000 M", cruc: "Sintered-glass crucible and filter flask", oven: "Drying oven and desiccator", waste: "Silver waste" },
+  PICK: { sample: jar, balance: bal.g, beaker: hot, agno3: bAg, cruc: fil, oven },
+  NEXT: { weigh: "sample", ppt: "agno3", filter: "cruc", dry: "oven" },
+  ORDER: ["sample", "balance", "beaker", "agno3", "cruc", "oven"],
+  WORDS: { sample: "chloride sample unknown", balance: "balance weigh mass", beaker: "beaker hotplate dissolve heat coagulate digest", agno3: "silver nitrate agno3 precipitate", cruc: "crucible filter wash sintered", oven: "oven dry desiccator constant mass" },
+  SEARCH_HINT: "balance, crucible, oven",
+  sub(k) { const b = st.bk; if (k === "beaker") return !b ? "Empty and clean." : st.on === "bk" ? "On the balance with the sample." : !b.dissolved ? "Holds the dry sample." : b.gone ? "Emptied into the crucible." : !b.ag ? "Clear, colourless solution." : b.digested ? "Curdy white precipitate under a clear liquid." : "Milky with fine white precipitate; " + b.ag + " mL of silver nitrate added."; if (k === "cruc") return (st.on === "cr" ? "On the balance. " : st.cr.hot ? "In the desiccator. " : "On the filter flask. ") + (!st.cr.has ? "Empty." : "White precipitate" + (st.cr.washed ? ", washed" : ", not washed") + (st.cr.dries ? ", dried " + st.cr.dries + " time" + (st.cr.dries > 1 ? "s." : ".") : ", wet.")); if (k === "balance") return st.on ? "In use." : "Pan empty."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["sample", "#f6f6f2", "Chloride sample U", "find % Cl"], ["agno3", "#c98a2b", "Silver nitrate 0.1000 M", "stains; silver waste"]], equip: [["balance", "#e9edf0", "Analytical balance", "0.0001 g"], ["beaker", "#cfe6ff", "Beaker and hotplate", "250 mL"], ["cruc", "#f0f0f0", "Sintered-glass crucible", "on a filter flask"], ["oven", "#cfd6db", "Oven and desiccator", "110 °C"]],
+    safety: "Goggles and gloves are required. Silver nitrate stains skin and clothing black and is harmful: wipe up spills at once. 6 M nitric acid is corrosive. The hotplate, the oven and anything that has been in them are hot: use tongs. All silver-containing waste, including filtrate and washings, goes to the <b>silver waste</b> container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Ag⁺ + Cl⁻ → AgCl(s). The result uses your last weighing of the crucible and precipitate. Constant mass: two successive weighings within 0.5 mg. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Weighing</th><th scope="col">Mass (g)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Mass of AgCl = last weighing − empty crucible. Mass of chlorine = mass of AgCl × 35.453 ÷ 143.32. Percentage = 100 × mass of chlorine ÷ mass of sample.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansAg">Mass of AgCl (g)</label><br><input id="ansAg" inputmode="decimal" style="width:110px"></span><span><label for="ansCl">Mass of chlorine (g)</label><br><input id="ansCl" inputmode="decimal" style="width:110px"></span><span><label for="ansPc">Chloride in the sample (%)</label><br><input id="ansPc" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
 };
 };
 
