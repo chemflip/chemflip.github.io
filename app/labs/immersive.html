@@ -791,6 +791,49 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== General acid–base solver for the virtual bench (Part 151 / 173; registry gen-69, gen-63, gen-70) ==========
+   One model for every lab that reads a pH: salts in water, polyprotic titrations, antacids.
+   DETERMINISTIC, never AI. A solution is a volume and the moles of its components. The pH is the root of the
+   charge balance, found by bisection; no pH is stored for any solution or any point of a titration.
+     [H+] - Kw/[H+] + (strong cations) - (strong anions) + Σ over acid systems of C · (average charge at that [H+]) = 0
+   Acid systems (pKa at 25 °C, standard tabulated values) and the charge of their fully protonated form:
+     ammonium NH4+ 9.25 (+1) · acetic acid 4.756 (0) · hydrofluoric acid 3.17 (0) · carbonic acid 6.35, 10.33 (0)
+     phosphoric acid 2.148, 7.198, 12.375 (0)
+   Assumptions, stated on the bench: 25 °C, Kw = 1.0 × 10⁻¹⁴, concentrations in place of activities, and no carbon
+   dioxide exchanged with the air (so pure water and NaCl read 7.00; a real open beaker reads a little lower). */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound, KW = 1e-14;
+  const VZ_SYS = { nh4: { pKa: [9.25], top: 1 }, ac: { pKa: [4.756], top: 0 }, hf: { pKa: [3.17], top: 0 }, co3: { pKa: [6.35, 10.33], top: 0 }, po4: { pKa: [2.148, 7.198, 12.375], top: 0 } };
+  /* What one mole of each substance puts into solution: strong ions (cat, an) and acid-system totals with the protons it brings. */
+  const VZ_SUB = {
+    NaCl: { name: "sodium chloride", f: "NaCl", cat: 1, an: 1 }, KNO3: { name: "potassium nitrate", f: "KNO₃", cat: 1, an: 1 },
+    NH4Cl: { name: "ammonium chloride", f: "NH₄Cl", an: 1, sys: { nh4: 1 } }, NaAc: { name: "sodium acetate", f: "NaCH₃COO", cat: 1, sys: { ac: 1 } },
+    NaF: { name: "sodium fluoride", f: "NaF", cat: 1, sys: { hf: 1 } }, Na2CO3: { name: "sodium carbonate", f: "Na₂CO₃", cat: 2, sys: { co3: 1 } }, NaHCO3: { name: "sodium hydrogen carbonate", f: "NaHCO₃", cat: 1, sys: { co3: 1 } },
+    HCl: { name: "hydrochloric acid", f: "HCl", an: 1 }, NaOH: { name: "sodium hydroxide", f: "NaOH", cat: 1 }, H3PO4: { name: "phosphoric acid", f: "H₃PO₄", sys: { po4: 1 } }, HAc: { name: "acetic acid", f: "CH₃COOH", sys: { ac: 1 } }, NH3: { name: "ammonia", f: "NH₃", sys: { nh4: 1 } } };
+  // A neutral weak base brings its acid system and no strong ion: the charge balance then gives [OH-] = [NH4+].
+  function vzNew() { return { V: 0, cat: 0, an: 0, sys: {} }; }
+  /* Add `mol` of a substance in `L` litres of solution to a mixture (returns a new mixture). */
+  function vzAdd(m, sub, mol, L) { const s = VZ_SUB[sub]; if (!s) return null; const o = { V: m.V + (L || 0), cat: m.cat + (s.cat || 0) * mol, an: m.an + (s.an || 0) * mol, sys: Object.assign({}, m.sys) }; for (const k in s.sys || {}) o.sys[k] = (o.sys[k] || 0) + s.sys[k] * mol; return o; }
+  function vzMix(a, b, fb) { const f = fb == null ? 1 : fb, o = { V: a.V + b.V * f, cat: a.cat + b.cat * f, an: a.an + b.an * f, sys: Object.assign({}, a.sys) }; for (const k in b.sys) o.sys[k] = (o.sys[k] || 0) + b.sys[k] * f; return o; }
+  function vzSol(sub, conc, L) { return vzAdd(vzNew(), sub, conc * L, L); }
+  /* Average charge of an acid system at [H+] = h. */
+  function charge(sys, h) { const Ka = sys.pKa.map(p => Math.pow(10, -p)); let term = 1, den = 1, num = 0; for (let i = 0; i < Ka.length; i++) { term *= Ka[i] / h; den += term; num += (i + 1) * term; } return sys.top - num / den; }
+  function vzPH(m) { if (!(m.V > 0)) return null; const f = h => { let v = h - KW / h + (m.cat - m.an) / m.V; for (const k in m.sys) v += m.sys[k] / m.V * charge(VZ_SYS[k], h); return v; };
+    let lo = -16, hi = 2; for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (f(Math.pow(10, mid)) > 0) hi = mid; else lo = mid; } return -(lo + hi) / 2; }
+  /* What a pH meter shows on the n-th reading: ±0.01 of flicker, plus the meter's own offset until it is calibrated. */
+  function vzMeter(seed, pH, n, offset) { return rnd(pH + (offset || 0) + (rngOf("phm|" + seed + "|" + n)() - 0.5) * 0.02, 2); }
+  /* The student's calculations for a salt of concentration C (mol/L) from a measured pH: Ka of the cation's acid,
+     or Kb of the anion's base, by K = x² ÷ (C - x) with x = [H+] or [OH-]. */
+  function vzKa(pH, C) { const h = Math.pow(10, -pH); return h * h / (C - h); }
+  function vzKb(pH, C) { const oh = KW / Math.pow(10, -pH); return oh * oh / (C - oh); }
+  function vzClass(pH) { return pH < 6.5 ? "acidic" : pH > 7.5 ? "basic" : "neutral"; }
+  /* A buffer of exactly the wanted pH from an acid system: the fraction of NaOH per mole of acid is found by bisection. */
+  function vzBuffer(acid, C, L, target) { let lo = 0, hi = 3; for (let i = 0; i < 60; i++) { const f = (lo + hi) / 2; if (vzPH(vzAdd(vzAdd(vzNew(), acid, C * L, L), "NaOH", C * L * f, 0)) < target) lo = f; else hi = f; } return vzAdd(vzAdd(vzNew(), acid, C * L, L), "NaOH", C * L * (lo + hi) / 2, 0); }
+  const API = { VZ_SYS, VZ_SUB, VZ_KW: KW, vzNew, vzAdd, vzMix, vzSol, vzPH, vzMeter, vzKa, vzKb, vzClass, vzBuffer };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1326,7 +1369,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4266,6 +4309,102 @@ return {
     if (Math.abs(st.A.V - flDrawn) > .05) { flLq.geometry.dispose(); flLq.geometry = liquidIn(FP, st.A.V, .002).g; flDrawn = st.A.V; } flLq.visible = st.A.V > .5; const b = blue(); flLq.material.color.set(b ? 0x14204f : 0xffffff); flLq.material.opacity = b ? .92 : .5;
     if (Math.abs(st.B.V - bkDrawn) > .05) { bkLq.geometry.dispose(); bkLq.geometry = liquidIn(BKP, st.B.V, .0015).g; bkDrawn = st.B.V; } bkLq.visible = st.B.V > .5;
     if (b && !st.told) { st.told = true; log("The mixture in flask A turned dark blue."); toast("Flask A has turned dark blue."); } },
+};
+};
+
+// ---------- Experiment 24: pH of salt solutions (hydrolysis) (shared/vlacid.js, gated by tools/verify_vlacid.js; used unchanged here: this
+// file is the bench, not the science). Seven labelled beakers of 0.100 M solutions, two calibration buffers, a pH meter and a wash bottle.
+// An electrode moved without rinsing really carries a drop of the last solution into the next beaker.
+EXPS.salt = function () {
+const CFG0 = { title: "pH of Salt Solutions: Hydrolysis", guide: "guided", unknowns: "NH4Cl,NaAc,NaF,KNO3", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_salt") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|salt", rs = vlRng("salt|" + SEED), C = 0.100, VB = 0.020, CARRY = 0.05 / 20;
+const UNK = String(CFG.unknowns).split(",").map(x => x.trim()).filter(x => VZ_SUB[x]), unk = UNK[Math.floor(rs() * UNK.length)] || "NaAc";
+const S = { unk, offset: vlRound((rs() < .5 ? -1 : 1) * (0.2 + 0.2 * rs()), 2), slope: vlRound(0.93 + 0.04 * rs(), 3) };
+const LIST = [["water", null, "Distilled water"], ["NaCl", "NaCl", "NaCl"], ["NH4Cl", "NH4Cl", "NH₄Cl"], ["NaAc", "NaAc", "NaCH₃COO"], ["Na2CO3", "Na2CO3", "Na₂CO₃"], ["NaHCO3", "NaHCO3", "NaHCO₃"], ["unk", unk, "Unknown X"]];
+const fresh = k => { const sub = LIST.find(l => l[0] === k)[1]; return sub ? vzSol(sub, C, VB) : Object.assign(vzNew(), { V: VB }); };
+const BUF = { buf7: vzBuffer("H3PO4", 0.05, 0.05, 7), buf4: vzBuffer("HAc", 0.1, 0.05, 4) };
+const st = { cal7: false, cal4: false, at: null, wet: null, wetName: "", B: {}, n: 0, rec: { ph: {}, cls: {} } }; LIST.forEach(l => { st.B[l[0]] = fresh(l[0]); st.rec.ph[l[0]] = ""; st.rec.cls[l[0]] = ""; });
+const NAME = k => k === "buf7" ? "pH 7.00 buffer" : k === "buf4" ? "pH 4.00 buffer" : LIST.find(l => l[0] === k)[2] + (k === "water" ? "" : k === "unk" ? " (0.100 M)" : " 0.100 M");
+const STEPS0 = [
+  ["cal", "Calibrate the pH meter: rinse the electrode, calibrate in the pH 7.00 buffer, rinse, then calibrate in the pH 4.00 buffer."],
+  ["meas", "Measure the pH of distilled water and of each of the five known 0.100 M salt solutions. Rinse and blot the electrode before every beaker. Record each pH."],
+  ["unk", "Measure and record the pH of your unknown salt solution."],
+  ["calc", "Classify each solution as acidic, neutral or basic, calculate Ka of NH₄⁺ and Kb of CH₃COO⁻ from your readings, and identify the unknown."]];
+// ---------- bench
+const BK = {}, BKP = [[0, 0], [.025, 0], [.026, .002], [.026, .06], [.029, .064]];
+LIST.forEach((l, i) => { const g = new THREE.Group(); g.position.set(-.5 + i * .13, TOP, -.16); scene.add(g); g.name = "bk_" + l[0]; const bm = lathe(BKP, M.glass); bm.castShadow = false; bm.renderOrder = 2; g.add(bm);
+  const lq = new THREE.Mesh(liquidIn(BKP, 20, .0015).g, liqMat(0xeef6fb, .5)); lq.renderOrder = 1; g.add(lq);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.075, .024), new THREE.MeshBasicMaterial({ map: label([[l[2], 62, true, "#0E2841"]], .075, .024, "#fff") })); lb.position.set(0, .012, .04); lb.rotation.x = -.6; g.add(lb); BK[l[0]] = g; });
+const mkBuf = (x, name, text, col) => { const g = bottle(x, .16, name, [["Buffer", 46, true], [text, 50, true, "#0E2841"]], M.blueCap, new THREE.MeshPhysicalMaterial({ color: col, transmission: .5, roughness: .15, transparent: true, opacity: .78 }), .09); return g; };
+const b7 = mkBuf(-.5, "buf7", "pH 7.00", 0xf2d94e), b4 = mkBuf(-.38, "buf4", "pH 4.00", 0xf08a8a);
+const meter = new THREE.Group(); meter.position.set(.44, TOP, .12); scene.add(meter); meter.name = "meter"; box(.13, .05, .1, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .025, 0, meter); const md = display(.1, .034, meter, 0, .0505, .01, -Math.PI / 2);
+const probe = new THREE.Group(); scene.add(probe); probe.name = "probe"; cyl(.005, .005, .13, M.glass, 0, .075, 0, probe).castShadow = false; cyl(.0065, .0065, .03, M.dark, 0, .15, 0, probe); cyl(.004, .0055, .012, new THREE.MeshStandardMaterial({ color: 0xd9e9f5 }), 0, .008, 0, probe);
+const REST = new THREE.Vector3(.3, TOP + .02, .12);
+// ---------- state
+function trueOf(k) { return vzPH(k === "buf7" || k === "buf4" ? BUF[k] : st.B[k]); }
+function shown() { if (!st.at) return null; const p = trueOf(st.at); return vzMeter(SEED, 7 + (p - 7) * (st.cal4 ? 1 : S.slope) + (st.cal7 ? 0 : S.offset), Math.floor(performance.now() / 900)); }
+function place() { if (!st.at) { probe.position.copy(REST); probe.rotation.z = .5; } else { const o = st.at === "buf7" ? b7 : st.at === "buf4" ? b4 : BK[st.at]; probe.position.set(o.position.x + .006, TOP + (st.at.startsWith("buf") ? .05 : .008), o.position.z); probe.rotation.z = 0; } }
+// ---------- actions
+function dip(k) { if (!PPE.on) return need(); if (st.at === k) return toast("The electrode is already in the " + NAME(k) + ".");
+  handTo(handR, wp(k === "buf7" ? b7 : k === "buf4" ? b4 : BK[k], .14), { dur: .45, hold: .6, done: () => { const dirty = st.wet && st.wetName !== NAME(k);
+    if (dirty && !k.startsWith("buf")) st.B[k] = vzMix(st.B[k], st.wet, CARRY);
+    st.at = k; st.wet = k.startsWith("buf") ? BUF[k] : st.B[k]; st.wetName = NAME(k); place();
+    log("Put the electrode in the " + NAME(k) + (dirty ? " straight from the " + st.prev + ", without rinsing" : "") + " and swirled gently."); st.prev = NAME(k); } }); }
+function rinse() { if (!PPE.on) return need(); handTo(handL, wp(wash, .12), { dur: .4, hold: .7, done: () => { st.at = null; st.wet = null; st.wetName = ""; place(); log("Lifted the electrode out, rinsed it with distilled water over the waste beaker and blotted it dry."); toast("Electrode rinsed and blotted."); } }); }
+function calibrate() { if (!PPE.on) return need(); if (st.at === "buf7") { st.cal7 = true; log("Calibrated the meter at pH 7.00."); toast("Calibrated at pH 7.00. Rinse, then calibrate in the pH 4.00 buffer."); }
+  else if (st.at === "buf4") { if (!st.cal7) return toast("Calibrate in the pH 7.00 buffer first.", "bad"); st.cal4 = true; log("Calibrated the meter at pH 4.00 (slope set)."); toast("Two-point calibration complete."); mark("cal"); }
+  else return toast("Put the electrode in a calibration buffer first.", "bad"); }
+function readPH() { if (!st.at) return toast("The electrode is not in a solution.", "bad"); const k = st.at, isBuf = k.startsWith("buf");
+  openReading({ title: "Read the pH meter", note: "Wait for a steady reading and record it to 0.01. " + (st.cal4 ? "" : "The meter is not fully calibrated yet. ") + (isBuf ? "Buffers are for calibration; their readings are not filed in the table." : "This reading goes in: " + NAME(k) + "."), label: "pH", example: "8.88", dec: 2, live: true, decMsg: "Record the pH to two decimal places (e.g. 8.88).",
+    draw: c => drawDigital(c, st.at ? shown().toFixed(2) : "-.--", "pH meter" + (st.cal4 ? " · calibrated" : " · not calibrated"), "Electrode in: " + NAME(k)),
+    record: v => { if (isBuf) { toast("Buffer readings are not filed."); return; } st.rec.ph[k] = v.toFixed(2); const R = st.rec.ph;
+      if (st.cal4) { if (k === "unk") mark("unk"); if (LIST.slice(0, 6).every(l => R[l[0]] !== "")) mark("meas"); } else toast("Recorded. Note: the meter was not fully calibrated, so this pH is not reliable.");
+      log("Recorded pH " + v.toFixed(2) + " for the " + NAME(k) + " (student reading)" + (st.cal4 ? "" : " — note: meter not calibrated") + "."); drawTable(); } }); }
+function renew(k) { if (!PPE.on) return need(); if (st.at === k) return toast("Take the electrode out first.", "bad"); st.B[k] = fresh(k); log("Poured the " + NAME(k) + " into waste, rinsed the beaker and refilled it with a fresh 20 mL."); toast("Fresh sample of " + NAME(k) + "."); }
+// ---------- data and calculation (from the student's own readings)
+const CLS = [["", "Choose…"], ["acidic", "Acidic"], ["neutral", "Neutral"], ["basic", "Basic"]];
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec;
+  tb.innerHTML = LIST.map(l => `<tr><th scope="row" style="text-align:left;font-weight:400">${NAME(l[0])}</th><td><input data-p="${l[0]}" aria-label="pH of ${NAME(l[0])}" value="${R.ph[l[0]]}" inputmode="decimal"></td><td><select data-c="${l[0]}" aria-label="Class of ${NAME(l[0])}">${CLS.map(([v, t]) => `<option value="${v}"${R.cls[l[0]] === v ? " selected" : ""}>${t}</option>`).join("")}</select></td></tr>`).join("");
+  tb.querySelectorAll("input,select").forEach(i => i.onchange = e => { const d = e.target.dataset; if (d.p) R.ph[d.p] = num(e.target.value); else R.cls[d.c] = e.target.value; saved(); }); }
+function sci(s) { if (String(s).trim() === "") return NaN; return Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); }
+function check() { const R = st.rec, out = []; let all = true; const nv = k => R.ph[k] === "" ? NaN : Number(R.ph[k]);
+  const wrong = LIST.filter(l => R.cls[l[0]] && R.cls[l[0]] !== vzClass(vzPH(fresh(l[0])))), unset = LIST.filter(l => !R.cls[l[0]] || R.ph[l[0]] === ""), odd = LIST.filter(l => R.cls[l[0]] && isFinite(nv(l[0])) && vzClass(nv(l[0])) !== vzClass(vzPH(fresh(l[0]))));
+  const nRight = LIST.length - wrong.length - LIST.filter(l => !R.cls[l[0]]).length; if (wrong.length || unset.length) all = false;
+  out.push((wrong.length || unset.length ? "❌ " : "✅ ") + nRight + " of " + LIST.length + " solutions are classified correctly." + (unset.length ? " Still needs a pH or a class: " + unset.map(l => NAME(l[0])).join("; ") + "." : "") + (wrong.length ? " Think again about: " + wrong.map(l => NAME(l[0])).join("; ") + "." : ""));
+  if (odd.length) out.push("Your own reading for " + odd.map(l => NAME(l[0])).join("; ") + " is not what a clean sample of that solution gives. Was the electrode rinsed before it went in? You can take a fresh sample and measure again.");
+  for (const [id, k, fn, nm, acc] of [["#ansKa", "NH4Cl", vzKa, "Ka of NH₄⁺", Math.pow(10, -9.25)], ["#ansKb", "NaAc", vzKb, "Kb of CH₃COO⁻", 1e-14 / Math.pow(10, -4.756)]]) { const a = sci($(id).value), p = nv(k);
+    if (!isFinite(p)) { all = false; out.push("• " + nm + ": record the pH of the " + NAME(k) + " first."); continue; } if (!isFinite(a)) { all = false; out.push("• " + nm + ": not entered yet."); continue; }
+    const own = fn(p, C), ok = own > 0 && Math.abs(a - own) / own <= 0.06; if (!ok) all = false;
+    out.push((ok ? "✅ " : "❌ ") + nm + (ok ? " follows from your own pH. Compared with the table value " + acc.toExponential(2) + ", yours is off by " + (Math.abs(own - acc) / acc * 100).toFixed(0) + "% — graded separately." : " doesn't follow from your own pH" + (own > 0 ? " (about " + own.toExponential(2) + " from your reading)." : " (that reading is on the wrong side of 7 for this salt).")));
+  }
+  const id = $("#idsel").value; if (!id) { all = false; out.push("• Unknown X: not identified yet."); } else out.push(id === S.unk ? "✅ Unknown X is identified correctly." : "❌ Unknown X: that salt at 0.100 M would not give the pH you should be reading. Compare with the expected behaviour of each candidate."); if (id && id !== S.unk) all = false;
+  if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const A = { meter: () => [["Read the pH", readPH], ["Calibrate at this buffer", calibrate], ["Rinse and blot the electrode", rinse], ["Look closely", () => focus("meter")]],
+  probe: () => [["Rinse and blot the electrode", rinse], ["Read the pH", readPH]], wash: () => [["Rinse and blot the electrode", rinse]],
+  buf7: () => [["Put the electrode in", () => dip("buf7")], ["Calibrate the meter here", calibrate]], buf4: () => [["Put the electrode in", () => dip("buf4")], ["Calibrate the meter here", calibrate]],
+  waste: () => [["Information", () => info("Rinse the electrode over the waste beaker. The salt solutions are dilute and go down the drain with water when you finish.")]] };
+const NAMES = { meter: "pH meter", probe: "pH electrode", buf7: "Buffer pH 7.00", buf4: "Buffer pH 4.00", waste: "Waste beaker" }, PICK = { meter, probe, buf7: b7, buf4: b4 }, WORDS = { meter: "ph meter read calibrate", probe: "electrode probe rinse", buf7: "buffer 7 calibration", buf4: "buffer 4 calibration" };
+LIST.forEach(l => { const k = l[0]; A["bk_" + k] = () => [["Put the electrode in", () => dip(k)], ["Read the pH", readPH], ["Replace with a fresh sample", () => renew(k)]]; NAMES["bk_" + k] = NAME(k); PICK["bk_" + k] = BK[k]; WORDS["bk_" + k] = "beaker " + l[2].toLowerCase() + " " + (l[1] ? VZ_SUB[l[1]].name : "water"); });
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, trueOf, shown, C },
+  FOCI: { bench: { p: [-.06, 1.5, 1.0], t: [-.06, .98, -.05] }, meter: { p: [.44, 1.25, .5], t: [.44, 1.02, .12] } },
+  ACTIONS: A, NAMES, PICK, NEXT: { cal: "buf7", meas: "bk_water", unk: "bk_unk" },
+  ORDER: ["meter", "probe", "buf7", "buf4"].concat(LIST.map(l => "bk_" + l[0])),
+  WORDS, SEARCH_HINT: "pH meter, buffer, unknown",
+  sub(k) { if (k === "meter") return (st.at ? "Shows " + shown().toFixed(2) + ". " : "Electrode out. ") + (st.cal4 ? "Calibrated at pH 7.00 and 4.00." : st.cal7 ? "Calibrated at pH 7.00 only." : "Not calibrated."); if (k === "probe") return st.at ? "In the " + NAME(st.at) + "." : st.wet ? "Out, not rinsed." : "Rinsed and blotted."; return ""; },
+  FIELDS: [{ id: "unknowns", label: "Unknowns to deal from (NH4Cl, NaAc, NaF, KNO3)", type: "text" }],
+  inv() { return { chem: LIST.map(l => ["bk_" + l[0], "#eef6fb", NAME(l[0]), l[0] === "unk" ? "one of four salts" : l[0] === "water" ? "reference" : "20 mL"]).concat([["buf7", "#f2d94e", "Buffer pH 7.00", "calibration"], ["buf4", "#f08a8a", "Buffer pH 4.00", "calibration"]]),
+    equip: [["meter", "#dfe5ea", "pH meter", "0.01 pH, two-point calibration"], ["probe", "#cfe6ff", "Glass electrode", "rinse and blot between samples"], ["waste", "#f0c419", "Waste beaker", ""]],
+    safety: "Goggles are required. Sodium carbonate solution is an irritant and sodium fluoride (a possible unknown) is toxic if swallowed: never taste a solution, and wash your hands afterwards. The glass electrode is fragile." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">All salt solutions are 0.100 M at 25 °C. This model has no carbon dioxide from the air, so clean distilled water reads 7.00. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Solution</th><th scope="col">pH</th><th scope="col">Acidic, neutral or basic</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">NH₄⁺ + H₂O ⇌ NH₃ + H₃O⁺: K<sub>a</sub> = [H₃O⁺]² ÷ (0.100 − [H₃O⁺]), with [H₃O⁺] = 10<sup>−pH</sup> of the NH₄Cl solution. CH₃COO⁻ + H₂O ⇌ CH₃COOH + OH⁻: K<sub>b</sub> = [OH⁻]² ÷ (0.100 − [OH⁻]), with [OH⁻] = 10<sup>−(14.00 − pH)</sup> of the sodium acetate solution.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><span><label for="ansKa">K<sub>a</sub> of NH₄⁺</label><br><input id="ansKa" style="width:120px" placeholder="5.6e-10"></span><span><label for="ansKb">K<sub>b</sub> of CH₃COO⁻</label><br><input id="ansKb" style="width:120px" placeholder="5.6e-10"></span>
+    <span><label for="idsel">Unknown X is</label><br><select id="idsel"><option value="">Choose…</option>${UNK.map(k => `<option value="${k}">${VZ_SUB[k].f} (${VZ_SUB[k].name})</option>`).join("")}</select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { md.set(st.at ? shown().toFixed(2) : "-.--", st.cal4 ? "pH" : "pH uncal"); },
 };
 };
 
