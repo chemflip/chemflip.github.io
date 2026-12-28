@@ -476,6 +476,64 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Galvanic cells on the virtual bench (Part 151 / 173; registry gen-77, gen-78, gen-79) ==========
+   Cell potentials from pairs of metal | metal-ion half-cells, the standard reduction potential of an unknown metal,
+   and the Nernst equation from a copper concentration series. DETERMINISTIC, never AI.
+
+   What it has to get right, and what the tests check together rather than one formula at a time:
+     * a half-cell's reduction potential is E = E° + (RT/nF)·ln[Mⁿ⁺] (activities taken as concentrations, which the
+       student is told); at 1.00 M it is E°;
+     * the voltmeter shows E(red lead) − E(black lead). Clipped the right way round it is positive and the red lead is
+       on the cathode; clipped backwards it shows the same size with a minus sign. That is how polarity is learned;
+     * without a salt bridge there is no circuit and the meter shows 0.000 V;
+     * tenfold dilution of Cu²⁺ lowers a Zn | Cu cell by (RT/2F)·ln 10, about 0.0296 V at 25 °C. The slope the student
+       fits must agree with the temperature shown on the bench thermometer.
+   Real cells never read the table value exactly: each half-cell carries a small fixed offset (a few millivolts, from
+   junctions and electrode surfaces), the same every time that student uses it. It makes results realistic and is
+   never large enough to confuse two unknowns.
+
+   Standard reduction potentials at 25 °C, V (CRC Handbook): Ag⁺/Ag +0.800, Cu²⁺/Cu +0.342, Sn²⁺/Sn −0.138,
+   Cd²⁺/Cd −0.403, Fe²⁺/Fe −0.447, Zn²⁺/Zn −0.762, Mn²⁺/Mn −1.185. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound, R = 8.314462618, F = 96485.33212;
+  const VG = { Ag: { name: "Silver", ion: "Ag⁺", E0: 0.800, n: 1 }, Cu: { name: "Copper", ion: "Cu²⁺", E0: 0.342, n: 2 }, Sn: { name: "Tin", ion: "Sn²⁺", E0: -0.138, n: 2 },
+    Cd: { name: "Cadmium", ion: "Cd²⁺", E0: -0.403, n: 2 }, Fe: { name: "Iron", ion: "Fe²⁺", E0: -0.447, n: 2 }, Zn: { name: "Zinc", ion: "Zn²⁺", E0: -0.762, n: 2 }, Mn: { name: "Manganese", ion: "Mn²⁺", E0: -1.185, n: 2 } };
+  const VG_UNK = ["Sn", "Cd", "Mn"];   // colourless or nearly colourless solutions, so the colour does not give the answer away
+  /* The half-cells on a student's bench: key, metal, concentration (M). "X" is the unknown. */
+  const VG_CELLS = [["Zn", "Zn", 1.00], ["Fe", "Fe", 1.00], ["Cu", "Cu", 1.00], ["Ag", "Ag", 1.00], ["X", null, 1.00], ["Cu01", "Cu", 0.10], ["Cu001", "Cu", 0.010]];
+  function vgSetup(seed, opts) {
+    const r = rngOf("galv|" + seed), list = (opts && opts.unknowns && opts.unknowns.length ? opts.unknowns : VG_UNK).filter(k => VG_UNK.includes(k));
+    const unk = list[Math.floor(r() * list.length)] || "Sn", T = rnd(21.0 + 4.0 * r(), 1), off = {};
+    VG_CELLS.forEach(([k]) => { off[k] = rnd((r() - 0.5) * 0.006, 4); });      // ±3 mV per half-cell, fixed for this student
+    return { seed, unk, T, off };
+  }
+  const metalOf = (S, k) => { const c = VG_CELLS.find(x => x[0] === k); return c ? (c[1] || S.unk) : null; };
+  const concOf = k => (VG_CELLS.find(x => x[0] === k) || [])[2];
+  /* Ideal reduction potential of half-cell `k` on this bench (no offset): the Nernst equation at the bench temperature. */
+  function vgHalf(S, k) { const m = VG[metalOf(S, k)]; return m.E0 + R * (S.T + 273.15) / (m.n * F) * Math.log(concOf(k)); }
+  /* What the voltmeter would show, before reading noise: red lead on `red`, black lead on `black`, salt bridge in place or not. */
+  function vgVolt(S, red, black, bridge) { if (!bridge || !red || !black || red === black) return 0; return vgHalf(S, red) + S.off[red] - vgHalf(S, black) - S.off[black]; }
+  function vgRead(S, V, n) { return V === 0 ? 0 : rnd(V + (rngOf("galvr|" + S.seed + "|" + n)() - 0.5) * 0.002, 3); }
+  /* Least squares of E against log10(c). */
+  function vgFit(pts) { const n = pts.length; if (n < 2) return null; let sx = 0, sy = 0, sxx = 0, sxy = 0; pts.forEach(([c, e]) => { const x = Math.log10(c); sx += x; sy += e; sxx += x * x; sxy += x * e; });
+    const d = n * sxx - sx * sx; if (!d) return null; const slope = (n * sxy - sx * sy) / d; return { slope, intercept: (sy - slope * sx) / n, n }; }
+  const vgNernstSlope = (tC, n) => R * (tC + 273.15) / (n * F) * Math.LN10;   // V per tenfold change in concentration
+  /* Grading from the student's OWN readings. d: { eUnk: voltage of the X | Cu cell with the red lead on copper (V),
+     e0: their E° for the unknown (V), pts: [[Cu²⁺ M, E of the Zn | Cu cell]], slope: their slope (V per tenfold), id } */
+  function vgGrade(S, d) {
+    if (!isFinite(d.eUnk) || !(d.eUnk > 0)) return { ok: false, reason: "Record the voltage of the unknown | copper cell with the red lead on copper first (it should be positive)." };
+    const ownE0 = VG.Cu.E0 - d.eUnk, f = vgFit((d.pts || []).filter(p => p[0] > 0 && isFinite(p[1])));
+    if (!f || new Set(d.pts.map(p => p[0])).size < 3) return { ok: false, reason: "Record the zinc | copper cell at all three copper concentrations (1.0, 0.10 and 0.010 M) first." };
+    const e0Ok = Math.abs(d.e0 - ownE0) <= 0.005, slOk = Math.abs(d.slope - f.slope) <= Math.max(0.002, 0.08 * Math.abs(f.slope));
+    const near = VG_UNK.slice().sort((a, b) => Math.abs(VG[a].E0 - ownE0) - Math.abs(VG[b].E0 - ownE0))[0];
+    return { ok: e0Ok && slOk, e0Ok, slOk, ownE0: rnd(ownE0, 3), ownSlope: rnd(f.slope, 4), nearest: near, idOk: d.id === S.unk, accuracy: rnd(Math.abs(ownE0 - VG[S.unk].E0), 3), theory: rnd(vgNernstSlope(S.T, 2), 4),
+      reason: e0Ok && slOk ? "Both results follow from your own readings." : !e0Ok ? "Your E° for the unknown doesn't follow from your own reading (E°(unknown) = E°(Cu²⁺/Cu) − E(cell); expected about " + ownE0.toFixed(3) + " V)." : "Your slope doesn't follow from your own three readings (expected about " + f.slope.toFixed(4) + " V per tenfold change)." };
+  }
+  const API = { VG, VG_UNK, VG_CELLS, vgSetup, vgHalf, vgVolt, vgRead, vgFit, vgNernstSlope, vgGrade, vgMetal: metalOf, vgConc: concOf };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1011,7 +1069,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3216,6 +3274,112 @@ return {
     <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { place(); md.set(st.water ? shown().toFixed(2) : "--.--", "°C"); bath.userData.d.set(S.bath.toFixed(1), "°C");
     if (st.where === "bath" && st.water) { const t = (performance.now() - st.since) / 1000, L = st.trace[st.trace.length - 1]; if (!L || t - L[0] >= .5) { st.trace.push([t, shown()]); if (st.trace.length > 900) st.trace.shift(); if (st.trace.length % 4 === 0) drawPlot(); } } },
+};
+};
+
+// ---------- Experiment 18: galvanic cells and the Nernst equation (shared/vlgalv.js, gated by tools/verify_vlgalv.js; used unchanged here:
+// this file is the bench, not the science). Seven half-cells in beakers, a voltmeter with a red and a black lead, and a salt bridge.
+// The student decides where each lead goes, so a cell wired backwards reads negative, as it would on a real meter.
+EXPS.galv = function () {
+const CFG0 = { title: "Galvanic Cells and the Nernst Equation", guide: "guided", unknowns: "Sn,Cd,Mn", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_galv") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|galv", S = vgSetup(SEED, { unknowns: String(CFG.unknowns).split(",").map(x => x.trim()).filter(Boolean) });
+const st = { red: null, black: null, bridge: false, n: 0, rows: [] };
+const STEPS0 = [
+  ["cell1", "Build a zinc | copper cell: black lead on the zinc, red lead on the copper (1.0 M), then put in a salt bridge. Record the voltage."],
+  ["more", "Measure iron against copper and silver against copper the same way. A negative reading means the leads are the wrong way round: record which electrode is positive."],
+  ["unk", "Measure the unknown metal against copper (1.0 M) with the red lead on the copper."],
+  ["nernst", "Measure zinc against the 0.10 M and the 0.010 M copper half-cells (red lead on the copper)."],
+  ["calc", "Find E° for the unknown, identify it, and find how the voltage changes per tenfold dilution."]];
+const NAME = k => k === "X" ? "Unknown metal X, 1.0 M" : VG[vgMetal(S, k)].name + ", " + (vgConc(k) === 1 ? "1.0" : vgConc(k) === 0.1 ? "0.10" : "0.010") + " M " + VG[vgMetal(S, k)].ion;
+const SHORT = k => k === "X" ? "X" : vgMetal(S, k) + (vgConc(k) === 1 ? "" : vgConc(k) === 0.1 ? " (0.10 M)" : " (0.010 M)");
+const COL = { Zn: 0xe9f1f4, Fe: 0xdcefd6, Cu: 0x3f8fd6, Ag: 0xeef2f5, X: 0xeef0f2, Cu01: 0x8fbfe6, Cu001: 0xcfe2f1 }, STRIP = { Zn: 0xb9c0c6, Fe: 0x6f7377, Cu: 0xb87333, Ag: 0xe6e8ea, X: 0x9aa0a6, Cu01: 0xb87333, Cu001: 0xb87333 };
+const POS = { Zn: [-.52, -.16], Fe: [-.36, -.16], Cu: [-.20, -.16], Ag: [-.04, -.16], X: [.12, -.16], Cu01: [-.28, .03], Cu001: [-.12, .03] };
+// ---------- bench
+const cellG = {}, BP = [[0, 0], [.045, 0], [.046, .002], [.046, .09], [.05, .094]];
+VG_CELLS.forEach(([k]) => { const gq = new THREE.Group(); gq.position.set(POS[k][0], TOP, POS[k][1]); scene.add(gq); gq.name = "cell_" + k; cellG[k] = gq;
+  const bm = lathe(BP, M.glass); bm.castShadow = false; gq.add(bm); const lq = new THREE.Mesh(liquidIn(BP, 330, .002).g, liqMat(COL[k], k.startsWith("Cu") ? .7 : .45)); lq.renderOrder = 1; bm.renderOrder = 2; gq.add(lq);
+  box(.016, .13, .003, new THREE.MeshStandardMaterial({ color: STRIP[k], roughness: .35, metalness: .85 }), -.018, .075, 0, gq);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.085, .026), new THREE.MeshBasicMaterial({ map: label([[k === "X" ? "Unknown X" : vgMetal(S, k), 56, true], [k === "X" ? "1.0 M" : (vgConc(k) === 1 ? "1.0" : vgConc(k) === 0.1 ? "0.10" : "0.010") + " M", 44, false]], .085, .026, "#fff") })); lbl.position.set(0, .03, .0505); gq.add(lbl); });
+const meter = new THREE.Group(); meter.position.set(.40, TOP, -.02); scene.add(meter); meter.name = "meter";
+box(.14, .03, .09, M.yellow, 0, .015, 0, meter); box(.12, .004, .07, M.dark, 0, .032, 0, meter); const md = display(.1, .034, meter, 0, .0345, -.008, -Math.PI / 2);
+const clipR = box(.012, .018, .012, M.red, 0, 0, 0); const clipB = box(.012, .018, .012, M.dark, 0, 0, 0);
+const bridge = new THREE.Mesh(new THREE.TorusGeometry(1, .09, 10, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: .6, transparent: true, opacity: .9 })); bridge.visible = false; scene.add(bridge); bridge.name = "bridge";
+const tray = new THREE.Group(); tray.position.set(.40, TOP, -.22); scene.add(tray); tray.name = "bridges";
+box(.12, .012, .07, M.plastic, 0, .006, 0, tray); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(.022, .004, 8, 16, Math.PI), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: .6 })); b.position.set(-.03 + i * .03, .014, 0); b.rotation.y = Math.PI / 2; tray.add(b); }
+const thermo = new THREE.Group(); thermo.position.set(.56, TOP, .08); scene.add(thermo); thermo.name = "thermo";
+box(.06, .02, .04, M.dark, 0, .01, 0, thermo); const td = display(.05, .02, thermo, 0, .0205, 0, -Math.PI / 2);
+function place() {
+  const at = (k, dx) => { const p = cellG[k].position; return [p.x - .018 + dx, TOP + .145, p.z]; };
+  if (st.red) clipR.position.set(...at(st.red, .004)); else clipR.position.set(.36, TOP + .042, -.02);
+  if (st.black) clipB.position.set(...at(st.black, -.004)); else clipB.position.set(.44, TOP + .042, -.02);
+  bridge.visible = st.bridge && !!st.red && !!st.black && st.red !== st.black;
+  if (bridge.visible) { const a = cellG[st.red].position, b = cellG[st.black].position, d = Math.hypot(a.x - b.x, a.z - b.z) / 2; bridge.scale.set(d, .05, .05);
+    bridge.position.set((a.x + b.x) / 2 + .012, TOP + .085, (a.z + b.z) / 2 + .012); bridge.rotation.set(0, -Math.atan2(b.z - a.z, b.x - a.x), 0); } }
+function volt() { return vgVolt(S, st.red, st.black, st.bridge); }
+function shown() { return vgRead(S, volt(), Math.floor(performance.now() / 900)); }
+// ---------- actions
+function clip(col, k) { if (!PPE.on) return need(); const other = col === "red" ? st.black : st.red; if (other === k) return toast("The other lead is already on this electrode. Each lead goes on a different half-cell.", "bad");
+  handTo(col === "red" ? handR : handL, wp(cellG[k], .15), { dur: .45, hold: .35, done: () => { st[col] = k; if (st.bridge) { st.bridge = false; log("Took the used salt bridge out."); } place();
+    log("Clipped the " + col + " lead to the " + SHORT(k) + " electrode."); if (st.red && st.black) toast("Now put a fresh salt bridge between the two beakers."); } }); }
+function unclip() { if (!PPE.on) return need(); st.red = st.black = null; st.bridge = false; place(); log("Took both leads and the salt bridge off."); }
+function putBridge() { if (!PPE.on) return need(); if (!st.red || !st.black) return toast("Clip both leads to their electrodes first, so you know which two beakers to join.", "bad");
+  handTo(handL, wp(cellG[st.red], .12), { dur: .45, hold: .4, done: () => { st.bridge = true; place(); log("Put a fresh salt bridge (KNO₃ in agar) between the " + SHORT(st.red) + " and " + SHORT(st.black) + " beakers."); } }); }
+function readV() { openReading({ title: "Read the voltmeter", note: "Digital voltmeter, 0.001 V. Red lead: " + (st.red ? SHORT(st.red) : "not connected") + ". Black lead: " + (st.black ? SHORT(st.black) : "not connected") + ".", label: "Voltage (V)", example: "1.098", dec: 3, decMsg: "Record three decimal places (e.g. 1.098 or -0.455).",
+  draw: c => drawDigital(c, shown().toFixed(3) + " V", "Voltmeter", !st.red || !st.black ? "A lead is not connected" : st.bridge ? "Salt bridge in place" : "No salt bridge: no circuit"),
+  record: v => { if (!st.red || !st.black) return toast("Connect both leads before recording.", "bad");
+    st.rows = st.rows.filter(r => !(r.red === st.red && r.black === st.black)); st.rows.push({ red: st.red, black: st.black, e: v.toFixed(3), bridge: st.bridge });
+    log("Recorded " + v.toFixed(3) + " V with the red lead on " + SHORT(st.red) + " and the black lead on " + SHORT(st.black) + " (student reading)" + (st.bridge ? "" : " — note: no salt bridge was in place") + "."); steps(); drawTable(); drawPlot(); } }); }
+function has(a, b) { return st.rows.some(r => r.bridge && Number(r.e) !== 0 && ((r.red === a && r.black === b) || (r.red === b && r.black === a))); }
+function steps() { if (st.rows.some(r => r.bridge && r.red === "Cu" && r.black === "Zn" && Number(r.e) > 0)) mark("cell1"); if (has("Cu", "Fe") && has("Cu", "Ag")) mark("more");
+  if (st.rows.some(r => r.bridge && r.red === "Cu" && r.black === "X" && Number(r.e) > 0)) mark("unk"); if (nernst().length >= 3) mark("nernst"); }
+function nernst() { return ["Cu", "Cu01", "Cu001"].map(k => { const r = st.rows.find(x => x.bridge && x.red === k && x.black === "Zn"); return r ? [vgConc(k), Number(r.e)] : null; }).filter(Boolean); }
+function clearRows() { st.rows = []; unmark("cell1", "more", "unk", "nernst", "calc"); drawTable(); drawPlot(); log("Cleared the data table."); }
+// ---------- data, plot, calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = st.rows.length ? st.rows.map((r, i) => `<tr><td>${SHORT(r.red)}</td><td>${SHORT(r.black)}</td><td><input data-i="${i}" aria-label="Voltage with the red lead on ${SHORT(r.red)} and the black lead on ${SHORT(r.black)}" value="${r.e}" inputmode="decimal"></td><td>${Number(r.e) > 0 ? SHORT(r.red) : Number(r.e) < 0 ? SHORT(r.black) : "—"}</td></tr>`).join("") : `<tr><td colspan="4">No cells recorded yet.</td></tr>`;
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rows[+e.target.dataset.i].e = num(e.target.value); saved(); drawTable(); drawPlot(); }); }
+function drawPlot() { const c = $("#cplot"); if (!c) return; const gg = c.getContext("2d"), W = c.width, H = c.height; gg.fillStyle = "#0f2b45"; gg.fillRect(0, 0, W, H); gg.strokeStyle = "#2b5578"; gg.strokeRect(46, 10, W - 56, H - 38);
+  gg.fillStyle = "#a9c3d6"; gg.font = "12px Inter, Arial"; gg.fillText("E of the Zn | Cu cell (V) against log [Cu²⁺], your data", 50, H - 8); const P = nernst(); if (P.length < 2) { gg.fillText("Record zinc against at least two copper concentrations.", 60, 40); return; }
+  const lo = Math.min(...P.map(p => p[1])) - .01, hi = Math.max(...P.map(p => p[1])) + .01, X = c => 46 + (W - 56) * (Math.log10(c) + 2.2) / 2.4, Y = e => 10 + (H - 38) * (hi - e) / (hi - lo);
+  gg.fillStyle = "#ffb547"; P.forEach(p => { gg.beginPath(); gg.arc(X(p[0]), Y(p[1]), 4, 0, 7); gg.fill(); gg.fillText(p[1].toFixed(3), X(p[0]) - 16, Y(p[1]) - 8); });
+  const f = vgFit(P); if (f) { gg.strokeStyle = "#7fd1a8"; gg.setLineDash([5, 4]); gg.beginPath(); gg.moveTo(X(.006), Y(f.intercept + f.slope * Math.log10(.006))); gg.lineTo(X(1.4), Y(f.intercept + f.slope * Math.log10(1.4))); gg.stroke(); gg.setLineDash([]); } }
+function check() { const u = st.rows.find(r => r.bridge && r.red === "Cu" && r.black === "X");
+  const gr = vgGrade(S, { eUnk: u ? Number(u.e) : NaN, e0: Number(num($("#ans").value)), pts: nernst(), slope: Number(num($("#slope").value)), id: $("#idsel").value });
+  $("#calc-msg").innerHTML = gr.ok ? "✅ " + gr.reason + " Closest metal on the list to your E°: " + VG[gr.nearest].name + ". " + ($("#idsel").value ? (gr.idOk ? "Your identification is correct. " : "Your identification does not match the metal you were given. ") : "") + "Your E° is " + (gr.accuracy * 1000).toFixed(0) + " mV from the table value, and the Nernst equation predicts " + gr.theory.toFixed(4) + " V per tenfold change at " + S.T.toFixed(1) + " °C — both reported separately from your calculation." : "❌ " + gr.reason;
+  if (gr.ok) mark("calc"); }
+place();
+const cellActs = Object.fromEntries(VG_CELLS.map(([k]) => ["cell_" + k, () => [["Clip the red lead here", () => clip("red", k)], ["Clip the black lead here", () => clip("black", k)], ["Look closely", () => focus("cells")]]]));
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, volt, shown, nernst },
+  FOCI: { bench: { p: [-.08, 1.47, .95], t: [-.08, .97, -.05] }, cells: { p: [-.2, 1.34, .5], t: [-.2, 1.02, -.12] }, meter: { p: [.4, 1.22, .32], t: [.4, 1.0, -.02] } },
+  ACTIONS: Object.assign({
+    meter: () => [["Read the voltage", readV], ["Take both leads off", unclip], ["Look closely", () => focus("meter")]],
+    bridges: () => [["Put a fresh salt bridge between the two connected beakers", putBridge]],
+    bridge: () => [["Take it out", () => { if (!PPE.on) return need(); st.bridge = false; place(); log("Took the salt bridge out."); }]],
+    thermo: () => [["Read the room temperature", () => openReading({ title: "Read the thermometer", note: "Room temperature, 0.1 °C. The Nernst slope depends on it.", draw: c => drawDigital(c, S.T.toFixed(1) + " °C", "Room thermometer", "The solutions are at room temperature") })]],
+    waste: () => [["Information", () => info("Metal-ion solutions go in the labelled heavy-metal waste container, never down the drain. Rinse the electrodes over the waste beaker.")]],
+  }, cellActs),
+  NAMES: Object.assign({ meter: "Voltmeter with red and black leads", bridges: "Salt bridges", bridge: "Salt bridge in use", thermo: "Room thermometer", waste: "Bench" }, Object.fromEntries(VG_CELLS.map(([k]) => ["cell_" + k, NAME(k) + " half-cell"]))),
+  PICK: Object.assign({ meter, bridges: tray, bridge, thermo }, Object.fromEntries(VG_CELLS.map(([k]) => ["cell_" + k, cellG[k]]))),
+  NEXT: { cell1: "cell_Zn", more: "cell_Fe", unk: "cell_X", nernst: "cell_Cu01" },
+  ORDER: [...VG_CELLS.map(([k]) => "cell_" + k), "bridges", "meter", "thermo"],
+  WORDS: Object.assign({ meter: "voltmeter voltage leads red black multimeter", bridges: "salt bridge", thermo: "thermometer temperature" }, Object.fromEntries(VG_CELLS.map(([k]) => ["cell_" + k, NAME(k).toLowerCase() + " half-cell electrode beaker"]))),
+  SEARCH_HINT: "copper, voltmeter",
+  sub(k) { if (k === "meter") return "Red lead: " + (st.red ? SHORT(st.red) : "free") + ". Black lead: " + (st.black ? SHORT(st.black) : "free") + ". " + (st.bridge ? "Salt bridge in place." : "No salt bridge.") + " Read it yourself."; return ""; },
+  FIELDS: [{ id: "unknowns", label: "Unknown metals to deal from (Sn, Cd, Mn)", type: "text" }],
+  inv() { return { chem: VG_CELLS.map(([k]) => ["cell_" + k, "#" + COL[k].toString(16).padStart(6, "0"), NAME(k), k === "X" ? "strip of metal X in its nitrate" : "metal strip in its nitrate or sulfate"]),
+    equip: [["meter", "#f2c230", "Voltmeter", "0.001 V, red and black leads"], ["bridges", "#f4f1e8", "Salt bridges", "KNO₃ in agar; a fresh one for each cell"], ["thermo", "#cfe6ff", "Room thermometer", "0.1 °C"]],
+    safety: "Goggles and gloves are required. Silver nitrate stains skin; cadmium and other heavy-metal solutions are toxic. Nothing goes down the drain: all solutions go in the heavy-metal waste container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">The meter shows the red lead's electrode minus the black lead's. A positive reading means the red lead is on the positive electrode (the cathode). All solutions are at room temperature. <span class="tag">Simulated</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Red lead on</th><th scope="col">Black lead on</th><th scope="col">Voltage (V)</th><th scope="col">Positive electrode</th></tr></thead><tbody></tbody></table>
+    <canvas id="cplot" width="440" height="200" style="border-radius:8px;max-width:100%" aria-label="Plot of the zinc–copper cell voltage against the logarithm of the copper concentration"></canvas></div><button class="btn sm" id="clr" style="margin-top:6px">Clear the table</button>`; $("#clr").onclick = clearRows; drawTable(); drawPlot(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">At 1.0 M, E(cell) = E°(cathode) − E°(anode), and E°(Cu²⁺/Cu) = +0.342 V. So E°(unknown) = 0.342 − E(unknown | copper cell). For the copper series, fit E against log [Cu²⁺]: the slope is the change in voltage per tenfold change in concentration.</p>
+    <label for="ans">E° of the unknown, X²⁺/X (V)</label> <input id="ans" inputmode="decimal" style="width:100px">
+    <label for="idsel" style="margin-inline-start:10px">The unknown is</label> <select id="idsel"><option value="">Choose…</option>${VG_UNK.map(k => `<option value="${k}">${VG[k].name} (${VG[k].E0.toFixed(3)} V)</option>`).join("")}</select><br>
+    <label for="slope" style="display:inline-block;margin-top:8px">Slope of E against log [Cu²⁺] (V per tenfold)</label> <input id="slope" inputmode="decimal" style="width:100px">
+    <button class="btn pri" id="check">Check my results</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { place(); md.set(shown().toFixed(3), "V"); td.set(S.T.toFixed(1), "°C"); },
 };
 };
 
