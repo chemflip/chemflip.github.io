@@ -830,7 +830,16 @@ if (typeof module !== "undefined" && module.exports)
   function vzClass(pH) { return pH < 6.5 ? "acidic" : pH > 7.5 ? "basic" : "neutral"; }
   /* A buffer of exactly the wanted pH from an acid system: the fraction of NaOH per mole of acid is found by bisection. */
   function vzBuffer(acid, C, L, target) { let lo = 0, hi = 3; for (let i = 0; i < 60; i++) { const f = (lo + hi) / 2; if (vzPH(vzAdd(vzAdd(vzNew(), acid, C * L, L), "NaOH", C * L * f, 0)) < target) lo = f; else hi = f; } return vzAdd(vzAdd(vzNew(), acid, C * L, L), "NaOH", C * L * (lo + hi) / 2, 0); }
-  const API = { VZ_SYS, VZ_SUB, VZ_KW: KW, vzNew, vzAdd, vzMix, vzSol, vzPH, vzMeter, vzKa, vzKb, vzClass, vzBuffer };
+  /* Reading a logged titration curve, points = [[mL, pH], ...] in the order they were taken.
+     vzInterp: the pH at a volume, by straight-line interpolation between the two logged points around it.
+     vzEndpoints: the two end points of a diprotic-looking curve, each taken as the middle of the interval where the
+     pH rose fastest per millilitre; the second must lie at least `gap` mL from the first. The coarser the additions
+     near an end point, the coarser the answer: that is the student's own resolution, and it is what gets graded. */
+  function vzInterp(pts, v) { for (let i = 1; i < pts.length; i++) { const [a, pa] = pts[i - 1], [b, pb] = pts[i]; if (v >= a && v <= b && b > a) return pa + (pb - pa) * (v - a) / (b - a); } return NaN; }
+  function vzEndpoints(pts, gap) { const sl = []; for (let i = 1; i < pts.length; i++) { const dv = pts[i][0] - pts[i - 1][0]; if (dv > 1e-9) sl.push({ v: (pts[i][0] + pts[i - 1][0]) / 2, s: (pts[i][1] - pts[i - 1][1]) / dv, w: dv }); }
+    if (!sl.length) return []; const first = sl.reduce((p, q) => q.s > p.s ? q : p), rest = sl.filter(q => Math.abs(q.v - first.v) >= (gap || 5)); if (!rest.length) return [first];
+    const second = rest.reduce((p, q) => q.s > p.s ? q : p); return [first, second].sort((p, q) => p.v - q.v); }
+  const API = { VZ_SYS, VZ_SUB, VZ_KW: KW, vzNew, vzAdd, vzMix, vzSol, vzPH, vzMeter, vzKa, vzKb, vzClass, vzBuffer, vzInterp, vzEndpoints };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1369,7 +1378,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -4405,6 +4414,103 @@ return {
     <span><label for="idsel">Unknown X is</label><br><select id="idsel"><option value="">Choose…</option>${UNK.map(k => `<option value="${k}">${VZ_SUB[k].f} (${VZ_SUB[k].name})</option>`).join("")}</select></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { md.set(st.at ? shown().toFixed(2) : "-.--", st.cal4 ? "pH" : "pH uncal"); },
+};
+};
+
+// ---------- Experiment 25: titration curve of phosphoric acid (shared/vlacid.js, gated by tools/verify_vlacid.js; used unchanged here: this
+// file is the bench, not the science). A burette of standard NaOH, a beaker with the acid, a stirrer and a pH electrode on a data logger that
+// logs (millilitres delivered, pH) after every addition. The student chooses how much to add each time, and reads the curve.
+EXPS.poly = function () {
+const CFG0 = { title: "Titration Curve of a Polyprotic Acid", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_poly") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|poly", rp = vlRng("poly|" + SEED), S = { c: vlRound(0.060 + 0.030 * rp(), 4), naoh: 0.1000, aliq: vlRound(25 * (1 + (rp() - .5) * 0.0024), 3) };
+const st = { bur: null, flask: null, probe: false, v: 0, pts: [], n: 0 };
+const STEPS0 = [
+  ["fill", "Rinse and fill the burette with the 0.1000 M NaOH."],
+  ["samp", "Pipette 25.00 mL of the phosphoric acid into the beaker, add about 25 mL of distilled water, and put the electrode in with the stirrer on."],
+  ["ep1", "Add NaOH and watch the logger. Use 1 mL portions while the pH changes slowly and drops when it starts to rise quickly. Go well past the first steep rise."],
+  ["ep2", "Carry on through the second steep rise and at least 3 mL beyond it."],
+  ["calc", "From your curve, find both end-point volumes, the concentration of the acid, and pKa₁ and pKa₂."]];
+// ---------- bench
+const stand = new THREE.Group(); stand.position.set(.06, TOP, -.1); scene.add(stand); stand.name = "burette";
+box(.16, .012, .22, M.dark, 0, .006, .04, stand); cyl(.005, .005, .78, M.steel, 0, .39, -.05, stand); box(.03, .02, .06, M.dark, 0, .52, -.02, stand);
+const BL = .5, BY = .22; { const t = cyl(.0065, .0065, BL + .06, M.glass, 0, BY + .03 + (BL + .06) / 2, .02, stand, 20, true); t.castShadow = false; t.renderOrder = 2; cyl(.0065, .0015, .03, M.glass, 0, BY + .015, .02, stand, 16).castShadow = false; box(.03, .008, .008, M.blueCap, 0, BY + .034, .02, stand); }
+const burLq = cyl(.0055, .0055, 1, liqMat(0xe8f1fb, .6), 0, BY + .04, .02, stand, 16); burLq.renderOrder = 1; burLq.visible = false;
+const beaker = new THREE.Group(); beaker.position.set(.06, TOP + .03, -.08); scene.add(beaker); beaker.name = "beaker"; box(.12, .03, .12, M.plastic, 0, -.015, 0, beaker);
+const BKP = [[0, 0], [.036, 0], [.037, .002], [.037, .085], [.04, .089]]; { const bm = lathe(BKP, M.glass); bm.castShadow = false; bm.renderOrder = 2; beaker.add(bm); }
+const bkLq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xeef6fb, .5)); bkLq.renderOrder = 1; beaker.add(bkLq); let drawn = -1;
+const probe = new THREE.Group(); scene.add(probe); cyl(.005, .005, .13, M.glass, 0, .075, 0, probe).castShadow = false; cyl(.0065, .0065, .03, M.dark, 0, .15, 0, probe);
+const logger = new THREE.Group(); logger.position.set(.36, TOP, .1); scene.add(logger); logger.name = "logger"; box(.15, .05, .11, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .025, 0, logger); const ld = display(.12, .04, logger, 0, .0505, .01, -Math.PI / 2);
+const bA = bottle(-.4, -.2, "acid", [["Phosphoric acid", 42, true], ["H₃PO₄  unknown M", 40, true, "#0E2841"], ["⚠ Corrosive", 36, true, "#b3261e"]], M.red);
+const bN = bottle(-.27, -.2, "naoh", [["Sodium hydroxide", 42, true], ["NaOH  0.1000 M", 44, true, "#0E2841"], ["standardised", 34, true]], M.dark);
+const bW = bottle(-.14, -.2, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap);
+// ---------- state
+function mixNow() { return st.flask ? vzMix(st.flask, vzSol("NaOH", S.naoh, st.v / 1000)) : null; }
+function truePH() { const m = mixNow(); return m ? vzPH(m) : null; }
+function shown() { return st.flask && st.probe ? vzMeter(SEED, truePH(), st.n, 0) : null; }
+function place() { burLq.visible = st.bur != null && st.bur < 50; if (st.bur != null) { const h = Math.max(.0001, (50 - st.bur) / 50 * BL + .01); burLq.scale.y = h; burLq.position.y = BY + .03 + h / 2; }
+  if (st.probe) { probe.position.set(.06 + .018, TOP + .04, -.08); probe.rotation.z = 0; } else { probe.position.set(.3, TOP + .02, .1); probe.rotation.z = .5; } }
+function logPoint() { st.n++; st.pts.push([st.v, shown()]); drawData(); const ep = vzEndpoints(st.pts, 5).filter(e => e.s > 0.8), last = st.v;
+  if (ep[0] && last >= ep[0].v + 2) mark("ep1"); if (ep[1] && last >= ep[1].v + 3) mark("ep2"); }
+// ---------- actions
+function fillBur() { if (!PPE.on) return need(); if (st.v > 0) return toast("A titration is under way. Empty the beaker before refilling the burette.", "bad"); handTo(handR, wp(stand, .75), { dur: .5, hold: .9, done: () => { st.bur = 0; place(); mark("fill"); log("Rinsed the burette twice with the 0.1000 M NaOH, filled it to the 0.00 mL mark and cleared the tip."); } }); }
+function pipette() { if (!PPE.on) return need(); if (st.flask) return toast("The beaker already holds a sample. Empty and rinse it first.", "bad"); handTo(handL, wp(beaker, .14), { dur: .5, hold: .8, done: () => { st.flask = vzSol("H3PO4", S.c, S.aliq / 1000); st.water = false; st.v = 0; st.pts = []; place(); log("Pipetted 25.00 mL of the phosphoric acid into the clean beaker."); } }); }
+function addWater() { if (!PPE.on) return need(); if (!st.flask) return toast("Pipette the acid into the beaker first.", "bad"); if (st.water) return toast("The water is already in."); if (st.v > 0) return toast("The titration has started.", "bad"); handTo(handL, wp(beaker, .14), { dur: .4, hold: .6, done: () => { st.flask = vzAdd(st.flask, "NaCl", 0, 0.025); st.water = true; log("Added about 25 mL of distilled water so the electrode is covered. (Water changes the concentration, not the moles of acid.)"); } }); }
+function dip() { if (!PPE.on) return need(); if (!st.flask) return toast("There is no sample in the beaker.", "bad"); if (!st.water) return toast("Add the distilled water first so the electrode bulb is covered.", "bad"); if (st.probe) return toast("The electrode is already in."); handTo(handR, wp(beaker, .14), { dur: .4, hold: .5, done: () => { st.probe = true; place(); mark("samp"); logPoint(); log("Rinsed the calibrated electrode, lowered it into the beaker and switched on the stirrer. The logger recorded the starting pH."); } }); }
+function deliver(dv) { if (!PPE.on) return need(); if (st.bur == null) return toast("Fill the burette first.", "bad"); if (!st.flask || !st.probe) return toast("Put the sample under the burette with the electrode in and the stirrer on first.", "bad"); if (st.bur + dv > 50.001) return toast("The burette is empty.", "bad");
+  st.bur = vlRound(st.bur + dv, 2); st.v = vlRound(st.v + dv, 2); place(); logPoint(); }
+function emptyAll() { if (!PPE.on) return need(); if (!st.flask) return toast("The beaker is already empty."); st.flask = null; st.probe = false; st.v = 0; st.pts = []; st.bur = null; unmark("fill", "samp", "ep1", "ep2"); place(); drawData(); log("Poured the beaker into aqueous waste, rinsed it and the electrode, and cleared the logger. Refill the burette to start again."); }
+// ---------- data, curve and calculation (all from the student's own logged curve)
+function drawData() { const tb = $("#dt tbody"); if (tb) tb.innerHTML = st.pts.map(p => `<tr><td>${p[0].toFixed(2)}</td><td>${p[1].toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="2">No points yet.</td></tr>`;
+  const c = $("#curve"); if (!c) return; const g = c.getContext("2d"), W = c.width, H = c.height; g.fillStyle = "#0f2b45"; g.fillRect(0, 0, W, H); g.strokeStyle = "#2b5578"; g.strokeRect(40, 10, W - 50, H - 40); g.fillStyle = "#a9c3d6"; g.font = "12px Inter, Arial";
+  const vmax = Math.max(10, ...st.pts.map(p => p[0])) * 1.05, X = v => 40 + (W - 50) * v / vmax, Y = p => 10 + (H - 40) * (1 - p / 14); for (let p = 0; p <= 14; p += 2) { g.fillText(String(p), 22, Y(p) + 4); g.strokeStyle = "#1c3f5e"; g.beginPath(); g.moveTo(40, Y(p)); g.lineTo(W - 10, Y(p)); g.stroke(); }
+  for (let v = 0; v <= vmax; v += 5) g.fillText(String(v), X(v) - 5, H - 16); g.fillText("pH against mL of 0.1000 M NaOH delivered (logged)", 44, H - 3);
+  if (st.pts.length > 1) { g.strokeStyle = "#ffb547"; g.lineWidth = 2; g.beginPath(); st.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.lineWidth = 1; } g.fillStyle = "#ffd28a"; st.pts.forEach(p => { g.beginPath(); g.arc(X(p[0]), Y(p[1]), 2, 0, 7); g.fill(); }); }
+function check() { const out = [], v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, a = { v1: v("#ansV1"), v2: v("#ansV2"), c: v("#ansC"), p1: v("#ansP1"), p2: v("#ansP2") };
+  const ep = vzEndpoints(st.pts, 5).filter(e => e.s > 0.8); if (ep.length < 2) { $("#calc-msg").textContent = "Your curve does not yet show two steep rises. Titrate through both end points and a few millilitres beyond the second."; return; }
+  const tol = e => Math.max(0.15, e.w), own = { v1: ep[0].v, v2: ep[1].v }; let all = true;
+  const row = (name, ok, good, bad) => { if (!ok) all = false; out.push((ok ? "✅ " : "❌ ") + name + (ok ? good : bad)); }, has = x => isFinite(x);
+  if (!has(a.v1)) { all = false; out.push("• First end point: not entered yet."); } else row("First end point", Math.abs(a.v1 - own.v1) <= tol(ep[0]), " matches the steepest part of your curve (your additions there were " + ep[0].w.toFixed(2) + " mL apart).", " is not where your curve rises fastest (about " + own.v1.toFixed(2) + " mL).");
+  if (!has(a.v2)) { all = false; out.push("• Second end point: not entered yet."); } else row("Second end point", Math.abs(a.v2 - own.v2) <= tol(ep[1]), " matches the steepest part of your curve. It is " + (own.v2 / own.v1).toFixed(2) + " times the first; exactly 2 is expected.", " is not where your curve rises fastest the second time (about " + own.v2.toFixed(2) + " mL).");
+  const cOwn = has(a.v1) ? S.naoh * a.v1 / 25.00 : NaN; if (!has(a.c)) { all = false; out.push("• Concentration: not entered yet."); } else if (!has(cOwn)) { all = false; out.push("• Concentration: enter the first end point too."); } else row("Concentration of H₃PO₄", Math.abs(a.c - cOwn) / cOwn <= 0.02, " follows from your first end point. Compared with the true " + S.c.toFixed(4) + " M, yours is off by " + (Math.abs(cOwn - S.c) / S.c * 100).toFixed(1) + "% — graded separately.", " doesn't follow from your first end point (about " + cOwn.toFixed(4) + " M).");
+  const p1 = vzInterp(st.pts, own.v1 / 2), p2 = vzInterp(st.pts, (own.v1 + own.v2) / 2);
+  if (!has(a.p1)) { all = false; out.push("• pKa₁: not entered yet."); } else row("pKa₁", Math.abs(a.p1 - p1) <= 0.1, " is the pH half-way to your first end point. The table value is 2.15; this shortcut reads high for phosphoric acid because its first ionisation is fairly strong, so the acid is far from half-neutralised by NaOH alone at that point.", " is not the pH half-way to your first end point (about " + p1.toFixed(2) + ").");
+  if (!has(a.p2)) { all = false; out.push("• pKa₂: not entered yet."); } else row("pKa₂", Math.abs(a.p2 - p2) <= 0.1, " is the pH half-way between your two end points. Compared with the table value 7.20, yours is off by " + Math.abs(p2 - 7.198).toFixed(2) + " — graded separately.", " is not the pH half-way between your two end points (about " + p2.toFixed(2) + ").");
+  if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, truePH, shown },
+  FOCI: { bench: { p: [-.02, 1.55, 1.0], t: [-.02, 1.05, -.05] }, burette: { p: [.12, 1.5, .5], t: [.06, 1.3, -.08] }, logger: { p: [.36, 1.25, .5], t: [.36, 1.02, .1] } },
+  ACTIONS: {
+    naoh: () => [["Rinse and fill the burette", fillBur], ["Information", () => info("Standardised sodium hydroxide, NaOH, 0.1000 M. Corrosive.")]],
+    acid: () => [["Pipette 25.00 mL into the beaker", pipette], ["Information", () => info("Phosphoric acid, H₃PO₄, of unknown concentration (between 0.06 and 0.09 M). A triprotic acid: pKa values 2.15, 7.20 and 12.38. Corrosive.")]],
+    water: () => [["Add about 25 mL to the beaker", addWater]],
+    beaker: () => [["Put the electrode in and start the stirrer", dip], ["Add about 25 mL of distilled water", addWater], ["Empty, rinse and start again", emptyAll], ["Look closely", () => focus("burette")]],
+    burette: () => [["Add 1.00 mL", () => deliver(1)], ["Add 0.20 mL", () => deliver(.2)], ["Add one drop (0.05 mL)", () => deliver(.05)], ["Look closely", () => focus("burette")]],
+    logger: () => [["Look closely", () => focus("logger")], ["Information", () => info("The pH meter was calibrated at pH 4.00, 7.00 and 10.00 before the session. After each addition from the burette it logs the volume delivered and the pH.")]],
+    waste: () => [["Empty the beaker", emptyAll]],
+  },
+  NAMES: { naoh: "NaOH 0.1000 M", acid: "H₃PO₄, unknown concentration", water: "Distilled water", beaker: "Beaker on the stirrer", burette: "Burette 50 mL", logger: "pH meter and data logger", waste: "Aqueous waste" },
+  PICK: { naoh: bN, acid: bA, water: bW, beaker, burette: stand, logger },
+  NEXT: { fill: "naoh", samp: "acid", ep1: "burette", ep2: "burette" },
+  ORDER: ["naoh", "acid", "water", "beaker", "burette", "logger"],
+  WORDS: { naoh: "sodium hydroxide titrant", acid: "phosphoric acid h3po4 unknown", water: "distilled water", beaker: "beaker stirrer electrode sample", burette: "burette add titrate", logger: "ph meter logger curve" },
+  SEARCH_HINT: "burette, beaker, logger",
+  sub(k) { if (k === "logger") return st.probe ? "pH " + shown().toFixed(2) + " after " + st.v.toFixed(2) + " mL. " + st.pts.length + " points logged." : "Electrode out."; if (k === "burette") return st.bur == null ? "Empty." : st.bur.toFixed(2) + " mL delivered since filling."; if (k === "beaker") return st.flask ? "Holds the acid" + (st.water ? " and water" : "") + (st.probe ? ", electrode in, stirring." : ".") : "Empty and clean."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["acid", "#b8322a", "H₃PO₄, unknown M", "corrosive"], ["naoh", "#2c3338", "NaOH 0.1000 M", "standardised, corrosive"], ["water", "#dff0ff", "Distilled water", ""]],
+    equip: [["burette", "#cfe6ff", "Burette 50 mL", ""], ["beaker", "#cfe6ff", "Beaker and magnetic stirrer", "25.00 mL pipette"], ["logger", "#dfe5ea", "pH meter with data logger", "0.01 pH, calibrated"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required: phosphoric acid and sodium hydroxide are corrosive. Rinse any splash with water for 15 minutes. The titrated mixture goes to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">The logger records one point after every addition, so the detail of your curve depends on how much you add each time. This model is at 25 °C with no carbon dioxide from the air. <span class="tag">Simulated</span> <span class="tag">Logged by the instrument</span></p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><canvas id="curve" width="520" height="260" style="border-radius:8px;max-width:100%" aria-label="Titration curve: pH against millilitres of sodium hydroxide"></canvas>
+    <div style="max-height:260px;overflow:auto"><table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">NaOH (mL)</th><th scope="col">pH</th></tr></thead><tbody></tbody></table></div></div>`; drawData(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Each end point is where the pH rises fastest (the largest change in pH per millilitre between two logged points). At the first, moles of NaOH = moles of H₃PO₄, so M(H₃PO₄) = 0.1000 × V₁ ÷ 25.00. pK<sub>a1</sub> is the pH at ½V₁ and pK<sub>a2</sub> is the pH half-way between V₁ and V₂.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansV1">First end point (mL)</label><br><input id="ansV1" inputmode="decimal" style="width:90px"></span><span><label for="ansV2">Second end point (mL)</label><br><input id="ansV2" inputmode="decimal" style="width:90px"></span>
+    <span><label for="ansC">H₃PO₄ (mol/L)</label><br><input id="ansC" inputmode="decimal" style="width:100px"></span><span><label for="ansP1">pK<sub>a1</sub></label><br><input id="ansP1" inputmode="decimal" style="width:80px"></span><span><label for="ansP2">pK<sub>a2</sub></label><br><input id="ansP2" inputmode="decimal" style="width:80px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { ld.set(st.probe ? shown().toFixed(2) : "-.--", st.probe ? st.v.toFixed(2) + " mL" : "pH");
+    const V = st.flask ? (st.flask.V * 1000 + st.v) : 0; if (Math.abs(V - drawn) > .5) { bkLq.geometry.dispose(); bkLq.geometry = liquidIn(BKP, V, .002).g; drawn = V; } bkLq.visible = V > 1; },
 };
 };
 
