@@ -534,6 +534,67 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Hess's law on the virtual bench (Part 151 / 173; registry gen-31, gen-33) ==========
+   Three reactions in a coffee-cup calorimeter, all per mole of NaOH:
+     A  NaOH(s) → Na+(aq) + OH-(aq)                              ΔH1 (dissolving)
+     B  NaOH(s) + H+(aq) + Cl-(aq) → H2O(l) + Na+(aq) + Cl-(aq)   ΔH2 (dissolving and neutralising at once)
+     C  Na+(aq) + OH-(aq) + H+(aq) + Cl-(aq) → H2O(l) + Na+(aq) + Cl-(aq)   ΔH3 (neutralising)
+   A + C = B, so ΔH1 + ΔH3 = ΔH2 (Hess's law).
+   DETERMINISTIC, never AI. The model's facts, all stated to the student on the bench:
+     * ΔH of solution of NaOH(s) = -44.51 kJ/mol and ΔH of neutralisation = -55.84 kJ/mol (standard values at
+       25 °C and high dilution). Reaction B releases both heats; the model never stores a third number for it,
+       so Hess's law holds in the model for the same reason it holds in nature: enthalpy is a state function.
+     * An ideal calorimeter: no heat lost to the cup or the room. q = m × c × ΔT with c = 4.184 J/(g·°C) and
+       m = millilitres of liquid × 1.00 g/mL + grams of NaOH pellets added. These are the usual first-year
+       simplifications; they are the model's assumptions, not measured facts about real solutions.
+     * The limiting reactant sets how much reacts. With about 1.9 g of pellets (under 0.050 mol) in 100 mL of
+       0.50 M HCl (0.050 mol), NaOH is limiting in B. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VH = { SOLN: -44.51, NEUT: -55.84, C: 4.184, M: 39.997, HCL_B: 0.50, HCL_C: 1.00, NAOH_C: 1.00 };
+  const VH_ACCEPTED = { A: VH.SOLN, B: VH.SOLN + VH.NEUT, C: VH.NEUT };
+
+  function vhSetup(seed) {
+    const r = rngOf("hess|" + seed), room = rnd(20.5 + 2.5 * r(), 1), t = () => rnd(room + (r() - 0.5) * 0.6, 1), both = t();
+    return { seed, room, T: { water: t(), hcl05: t(), hcl1: both, naoh1: both } };   // the two 1.00 M solutions are stored together
+  }
+  /* Pellets scooped into the boat on the n-th weighing: 1.80 to 1.98 g, always under 0.050 mol. */
+  function vhPellets(S, n) { return rnd(1.80 + 0.18 * rngOf("hessp|" + S.seed + "|" + n)(), 4); }
+  /* What the cylinder really holds after being filled "to the mark": within 0.4 % of the target. */
+  function vhFill(S, target, n) { return rnd(target * (1 + (rngOf("hessf|" + S.seed + "|" + n)() - 0.5) * 0.008), 2); }
+
+  /* The true outcome of one run. A, B: d = { vol (mL of water or 0.50 M HCl), mass (g NaOH) }; C: d = { v1 (mL 1.00 M HCl), v2 (mL 1.00 M NaOH) }.
+     Returns moles of the limiting reactant, heat released (J, positive), mass of solution (g), temperature rise (°C)
+     and ΔH per mole of NaOH that reacted or dissolved (kJ/mol). */
+  function vhRun(part, d) {
+    let n, q, m;
+    if (part === "A") { n = d.mass / VH.M; q = -VH.SOLN * 1000 * n; m = d.vol + d.mass; }
+    else if (part === "B") { const nb = d.mass / VH.M, na = VH.HCL_B * d.vol / 1000; n = nb; q = -VH.SOLN * 1000 * nb - VH.NEUT * 1000 * Math.min(na, nb); m = d.vol + d.mass; }
+    else if (part === "C") { n = Math.min(VH.HCL_C * d.v1, VH.NAOH_C * d.v2) / 1000; q = -VH.NEUT * 1000 * n; m = d.v1 + d.v2; }
+    else return null;
+    if (!(n > 0 && m > 0)) return null;
+    return { n, q, m, dT: q / (m * VH.C), dH: -q / n / 1000 };
+  }
+  /* Temperature `t` seconds after the addition: a smooth rise to the final value, then steady (ideal cup). */
+  function vhTemp(Ti, dT, t, tau) { return t <= 0 ? Ti : Ti + dT * (1 - Math.exp(-t / (tau || 5))); }
+
+  /* Grading: the answer must follow from the student's OWN readings. d: A, B { vol, mass, ti, tf, answer };
+     C { v1, v2, ti, tf, answer }. Accuracy against the accepted value is reported separately. */
+  function vhGrade(part, d) {
+    const solid = part !== "C", m = solid ? d.vol + d.mass : d.v1 + d.v2, n = solid ? d.mass / VH.M : Math.min(VH.HCL_C * d.v1, VH.NAOH_C * d.v2) / 1000;
+    if (!(m > 0 && n > 0) || !isFinite(d.ti) || !isFinite(d.tf) || !(d.tf > d.ti)) return { ok: false, reason: "Record the volume" + (solid ? ", the mass of NaOH" : "s") + " and both temperatures for this part first (the temperature must rise)." };
+    const own = -(m * VH.C * (d.tf - d.ti)) / n / 1000, err = Math.abs(d.answer - own) / Math.abs(own);
+    return { ok: err <= 0.02, own: rnd(own, 1), accuracy: rnd(Math.abs(own - VH_ACCEPTED[part]) / Math.abs(VH_ACCEPTED[part]), 4),
+      reason: err <= 0.02 ? "follows from your own data." : (d.answer > 0 && Math.abs(d.answer + own) / Math.abs(own) <= 0.02 ? "has the wrong sign: the temperature rose, so heat was released and ΔH is negative." : "doesn't follow from your own data (about " + own.toFixed(1) + " kJ/mol from your readings).") };
+  }
+  /* How well three ΔH values obey Hess's law: the difference between ΔH2 and ΔH1 + ΔH3 as a fraction of ΔH2. */
+  function vhHess(h1, h2, h3) { return { sum: rnd(h1 + h3, 1), diff: rnd(Math.abs(h2 - (h1 + h3)) / Math.abs(h2), 4) }; }
+
+  const API = { VH, VH_ACCEPTED, vhSetup, vhPellets, vhFill, vhRun, vhTemp, vhGrade, vhHess };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1069,7 +1130,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3380,6 +3441,159 @@ return {
     <label for="slope" style="display:inline-block;margin-top:8px">Slope of E against log [Cu²⁺] (V per tenfold)</label> <input id="slope" inputmode="decimal" style="width:100px">
     <button class="btn pri" id="check">Check my results</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { place(); md.set(shown().toFixed(3), "V"); td.set(S.T.toFixed(1), "°C"); },
+};
+};
+
+// ---------- Experiment 19: Hess's law with sodium hydroxide (shared/vlhess.js, gated by tools/verify_vlhess.js; used unchanged here:
+// this file is the bench, not the science). Three runs in one coffee-cup calorimeter: NaOH pellets in water (A), pellets in
+// 0.50 M HCl (B), and 1.00 M NaOH solution into 1.00 M HCl (C). The student reads every volume, mass and temperature.
+EXPS.hess = function () {
+const CFG0 = { title: "Hess's Law: Three Heats of Reaction", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_hess") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|hess", S = vhSetup(SEED);
+const LIQ = { water: { name: "distilled water", vol: 100, part: "A", vk: "va", col: 0xdff0ff }, hcl05: { name: "0.50 M HCl", vol: 100, part: "B", vk: "vb", col: 0xe4f1ff },
+              hcl1: { name: "1.00 M HCl", vol: 50, part: "C", vk: "vc1", col: 0xe4f1ff }, naoh1: { name: "1.00 M NaOH", vol: 50, part: "C", vk: "vc2", col: 0xe8f3ee } };
+const st = { cyl: null, cylV: 0, cylLast: null, rinsed: true, cup: null, cupV: 0, added: null, probe: "rest", Ti: S.room, dT: 0, tau: 5, addAt: null, boat: false, boatM: 0, nW: 0, nF: 0, n: 0, disp: "0.0000", truth: {},
+             rec: { va: "", ma: "", tia: "", tfa: "", vb: "", mb: "", tib: "", tfb: "", vc1: "", vc2: "", tic: "", tfc: "" } };
+const STEPS0 = [
+  ["vA", "Part A. Measure 100 mL of distilled water in the cylinder, record the volume and pour it into the cup."],
+  ["tiA", "Put the thermometer in the cup and record the starting temperature."],
+  ["mA", "Weigh about 2 g of NaOH pellets in the weighing boat and record the mass."],
+  ["tfA", "Add the pellets, cover and stir. Record the highest temperature, then empty and rinse the cup."],
+  ["vB", "Part B. Rinse the cylinder. Measure 100 mL of 0.50 M HCl, record the volume and pour it into the cup."],
+  ["tiB", "Record the starting temperature of the acid."],
+  ["mB", "Weigh a fresh 2 g of NaOH pellets and record the mass."],
+  ["tfB", "Add the pellets, cover and stir. Record the highest temperature, then empty and rinse the cup."],
+  ["vC", "Part C. Rinse the cylinder. Measure 50 mL of 1.00 M HCl, record the volume and pour it into the cup."],
+  ["tiC", "Record the starting temperature of the acid."],
+  ["nC", "Rinse the cylinder. Measure 50 mL of 1.00 M NaOH and record the volume."],
+  ["tfC", "Pour the NaOH solution into the cup, cover and stir. Record the highest temperature."],
+  ["calc", "Calculate ΔH for each reaction per mole of NaOH and compare ΔH₁ + ΔH₃ with ΔH₂."]];
+const LBL = { va: "A: water (mL)", ma: "A: NaOH pellets (g)", tia: "A: starting temperature (°C)", tfa: "A: highest temperature (°C)",
+              vb: "B: 0.50 M HCl (mL)", mb: "B: NaOH pellets (g)", tib: "B: starting temperature (°C)", tfb: "B: highest temperature (°C)",
+              vc1: "C: 1.00 M HCl (mL)", vc2: "C: 1.00 M NaOH (mL)", tic: "C: starting temperature (°C)", tfc: "C: highest temperature (°C)" };
+// ---------- bench
+const bal = makeBalance(-.42, -.1, "balance");
+const jar = new THREE.Group(); jar.position.set(-.22, TOP, -.28); scene.add(jar); jar.name = "pellets";
+cyl(.03, .03, .075, M.plastic, 0, .0375, 0, jar); cyl(.032, .032, .014, M.blueCap, 0, .082, 0, jar);
+{ const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.056, .036), new THREE.MeshBasicMaterial({ map: label([["NaOH", 60, true, "#0E2841"], ["pellets", 50, true], ["⚠ Corrosive", 40, true, "#b3261e"]], .056, .036, "#fff") })); lbl.position.set(0, .038, .0305); jar.add(lbl); }
+const bW = bottle(-.07, -.29, "dw", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap);
+const bA = bottle(.05, -.29, "hcl05", [["Hydrochloric acid", 42, true], ["HCl  0.50 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.red);
+const bB = bottle(.17, -.29, "hcl1", [["Hydrochloric acid", 42, true], ["HCl  1.00 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.red);
+const bN = bottle(.29, -.29, "naoh1", [["Sodium hydroxide", 42, true], ["NaOH  1.00 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.dark);
+const BOT = { water: bW, hcl05: bA, hcl1: bB, naoh1: bN };
+const cylr = makeCylinder(-.16, .08, 100, "cylinder");
+const cupG = new THREE.Group(); cupG.position.set(.08, TOP, -.04); scene.add(cupG); cupG.name = "cup";
+const CUPP = [[0, 0], [.03, 0], [.031, .002], [.042, .095], [.044, .097]];
+const foamD = M.foam.clone(); foamD.side = THREE.DoubleSide; cupG.add(lathe(CUPP, foamD)); { const c2 = lathe(CUPP, foamD); c2.position.y = .012; c2.scale.set(1.04, 1, 1.04); cupG.add(c2); }
+const lid = cyl(.046, .046, .004, M.foam, 0, .112, 0, cupG); lid.visible = false;
+const cupLiq = new THREE.Mesh(new THREE.BufferGeometry(), liqMat(0xdff0ff, .55)); cupG.add(cupLiq); let cupDrawn = -1;
+const th = new THREE.Group(); th.position.set(.34, TOP, .1); scene.add(th); th.name = "thermo";
+box(.06, .025, .1, new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: .5 }), 0, .0125, 0, th); const tdisp = display(.045, .02, th, 0, .0255, .005, -Math.PI / 2); tdisp.set("--.-", "°C");
+const probe = new THREE.Group(); scene.add(probe); cyl(.0018, .0018, .16, M.steel, 0, .08, 0, probe); cyl(.004, .004, .03, M.dark, 0, .17, 0, probe);
+function placeProbe() { if (st.probe === "cup") { probe.position.set(.08 + .015, TOP + .01, -.04); probe.rotation.z = .08; } else { probe.position.set(.24, TOP + .028, .2); probe.rotation.z = Math.PI / 2; } }
+const boat = box(.045, .008, .045, M.white, bal.g.position.x, bal.panY + .004, bal.g.position.z - .02); boat.visible = false;
+for (let i = 0; i < 9; i++) { const r = vlRng("hesspel|" + i); const p = new THREE.Mesh(new THREE.SphereGeometry(.0035, 10, 8), M.white); p.position.set((r() - .5) * .026, .006, (r() - .5) * .026); p.scale.y = .7; boat.add(p); }
+// ---------- state
+function partNow() { return st.cup ? LIQ[st.cup].part : null; }
+function tempNow() { if (st.probe !== "cup" || !st.cup) return null; return vlRound(st.addAt == null ? S.T[st.cup] : vhTemp(st.Ti, st.dT, (performance.now() - st.addAt) / 1000, st.tau), 1); }
+function finalT() { return vlRound(st.Ti + st.dT, 1); }
+function tShown() { const t = tempNow(); return t == null ? "--.-" : t.toFixed(1); }
+function showBal() { st.disp = vpBalance(st.boat ? st.boatM : 0, SEED, ++st.n).toFixed(4); bal.d.set(st.disp + " g"); boat.visible = st.boat; }
+function begin(part, run, tau, d) { st.Ti = S.T[st.cup]; st.dT = run.dT; st.tau = tau; st.addAt = performance.now(); lid.visible = true; st.truth[part] = Object.assign({ ti: st.Ti, dT: run.dT, dH: run.dH }, d); }
+// ---------- actions
+function measure(k) { if (!PPE.on) return need(); if (st.cylV > .05) return toast("The cylinder isn't empty. Pour it out first.", "bad");
+  if (st.cylLast && st.cylLast !== k && !st.rinsed) return toast("Rinse the cylinder with distilled water before measuring a different liquid.", "bad");
+  const bo = BOT[k]; handTo(handR, wp(bo, .14), { dur: .5, hold: .9, during: q => { bo.rotation.z = -Math.sin(q * Math.PI) * 1.1; }, done: () => { bo.rotation.z = 0;
+    st.cyl = k; st.cylV = vhFill(S, LIQ[k].vol, ++st.nF); st.cylLast = k; st.rinsed = false; log("Filled the 100 mL graduated cylinder to about " + LIQ[k].vol + " mL with " + LIQ[k].name + "."); toast("Read the volume yourself."); focus("cyl"); } }); }
+function readCyl() { if (st.cylV <= .05) return toast("The cylinder is empty.", "bad"); const k = st.cyl, L = LIQ[k];
+  openReading({ title: "Read the graduated cylinder", note: "Eye level with the bottom of the meniscus; 1 mL marks, estimate to 0.1 mL. This reading goes in: " + LBL[L.vk] + ".", label: "Volume (mL)", example: L.vol.toFixed(1), dec: 1,
+    decMsg: "Read a 100 mL cylinder to 0.1 mL (e.g. " + L.vol.toFixed(1) + ").", draw: c => drawMeniscus(c, st.cylV, { minor: 1, labelEvery: 10, span: 6, foot: "100 mL graduated cylinder · " + L.name }),
+    record: v => { st.rec[L.vk] = v.toFixed(1); mark({ va: "vA", vb: "vB", vc1: "vC", vc2: "nC" }[L.vk]); log("Recorded " + LBL[L.vk] + ": " + v.toFixed(1) + " (student reading)."); drawTable(); } }); }
+function pourCup() { if (!PPE.on) return need(); if (st.cylV <= .05) return toast("The cylinder is empty.", "bad"); const k = st.cyl;
+  if (!st.cup) { if (k === "naoh1") return toast("In this procedure the NaOH solution is poured into the 1.00 M HCl already in the cup. Put the acid in first.", "bad"); }
+  else if (st.added) return toast("This run is finished. Empty and rinse the cup before starting the next part.", "bad");
+  else if (!(st.cup === "hcl1" && k === "naoh1")) return toast("The cup already holds " + LIQ[st.cup].name + ". This experiment doesn't include mixing it with " + LIQ[k].name + ": empty the cup first.", "bad");
+  else if (st.probe !== "cup") return toast("Put the thermometer in the cup first, so you see the temperature rise.", "bad");
+  handTo(handR, wp(cupG, .14), { dur: .45, hold: .9, during: q => { cylr.g.rotation.z = -Math.sin(q * Math.PI) * 1.5; }, done: () => { cylr.g.rotation.z = 0; const v = st.cylV; st.cylV = 0; st.cyl = null;
+    if (!st.cup) { st.cup = k; st.cupV = v; st.added = null; st.addAt = null; log("Poured the " + LIQ[k].name + " into the coffee-cup calorimeter."); }
+    else { const d = { v1: st.cupV, v2: v }; begin("C", vhRun("C", d), 2.5, d); st.cupV += v; st.added = "naoh1"; log("Poured the 1.00 M NaOH into the acid all at once, covered the cup and stirred."); toast("Watch the thermometer."); } } }); }
+function rinseCyl() { if (st.cylV > .05) return toast("Empty the cylinder first.", "bad"); handTo(handR, wp(wash, .12), { dur: .4, hold: .6, done: () => { st.rinsed = true; log("Rinsed the cylinder with distilled water and drained it."); toast("Cylinder rinsed."); } }); }
+function emptyCyl() { if (!PPE.on) return need(); if (st.cylV <= .05) return toast("The cylinder is empty."); const was = LIQ[st.cyl].name; st.cylV = 0; st.cyl = null; log("Poured the " + was + " from the cylinder into aqueous waste."); toast("Cylinder emptied. Rinse it before the next liquid."); }
+function weigh() { if (!PPE.on) return need(); if (st.boat) return toast("There are already pellets in the weighing boat.", "bad");
+  if (!st.cup || st.cup === "hcl1") return toast(st.cup ? "Part C uses NaOH solution, not pellets." : "NaOH pellets take up water from the air. Get the liquid into the cup and record its temperature first, then weigh.", "bad");
+  if (st.added) return toast("This run is finished. Empty and rinse the cup first.", "bad");
+  handTo(handL, wp(bal.g, .1), { dur: .45, hold: .7, done: () => { st.boat = true; st.boatM = vhPellets(S, ++st.nW); showBal(); log("Tared a weighing boat and scooped NaOH pellets into it with a spatula. Closed the jar at once."); focus("balance"); } }); }
+function readBal() { const k = st.cup === "hcl05" ? "mb" : "ma";
+  openReading({ title: "Read the balance", note: "Analytical balance, 0.0001 g. This reading goes in: " + LBL[k] + ".", label: "Mass (g)", example: "1.9034", dec: 4, decMsg: "Record four decimal places (e.g. 1.9034).",
+    draw: c => drawDigital(c, st.disp + " g", "Analytical balance", st.boat ? "Tared weighing boat with NaOH pellets" : "Pan empty"),
+    record: v => { st.rec[k] = v.toFixed(4); if (st.boat) mark(k === "ma" ? "mA" : "mB"); log("Recorded " + LBL[k] + ": " + v.toFixed(4) + " (student reading)" + (st.boat ? "" : " — note: nothing is on the pan") + "."); drawTable(); } }); }
+function addPellets() { if (!PPE.on) return need(); if (!st.boat) return toast("Weigh the pellets first.", "bad"); if (!st.cup || st.cup === "hcl1" || st.added) return toast("The cup isn't ready for pellets.", "bad");
+  if (st.probe !== "cup") return toast("Put the thermometer in the cup first, so you see the temperature rise.", "bad");
+  handTo(handL, wp(cupG, .14), { dur: .5, hold: .8, done: () => { const part = partNow(), d = { vol: st.cupV, mass: st.boatM }; begin(part, vhRun(part, d), 7, d); st.added = "pellets"; st.boat = false; showBal();
+    log("Tipped all the pellets into the cup, covered it and stirred until they dissolved."); toast("Watch the thermometer."); } }); }
+function moveProbe(w) { if (!PPE.on) return need(); if (w === st.probe) return toast("The thermometer is already there."); handTo(handL, wp(w === "cup" ? cupG : th, .1), { dur: .4, hold: .4, done: () => { st.probe = w; placeProbe(); log(w === "cup" ? "Put the thermometer in the cup." : "Rinsed and dried the thermometer and put it down."); } }); }
+function readT() { if (st.probe !== "cup") return toast("Put the thermometer in the cup first.", "bad"); if (!st.cup) return toast("The cup is empty.", "bad");
+  const p = partNow().toLowerCase(), k = (st.addAt == null ? "ti" : "tf") + p;
+  openReading({ title: "Read the thermometer", note: "Digital thermometer, 0.1 °C. " + (st.addAt != null ? "Record the highest value it reaches. " : "Wait until the reading is steady. ") + "This reading goes in: " + LBL[k] + ".", label: "Temperature (°C)", example: "22.0", dec: 1, live: true,
+    decMsg: "Record the thermometer to 0.1 °C (e.g. 22.0).", draw: c => drawDigital(c, tShown() + " °C", "Digital thermometer", st.addAt != null && tempNow() < finalT() ? "Still rising" : "Steady"),
+    record: v => { st.rec[k] = v.toFixed(1); const up = p.toUpperCase();
+      if (st.addAt == null) mark("ti" + up); else if (tempNow() >= finalT()) mark("tf" + up); else toast("Recorded. Note: the temperature was still rising, so this is not the highest value.");
+      log("Recorded " + LBL[k] + ": " + v.toFixed(1) + " (student reading)" + (st.addAt != null && tempNow() < finalT() ? " — note: read while still rising" : "") + "."); drawTable(); } }); }
+function stir() { if (!st.cup) return toast("The cup is empty.", "bad"); handTo(handL, wp(cupG, .12), { dur: .3, hold: .8 }); log("Swirled the cup gently."); }
+function empty() { if (!PPE.on) return need(); if (!st.cup) return toast("The cup is already empty."); const was = st.added ? "the finished mixture" : LIQ[st.cup].name;
+  st.cup = null; st.cupV = 0; st.added = null; st.addAt = null; lid.visible = false; log("Emptied " + was + " into aqueous waste, then rinsed and dried the cup."); toast("Cup emptied, rinsed and dried."); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = Object.keys(LBL).map(k => `<tr><th scope="row" style="text-align:left;font-weight:400">${LBL[k]}</th><td><input data-k="${k}" aria-label="${LBL[k]}" value="${st.rec[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function nv(k) { return st.rec[k] === "" ? NaN : Number(st.rec[k]); }
+function own(p) { return p === "A" ? { vol: nv("va"), mass: nv("ma"), ti: nv("tia"), tf: nv("tfa") } : p === "B" ? { vol: nv("vb"), mass: nv("mb"), ti: nv("tib"), tf: nv("tfb") } : { v1: nv("vc1"), v2: nv("vc2"), ti: nv("tic"), tf: nv("tfc") }; }
+function check() { const NAME = { A: "ΔH₁ (pellets in water)", B: "ΔH₂ (pellets in acid)", C: "ΔH₃ (solution into acid)" }, ans = {}, out = []; let all = true;
+  for (const p of "ABC") { const raw = $("#ans" + p).value.trim(); if (raw === "") { all = false; out.push("• " + NAME[p] + ": not entered yet."); continue; }
+    ans[p] = Number(num(raw).replace(/[−–]/g, "-")); if (!isFinite(ans[p])) { all = false; out.push("❌ " + NAME[p] + ": enter a number, such as -45.2."); continue; } const g = vhGrade(p, Object.assign(own(p), { answer: ans[p] })); if (!g.ok) all = false;
+    out.push((g.ok ? "✅ " : "❌ ") + NAME[p] + (g.own == null ? ": " + g.reason : " " + g.reason + (g.ok ? " Compared with the accepted " + VH_ACCEPTED[p].toFixed(2) + " kJ/mol, your value is off by " + (g.accuracy * 100).toFixed(1) + "% — graded separately." : ""))); }
+  if (all) { const h = vhHess(ans.A, ans.B, ans.C); out.push("Hess's law with your values: ΔH₁ + ΔH₃ = " + h.sum.toFixed(1) + " kJ/mol against ΔH₂ = " + ans.B.toFixed(1) + " kJ/mol, a difference of " + (h.diff * 100).toFixed(1) + "%."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+placeProbe(); showBal();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, tempNow, finalT, partNow, skip(s) { if (st.addAt != null) st.addAt -= s * 1000; } },
+  FOCI: { bench: { p: [-.04, 1.47, .95], t: [-.04, .97, -.05] }, cyl: { p: [-.1, 1.22, .46], t: [-.16, 1.04, .08] }, cup: { p: [.14, 1.24, .34], t: [.08, 1.0, -.04] }, balance: { p: [-.38, 1.28, .42], t: [-.42, 1.0, -.1] } },
+  ACTIONS: {
+    dw: () => [["Measure 100 mL in the cylinder", () => measure("water")], ["Information", () => info("Distilled water for Part A.")]],
+    hcl05: () => [["Measure 100 mL in the cylinder", () => measure("hcl05")], ["Information", () => info("Hydrochloric acid, HCl, 0.50 M, for Part B. Corrosive: avoid skin and eye contact.")]],
+    hcl1: () => [["Measure 50 mL in the cylinder", () => measure("hcl1")], ["Information", () => info("Hydrochloric acid, HCl, 1.00 M, for Part C. Corrosive: avoid skin and eye contact.")]],
+    naoh1: () => [["Measure 50 mL in the cylinder", () => measure("naoh1")], ["Information", () => info("Sodium hydroxide solution, NaOH, 1.00 M, for Part C. Corrosive: avoid skin and eye contact.")]],
+    pellets: () => [["Weigh about 2 g in a tared weighing boat", weigh], ["Information", () => info("Solid sodium hydroxide, NaOH, 39.997 g/mol. Corrosive, and it takes up water from the air: keep the jar closed, never touch the pellets, and weigh just before use.")]],
+    balance: () => [["Read the display", readBal], ["Add the pellets to the cup", addPellets], ["Look closely", () => focus("balance")]],
+    cylinder: () => [["Read the volume", readCyl], ["Pour into the coffee cup", pourCup], ["Rinse with distilled water", rinseCyl], ["Look closely", () => focus("cyl")], ["Pour it into aqueous waste", emptyCyl]],
+    cup: () => [["Put the thermometer in", () => moveProbe("cup")], ["Swirl", stir], ["Empty, rinse and dry", empty], ["Look closely", () => focus("cup")]],
+    thermo: () => [["Read the thermometer", readT], ["Put the probe in the cup", () => moveProbe("cup")], ["Put it down", () => moveProbe("rest")]],
+    wash: () => [["Rinse the cylinder", rinseCyl]],
+    waste: () => [["Empty the cup", empty]],
+  },
+  NAMES: { dw: "Distilled water", hcl05: "HCl 0.50 M", hcl1: "HCl 1.00 M", naoh1: "NaOH 1.00 M", pellets: "NaOH pellets", balance: "Analytical balance", cylinder: "Graduated cylinder 100 mL", cup: "Coffee-cup calorimeter", thermo: "Digital thermometer", waste: "Aqueous waste" },
+  PICK: { dw: bW, hcl05: bA, hcl1: bB, naoh1: bN, pellets: jar, balance: bal.g, cylinder: cylr.g, cup: cupG, thermo: th },
+  NEXT: { vA: "dw", tiA: "thermo", mA: "pellets", tfA: "balance", vB: "hcl05", tiB: "thermo", mB: "pellets", tfB: "balance", vC: "hcl1", tiC: "thermo", nC: "naoh1", tfC: "cylinder" },
+  ORDER: ["dw", "hcl05", "hcl1", "naoh1", "pellets", "balance", "cylinder", "cup", "thermo"],
+  WORDS: { dw: "distilled water bottle", hcl05: "hydrochloric acid hcl 0.50 bottle", hcl1: "hydrochloric acid hcl 1.00 bottle", naoh1: "sodium hydroxide naoh solution bottle", pellets: "sodium hydroxide naoh solid pellets jar", balance: "balance mass weigh boat", cylinder: "graduated cylinder volume", cup: "coffee cup calorimeter styrofoam lid", thermo: "thermometer temperature probe" },
+  SEARCH_HINT: "pellets, cup, thermometer",
+  sub(k) { if (k === "thermo") return "Shows " + tShown() + " °C. " + (st.probe === "cup" ? "Probe in the cup." : "Probe on the bench."); if (k === "cylinder") return st.cylV > .05 ? "Holds " + LIQ[st.cyl].name + ". Read it yourself." : "Empty" + (st.rinsed ? ", rinsed." : ".");
+    if (k === "cup") return !st.cup ? "Empty and dry." : st.added ? "Run finished: Part " + partNow() + "." : "Holds " + LIQ[st.cup].name + "."; if (k === "balance") return st.boat ? "Weighing boat with pellets on the pan." : "Pan empty."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["pellets", "#f6f6f2", "NaOH pellets", "corrosive solid"], ["dw", "#dff0ff", "Distilled water", "Part A"], ["hcl05", "#b8322a", "HCl 0.50 M", "Part B, corrosive"], ["hcl1", "#b8322a", "HCl 1.00 M", "Part C, corrosive"], ["naoh1", "#2c3338", "NaOH 1.00 M", "Part C, corrosive"]],
+    equip: [["balance", "#cfe6ff", "Analytical balance", "0.0001 g"], ["cylinder", "#cfe6ff", "Graduated cylinder 100 mL", "read to 0.1 mL"], ["cup", "#fbfbf8", "Coffee-cup calorimeter", "two nested cups, lid"], ["thermo", "#f0c419", "Digital thermometer", "0.1 °C"], ["waste", "#f0c419", "Aqueous waste", ""]],
+    safety: "Goggles and gloves are required. Solid NaOH and its solutions burn skin and eyes, and the pellets release a lot of heat as they dissolve: never touch them, and rinse any splash with water for 15 minutes. Finished mixtures go to <b>Aqueous waste</b>." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Three runs in the same coffee cup. This model is an ideal calorimeter: no heat is lost to the cup or the room. Read every value yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Measurement</th><th scope="col">Your reading</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">For each part: q = m × c × ΔT, with c = 4.184 J g⁻¹ °C⁻¹ and m = millilitres of liquid × 1.00 g/mL, plus the grams of pellets in Parts A and B. ΔH = −q ÷ moles of NaOH (39.997 g/mol; in Part C, moles of the limiting solution). Heat was released, so each ΔH is negative.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <span><label for="ansA">ΔH₁, pellets in water (kJ/mol)</label><br><input id="ansA" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansB">ΔH₂, pellets in acid (kJ/mol)</label><br><input id="ansB" inputmode="decimal" style="width:110px"></span>
+    <span><label for="ansC">ΔH₃, solution into acid (kJ/mol)</label><br><input id="ansC" inputmode="decimal" style="width:110px"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { cylr.setV(st.cylV, st.cyl ? LIQ[st.cyl].col : undefined); tdisp.set(tShown(), "°C");
+    if (Math.abs(st.cupV - cupDrawn) > .05) { const L = liquidIn(CUPP, st.cupV, .002); cupLiq.geometry.dispose(); cupLiq.geometry = L.g; cupDrawn = st.cupV; cupLiq.visible = st.cupV > .5; } },
 };
 };
 
