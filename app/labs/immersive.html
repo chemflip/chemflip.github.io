@@ -688,6 +688,63 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Le Châtelier's principle on the virtual bench (Part 151 / 173; registry gen-51, gen-52) ==========
+   Two equilibria in test tubes, each disturbed by adding or removing a species and by changing the temperature:
+     Fe system   Fe3+(aq) + SCN-(aq) ⇌ FeSCN2+(aq)                      exothermic; product is blood red (447 nm)
+     Co system   Co(H2O)6 2+(aq) + 4 Cl-(aq) ⇌ CoCl4 2-(aq) + 6 H2O(l)   endothermic; reactant pink, product blue (690 nm)
+   DETERMINISTIC, never AI. Every observation is computed from the moles in the tube, its volume and its temperature;
+   no "expected colour" is stored for any stress. The model's constants (its assumptions, stated on the bench):
+     * Fe: K = 138 at 25 °C (as in shared/vleq.js), ΔH = -10 kJ/mol, ε = 4700 L/(mol·cm) at 447 nm.
+       Silver nitrate removes thiocyanate 1 : 1 as white AgSCN(s), taken as complete.
+     * Co: K = 7.716 × 10⁻⁴ at 25 °C (equal amounts of the two forms when free chloride is 6.0 M), ΔH = +50 kJ/mol,
+       ε = 600 L/(mol·cm) for CoCl4 2- at 690 nm; water is the solvent and is left out of K. Concentrations stand
+       in for activities, which is a rough approximation in 6 M acid: the DIRECTION of every shift is reliable,
+       the exact fraction is the model's.
+     * K(T) follows the van't Hoff equation with a constant ΔH.
+   A "shift" is judged by the MOLES of product in the tube, not its concentration, so adding a few drops of a
+   colourless solution is not mistaken for a shift just because it dilutes the tube. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound, R = 8.314462;
+  const VQ = { FE: { K: 138, DH: -10000, EPS: 4700, L: 447 }, CO: { K: 1 / 1296, DH: 50000, EPS: 600, L: 690 }, ROOM: 22, HOT: 70, ICE: 2,
+    // stock mixtures a tube is filled with (5.00 mL): concentrations in mol/L
+    STOCK: { fe: { fe: 1.00e-3, scn: 1.00e-3 }, co: { co: 2.00e-3, cl: 6.00 } }, FILL: 5.00,
+    // what each reagent addition contains: mL and mol/L
+    ADD: { fe: { fe3: { mL: 0.10, c: 0.200 }, scn: { mL: 0.10, c: 0.100 }, ag: { mL: 0.10, c: 0.0200 } }, co: { hcl: { mL: 1.00, c: 12.0 }, water: { mL: 2.00, c: 0 } } } };
+  function vqK(sys, T) { const p = sys === "fe" ? VQ.FE : VQ.CO; return p.K * Math.exp(-p.DH / R * (1 / (T + 273.15) - 1 / 298.15)); }
+  /* A freshly filled tube. */
+  function vqTube(sys) { const s = VQ.STOCK[sys], V = VQ.FILL / 1000; return sys === "fe" ? { sys, V: VQ.FILL, T: VQ.ROOM, nFe: s.fe * V, nScn: s.scn * V, nAgScn: 0 } : { sys, V: VQ.FILL, T: VQ.ROOM, nCo: s.co * V, nCl: s.cl * V }; }
+  /* Apply one reagent addition (returns a new tube; unknown reagents for that system return null: unsupported). */
+  function vqAdd(t, what) { const a = (VQ.ADD[t.sys] || {})[what]; if (!a) return null; const n = a.mL / 1000 * a.c, o = Object.assign({}, t, { V: t.V + a.mL });
+    if (t.sys === "fe") { if (what === "fe3") o.nFe += n; else if (what === "scn") o.nScn += n; else { const rem = Math.min(n, t.nScn); o.nScn -= rem; o.nAgScn += rem; } }
+    else if (what === "hcl") o.nCl += n;
+    return o; }
+  function vqTemp(t, T) { return Object.assign({}, t, { T }); }
+  /* Equilibrium composition: moles of product, fraction converted, absorbance at the product's wavelength, colour word. */
+  function vqState(t) { const V = t.V / 1000, K = vqK(t.sys, t.T);
+    if (t.sys === "fe") { const a = t.nFe / V, b = t.nScn / V; let x = 0; if (a > 0 && b > 0) { const s = a + b + 1 / K; x = (s - Math.sqrt(s * s - 4 * a * b)) / 2; }
+      const A = VQ.FE.EPS * x; return { K, nProd: x * V, conc: x, frac: b > 0 ? x / b : 0, A, colour: A < 0.03 ? "almost colourless" : A < 0.2 ? "pale orange" : A < 0.42 ? "orange" : A < 0.6 ? "orange-red" : A < 1.0 ? "red" : "deep red", solid: t.nAgScn > 0 ? "white solid (AgSCN)" : "" }; }
+    const c = t.nCo / V, cl = t.nCl / V; let lo = 0, hi = 1; for (let i = 0; i < 80; i++) { const f = (lo + hi) / 2, free = cl - 4 * f * c; if (free > 0 && f / (1 - f) < K * Math.pow(free, 4)) lo = f; else hi = f; }
+    const f = (lo + hi) / 2, A = VQ.CO.EPS * f * c;
+    return { K, nProd: f * t.nCo, conc: f * c, frac: f, A, colour: f < 0.2 ? "pink" : f < 0.4 ? "pink-violet" : f < 0.6 ? "violet" : f < 0.8 ? "blue-violet" : "blue", solid: "" }; }
+  /* The nine standard stresses of the experiment, each on a fresh tube, and the direction the model gives. */
+  const VQ_STRESS = [["fe", "fe3", "Add Fe(NO₃)₃"], ["fe", "scn", "Add KSCN"], ["fe", "ag", "Add AgNO₃ (removes SCN⁻)"], ["fe", "hot", "Heat"], ["fe", "ice", "Cool in ice"],
+                     ["co", "hcl", "Add concentrated HCl"], ["co", "water", "Add water"], ["co", "hot", "Heat"], ["co", "ice", "Cool in ice"]];
+  function vqApply(t, what) { return what === "hot" ? vqTemp(t, VQ.HOT) : what === "ice" ? vqTemp(t, VQ.ICE) : what === "room" ? vqTemp(t, VQ.ROOM) : vqAdd(t, what); }
+  function vqDir(before, after) { const r = (after.nProd - before.nProd) / before.nProd; return r > 0.02 ? "products" : r < -0.02 ? "reactants" : "none"; }
+  function vqExpected(sys, what) { const t0 = vqTube(sys), t1 = vqApply(t0, what); return t1 ? vqDir(vqState(t0), vqState(t1)) : null; }
+  /* What the colorimeter shows on the n-th reading (±0.003). */
+  function vqRead(seed, A, n) { return rnd(Math.max(0, A + (rngOf("lec|" + seed + "|" + n)() - 0.5) * 0.006), 3); }
+  /* Grading. rows: [{ sys, what, dir, a0, a1 }]. A row is right when the direction matches the model; rows whose
+     recorded absorbances contradict the chosen direction are flagged for the student to look at again. */
+  function vqGrade(rows) { let right = 0; const out = rows.map(r => { const exp = vqExpected(r.sys, r.what), ok = !!r.dir && r.dir === exp; if (ok) right++;
+      const have = isFinite(r.a0) && isFinite(r.a1), seen = have ? (r.a1 > r.a0 * 1.03 ? "products" : r.a1 < r.a0 * 0.97 ? "reactants" : "none") : null;
+      return { ok, answered: !!r.dir, measured: have, agrees: have && !!r.dir ? seen === r.dir : null }; });
+    return { right, total: rows.length, rows: out, ok: right === rows.length && out.every(o => o.measured) }; }
+  const API = { VQ, VQ_STRESS, vqK, vqTube, vqAdd, vqTemp, vqApply, vqState, vqDir, vqExpected, vqRead, vqGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1223,7 +1280,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3914,6 +3971,132 @@ return {
     <span><label for="ansC">K<sub>sp</sub> from the solution in CaCl₂</label><br><input id="ansC" style="width:130px" placeholder="5.1e-6"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
+};
+};
+
+// ---------- Experiment 22: Le Châtelier's principle (shared/vllec.js, gated by tools/verify_vllec.js; used unchanged here: this file is the
+// bench, not the science). Six reusable test tubes, two equilibrium mixtures (iron(III) thiocyanate, cobalt(II) chloride), five reagents,
+// a hot bath, an ice bath and a two-filter colorimeter. Every colour and reading comes from what is really in the tube.
+EXPS.lec = function () {
+const CFG0 = { title: "Le Châtelier's Principle", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_lec") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|lec", KEYS = ["1", "2", "3", "4", "5", "6"];
+const SYS = { fe: { name: "iron(III) thiocyanate", L: VQ.FE.L, cols: ["almost colourless", "pale orange", "orange", "orange-red", "red", "deep red"] }, co: { name: "cobalt(II) chloride", L: VQ.CO.L, cols: ["pink", "pink-violet", "violet", "blue-violet", "blue"] } };
+const REAG = { fe3: "0.10 mL of 0.200 M Fe(NO₃)₃", scn: "0.10 mL of 0.100 M KSCN", ag: "0.10 mL of 0.0200 M AgNO₃", hcl: "1.00 mL of concentrated HCl", water: "2.00 mL of distilled water" };
+const ROWS = VQ_STRESS.map(([sys, what, label]) => ({ sys, what, label, k: sys + "_" + what }));
+const st = { sel: "1", T: {}, filter: 447, inside: null, A: null, msg: "", n: 0, rec: { ctl: { fe: "", co: "" }, a: {}, col: {}, dir: {} } };
+KEYS.forEach(k => st.T[k] = { t: null, adds: [], where: "rack" }); ROWS.forEach(r => { st.rec.a[r.k] = ""; st.rec.col[r.k] = ""; st.rec.dir[r.k] = ""; });
+const STEPS0 = [
+  ["ctl", "Controls: fill one tube with each mixture. Measure the iron tube at 447 nm and the cobalt tube at 690 nm, and record both."],
+  ["fe_c", "Iron system: to three fresh tubes add Fe(NO₃)₃, KSCN and AgNO₃, one change per tube. Note the colour, measure and record each."],
+  ["fe_t", "Iron system: put one fresh tube in the hot bath and another in the ice bath. Measure and record each."],
+  ["co_c", "Cobalt system: add concentrated HCl to one fresh tube and water to another. Note the colour, measure and record each."],
+  ["co_t", "Cobalt system: put one fresh tube in the hot bath and another in the ice bath. Measure and record each."],
+  ["calc", "For each of the nine changes, record the colour you saw and choose which way the equilibrium shifted."]];
+// ---------- bench
+const mkB = (x, name, lines, cap, body) => bottle(x, -.29, name, lines, cap, body);
+const tint = c => new THREE.MeshPhysicalMaterial({ color: c, transmission: .5, roughness: .15, transparent: true, opacity: .78 });
+const B = { mix_fe: mkB(-.58, "mix_fe", [["Fe³⁺ / SCN⁻", 44, true, "#0E2841"], ["equilibrium mixture", 36, true]], M.red, tint(0xe8743a)),
+  mix_co: mkB(-.46, "mix_co", [["CoCl₂ in 6 M HCl", 40, true, "#0E2841"], ["equilibrium mixture", 36, true], ["⚠ Corrosive", 36, true, "#b3261e"]], M.blueCap, tint(0x9a62c4)),
+  fe3: mkB(-.34, "fe3", [["Fe(NO₃)₃", 46, true, "#0E2841"], ["0.200 M", 44, true]], M.red, tint(0xe9c46a)),
+  scn: mkB(-.22, "scn", [["KSCN", 48, true, "#0E2841"], ["0.100 M", 44, true]], M.blueCap),
+  ag: mkB(-.10, "ag", [["AgNO₃", 48, true, "#0E2841"], ["0.0200 M", 44, true], ["stains skin", 34, true]], M.dark, M.amber),
+  hcl: mkB(.02, "hcl", [["Hydrochloric acid", 40, true], ["HCl  12 M", 46, true, "#0E2841"], ["⚠ Corrosive, fumes", 34, true, "#b3261e"]], M.red),
+  water: mkB(.14, "water", [["Distilled", 46, true], ["water", 46, true, "#0E2841"]], M.blueCap) };
+const rack = new THREE.Group(); rack.position.set(-.3, TOP, .06); scene.add(rack); rack.name = "rack";
+box(.34, .012, .06, M.plastic, 0, .006, 0, rack); box(.34, .008, .06, M.plastic, 0, .07, 0, rack); box(.008, .07, .06, M.plastic, -.166, .035, 0, rack); box(.008, .07, .06, M.plastic, .166, .035, 0, rack);
+const TUBE = {}, HOME = {};
+KEYS.forEach((k, i) => { const g = new THREE.Group(); HOME[k] = new THREE.Vector3(-.3 - .135 + i * .054, TOP + .012, .06); g.position.copy(HOME[k]); scene.add(g); g.name = "tube_" + k;
+  const tg = lathe([[0, 0], [.008, .002], [.0105, .009], [.0105, .135], [.012, .137]], M.glass); tg.castShadow = false; tg.renderOrder = 2; g.add(tg);
+  const lq = cyl(.0096, .0096, 1, liqMat(0xffffff, .65), 0, .004, 0, g, 20); lq.scale.y = .0001; lq.visible = false; lq.renderOrder = 1;
+  const solid = cyl(.0094, .006, .006, M.white, 0, .007, 0, g, 16); solid.visible = false;
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.022, .016), new THREE.MeshBasicMaterial({ map: label([["  " + k, 270, true, "#0E2841"]], .022, .016, "#fff") })); lb.position.set(-.135 + i * .054, .04, .031); rack.add(lb);
+  TUBE[k] = { g, lq, solid }; });
+const marker = new THREE.Mesh(new THREE.ConeGeometry(.007, .016, 12), new THREE.MeshBasicMaterial({ color: 0xffb547 })); marker.rotation.x = Math.PI; scene.add(marker);
+function bathAt(x, z, name, text, col) { const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g); g.name = name; const BP = [[0, 0], [.055, 0], [.056, .002], [.056, .1], [.06, .104]], bm = lathe(BP, M.glass); bm.castShadow = false; bm.renderOrder = 2; g.add(bm);
+  const lq = new THREE.Mesh(liquidIn(BP, 620, .002).g, liqMat(col, .45)); lq.renderOrder = 1; g.add(lq); const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.085, .022), new THREE.MeshBasicMaterial({ map: label([[text, 54, true]], .085, .022, "#fff") })); lbl.position.set(0, .035, .0605); g.add(lbl); return g; }
+const hot = bathAt(.06, .12, "hot", "Hot water 70 °C", 0xf2d6c2), ice = bathAt(.24, .16, "ice", "Ice water 2 °C", 0xd8f0ff);
+for (let i = 0; i < 8; i++) { const r = vlRng("lecice|" + i); box(.016, .016, .016, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: .6, roughness: .2, transparent: true, opacity: .8 }), (r() - .5) * .07, .07 + r() * .015, (r() - .5) * .07, ice); }
+const col = new THREE.Group(); col.position.set(.42, TOP, -.1); scene.add(col); col.name = "colorimeter";
+box(.16, .07, .14, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .035, 0, col); box(.03, .004, .03, new THREE.MeshBasicMaterial({ color: 0x050505 }), .04, .071, -.02, col); const cd = display(.085, .03, col, -.025, .0715, .04, -Math.PI / 2);
+// ---------- state
+function stateOf(k) { const o = st.T[k]; return o.t ? vqState(o.t) : null; }
+function single(k) { const o = st.T[k]; if (!o.t) return null; if (!o.adds.length) return o.where === "rack" ? "ctl" : o.where; return o.adds.length === 1 && o.where === "rack" ? o.adds[0] : "mixed"; }
+function tubeColour(o, s) { if (o.t.sys === "fe") { const a = Math.min(1, s.A / 1.2); return new THREE.Color().setRGB(1 - .12 * a, .93 - .72 * a, .78 - .7 * a, THREE.SRGBColorSpace); }
+  return new THREE.Color().setRGB(1 - .78 * s.frac, .56 - .2 * s.frac, .7 + .12 * s.frac, THREE.SRGBColorSpace); }
+function place() { KEYS.forEach((k, i) => { const o = st.T[k], T = TUBE[k], s = stateOf(k);
+    if (st.inside === k) T.g.position.set(.42 + .04, TOP + .03, -.1 - .02); else if (o.where === "hot") T.g.position.set(.06 - .03 + (i % 3) * .03, TOP + .02, .12 + (i < 3 ? -.015 : .015)); else if (o.where === "ice") T.g.position.set(.24 - .03 + (i % 3) * .03, TOP + .02, .16 + (i < 3 ? -.015 : .015)); else T.g.position.copy(HOME[k]);
+    T.lq.visible = !!s; T.solid.visible = !!(s && s.solid); if (s) { const h = Math.max(.0001, o.t.V / 10 * .1); T.lq.scale.y = h; T.lq.position.y = .004 + h / 2; T.lq.material.color.copy(tubeColour(o, s)); } });
+  const p = TUBE[st.sel].g.position; marker.position.set(p.x, p.y + .16, p.z); }
+function measureNow() { st.A = null; st.msg = ""; if (!st.inside) return; const o = st.T[st.inside]; if (!o.t) { st.msg = "The tube is empty."; return; }
+  if (SYS[o.t.sys].L !== st.filter) { st.msg = "This lab simulates the " + SYS[o.t.sys].name + " system at " + SYS[o.t.sys].L + " nm only: no reading at " + st.filter + " nm."; return; } st.A = vqRead(SEED, vqState(o.t).A, ++st.n).toFixed(3); }
+function showCol() { cd.set(st.A == null ? "-.---" : st.A, st.filter + " nm"); }
+function describe(k) { const s = stateOf(k); return s ? s.colour + (s.solid ? ", with a " + s.solid : "") : "empty"; }
+function mixName(o) { return SYS[o.t.sys].name + " mixture"; }
+// ---------- actions
+function select(k) { st.sel = k; place(); toast("Working with tube " + k + "."); }
+function fill(sys) { if (!PPE.on) return need(); const k = st.sel, o = st.T[k]; if (o.t) return toast("Tube " + k + " is not empty. Empty and rinse it first, or choose another tube.", "bad");
+  handTo(handR, wp(TUBE[k].g, .15), { dur: .45, hold: .7, done: () => { o.t = vqTube(sys); o.adds = []; o.where = "rack"; place(); log("Measured 5.00 mL of the " + SYS[sys].name + " equilibrium mixture into tube " + k + ". It is " + describe(k) + "."); } }); }
+function add(what) { if (!PPE.on) return need(); const k = st.sel, o = st.T[k]; if (!o.t) return toast("Tube " + k + " is empty. Fill it with one of the equilibrium mixtures first.", "bad");
+  if (o.where !== "rack") return toast("Put tube " + k + " back in the rack before adding to it.", "bad"); const next = vqAdd(o.t, what);
+  if (!next) return toast("This experiment doesn't include adding " + REAG[what].replace(/^[\d.]+ mL of /, "") + " to the " + SYS[o.t.sys].name + " system.", "bad"); if (next.V > 10.01) return toast("Tube " + k + " is full.", "bad");
+  handTo(handR, wp(TUBE[k].g, .15), { dur: .4, hold: .6, done: () => { const before = describe(k); o.t = next; o.adds.push(what); if (st.inside === k) { measureNow(); showCol(); } place();
+    log("Added " + REAG[what] + " to tube " + k + " and mixed. Before: " + before + ". After: " + describe(k) + "."); toast("Tube " + k + " is now " + describe(k) + "."); } }); }
+function move(k, where) { if (!PPE.on) return need(); const o = st.T[k]; if (!o.t) return toast("Tube " + k + " is empty.", "bad"); if (o.where === where && st.inside !== k) return toast("Tube " + k + " is already there.");
+  handTo(handL, wp(where === "hot" ? hot : where === "ice" ? ice : rack, .14), { dur: .45, hold: .6, done: () => { const before = describe(k); if (st.inside === k) { st.inside = null; measureNow(); showCol(); } o.where = where; o.t = vqTemp(o.t, where === "hot" ? VQ.HOT : where === "ice" ? VQ.ICE : VQ.ROOM); place();
+    log((where === "rack" ? "Put tube " + k + " back in the rack and let it return to room temperature." : "Stood tube " + k + " in the " + (where === "hot" ? "hot-water bath (70 °C)" : "ice bath (2 °C)") + " for a few minutes.") + " Before: " + before + ". After: " + describe(k) + "."); toast("Tube " + k + " is now " + describe(k) + "."); } }); }
+function insert(k) { if (!PPE.on) return need(); if (!st.T[k].t) return toast("Tube " + k + " is empty.", "bad"); handTo(handR, wp(col, .1), { dur: .4, hold: .5, done: () => { st.inside = k; measureNow(); showCol(); place(); log("Wiped tube " + k + " and put it in the colorimeter" + (st.T[k].where !== "rack" ? " straight from its bath" : "") + "."); } }); }
+function takeOut() { if (!st.inside) return toast("The colorimeter is empty."); st.inside = null; measureNow(); showCol(); place(); }
+function setFilter(L) { st.filter = L; measureNow(); showCol(); log("Set the colorimeter filter to " + L + " nm."); }
+function readA() { if (!st.inside) return toast("Put a tube in the colorimeter first.", "bad"); const k = st.inside, o = st.T[k], w = single(k), sys = o.t.sys, key = sys + "_" + w, known = w === "ctl" || st.rec.a[key] !== undefined;
+  openReading({ title: "Read the colorimeter", note: "Record the absorbance to three decimal places. " + (st.msg || (w === "ctl" ? "This reading goes in: " + SYS[sys].name + " control." : known ? "This reading goes in: " + ROWS.find(r => r.k === key).label + " (" + SYS[sys].name + ")." : "This tube has had more than one change, so the reading is not filed in the table.")), label: "Absorbance", example: "0.532", dec: 3, decMsg: "Record absorbance to three decimal places (e.g. 0.532).",
+    draw: c => drawDigital(c, st.A == null ? "-.---" : st.A, "Colorimeter · " + st.filter + " nm", "Tube " + k + ": " + describe(k)),
+    record: v => { if (st.A == null) { toast("There is no reading to record. " + st.msg, "bad"); return; } if (w === "ctl") st.rec.ctl[sys] = v.toFixed(3); else if (known) st.rec.a[key] = v.toFixed(3); else { toast("Not filed: use a fresh tube with one change only."); return; }
+      const R = st.rec; if (R.ctl.fe !== "" && R.ctl.co !== "") mark("ctl"); const has = (...ks) => ks.every(q => R.a[q] !== ""); if (has("fe_fe3", "fe_scn", "fe_ag")) mark("fe_c"); if (has("fe_hot", "fe_ice")) mark("fe_t"); if (has("co_hcl", "co_water")) mark("co_c"); if (has("co_hot", "co_ice")) mark("co_t");
+      log("Recorded A = " + v.toFixed(3) + " at " + st.filter + " nm for tube " + k + " (" + (w === "ctl" ? "control" : ROWS.find(r => r.k === key).label) + ", " + describe(k) + "; student reading)."); drawTable(); } }); }
+function emptyTube(k) { if (!PPE.on) return need(); const o = st.T[k]; if (!o.t) return toast("Tube " + k + " is already empty."); if (st.inside === k) { st.inside = null; measureNow(); showCol(); } st.T[k] = { t: null, adds: [], where: "rack" }; place(); log("Emptied tube " + k + " into the waste beaker and rinsed it with distilled water."); }
+// ---------- data and conclusions
+const DIRS = [["", "Choose…"], ["products", "Toward products (right)"], ["reactants", "Toward reactants (left)"], ["none", "No shift"]];
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return; const R = st.rec, sel = (kind, k, opts, lab) => `<select data-${kind}="${k}" aria-label="${lab}">${opts.map(([v, t]) => `<option value="${v}"${R[kind][k] === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+  tb.innerHTML = ["fe", "co"].map(s => `<tr><th scope="row" style="text-align:left">${s === "fe" ? "Iron" : "Cobalt"} system, control</th><td><input data-ctl="${s}" aria-label="Absorbance of the ${SYS[s].name} control" value="${R.ctl[s]}" inputmode="decimal"></td><td colspan="2" style="opacity:.75">${s === "fe" ? "Fe³⁺ + SCN⁻ ⇌ FeSCN²⁺, measured at 447 nm" : "Co(H₂O)₆²⁺ + 4 Cl⁻ ⇌ CoCl₄²⁻ + 6 H₂O, measured at 690 nm"}</td></tr>`).join("") +
+    ROWS.map(r => `<tr><th scope="row" style="text-align:left;font-weight:400">${r.sys === "fe" ? "Iron" : "Cobalt"}: ${r.label}</th><td><input data-a="${r.k}" aria-label="Absorbance after: ${r.label}" value="${R.a[r.k]}" inputmode="decimal"></td><td>${sel("col", r.k, [["", "Choose…"]].concat(SYS[r.sys].cols.map(c => [c, c])), "Colour after: " + r.label)}</td><td>${sel("dir", r.k, DIRS, "Shift after: " + r.label)}</td></tr>`).join("");
+  tb.querySelectorAll("input,select").forEach(i => i.onchange = e => { const d = e.target.dataset, v = e.target.value; if (d.ctl) R.ctl[d.ctl] = num(v); else if (d.a) R.a[d.a] = num(v); else if (d.col) R.col[d.col] = v; else R.dir[d.dir] = v; saved(); }); }
+function check() { const R = st.rec, nv = s => s === "" ? NaN : Number(s), g = vqGrade(ROWS.map(r => ({ sys: r.sys, what: r.what, dir: R.dir[r.k], a0: nv(R.ctl[r.sys]), a1: nv(R.a[r.k]) })));
+  const miss = ROWS.filter((r, i) => !g.rows[i].measured || !g.rows[i].answered).map(r => (r.sys === "fe" ? "Iron: " : "Cobalt: ") + r.label), wrong = ROWS.filter((r, i) => g.rows[i].answered && !g.rows[i].ok), odd = ROWS.filter((r, i) => g.rows[i].agrees === false);
+  const out = [(g.ok ? "✅ " : "❌ ") + g.right + " of " + g.total + " shifts are identified correctly."];
+  if (miss.length) out.push("Still needs a control reading, a reading after the change, or a direction: " + miss.join("; ") + ".");
+  if (wrong.length) out.push("Think again about: " + wrong.map(r => (r.sys === "fe" ? "Iron: " : "Cobalt: ") + r.label).join("; ") + ". Ask which species the change added or removed, or which direction absorbs heat.");
+  if (odd.length) out.push("Your own readings don't match the direction you chose for: " + odd.map(r => (r.sys === "fe" ? "Iron: " : "Cobalt: ") + r.label).join("; ") + ". The product is the coloured species measured, so more product means a higher absorbance.");
+  if (g.ok) { out.push("The colours you recorded are part of your notebook and are not graded."); mark("calc"); } $("#calc-msg").innerHTML = out.join("<br>"); }
+place(); showCol();
+const tubeActs = k => () => [["Work with this tube", () => select(k)], ["Put it in the hot-water bath", () => move(k, "hot")], ["Put it in the ice bath", () => move(k, "ice")], ["Put it back in the rack", () => move(k, "rack")], ["Measure it in the colorimeter", () => insert(k)], ["Empty and rinse it", () => emptyTube(k)]];
+const A = { mix_fe: () => [["Fill the tube you are working with (5.00 mL)", () => fill("fe")], ["Information", () => info("Iron(III) nitrate and potassium thiocyanate, each 0.00100 M, in dilute nitric acid, at equilibrium: Fe³⁺ + SCN⁻ ⇌ FeSCN²⁺ (red). Forming the red complex releases heat.")]],
+  mix_co: () => [["Fill the tube you are working with (5.00 mL)", () => fill("co")], ["Information", () => info("Cobalt(II) chloride, 0.00200 M, in 6 M hydrochloric acid, at equilibrium: Co(H₂O)₆²⁺ (pink) + 4 Cl⁻ ⇌ CoCl₄²⁻ (blue) + 6 H₂O. Forming the blue complex absorbs heat. Corrosive.")]],
+  colorimeter: () => [["Read the absorbance", readA], ["Use the 447 nm filter", () => setFilter(447)], ["Use the 690 nm filter", () => setFilter(690)], ["Take the tube out", takeOut], ["Look closely", () => focus("col")]],
+  hot: () => [["Put the tube you are working with in", () => move(st.sel, "hot")]], ice: () => [["Put the tube you are working with in", () => move(st.sel, "ice")]], rack: () => [["Put the tube you are working with back", () => move(st.sel, "rack")], ["Look closely", () => focus("rack")]],
+  waste: () => [["Empty the tube you are working with", () => emptyTube(st.sel)]] };
+const INFO = { fe3: "Iron(III) nitrate, 0.200 M: adds Fe³⁺.", scn: "Potassium thiocyanate, 0.100 M: adds SCN⁻. Harmful.", ag: "Silver nitrate, 0.0200 M: Ag⁺ removes SCN⁻ from solution as white solid AgSCN. Stains skin and clothing.", hcl: "Concentrated hydrochloric acid, 12 M: adds Cl⁻. Corrosive, with choking fumes: use it at the fume hood.", water: "Distilled water: dilutes everything in the tube." };
+Object.keys(REAG).forEach(w => { A[w] = () => [["Add " + REAG[w].replace(/ of .*/, "") + " to the tube you are working with", () => add(w)], ["Information", () => info(INFO[w])]]; });
+const NAMES = { mix_fe: "Fe³⁺ / SCN⁻ equilibrium mixture", mix_co: "CoCl₂ in 6 M HCl equilibrium mixture", fe3: "Fe(NO₃)₃ 0.200 M", scn: "KSCN 0.100 M", ag: "AgNO₃ 0.0200 M", hcl: "HCl 12 M", water: "Distilled water", colorimeter: "Colorimeter", hot: "Hot-water bath", ice: "Ice bath", rack: "Test-tube rack", waste: "Waste" },
+  PICK = Object.assign({ colorimeter: col, hot, ice, rack }, B), WORDS = { mix_fe: "iron thiocyanate equilibrium mixture red", mix_co: "cobalt chloride equilibrium mixture pink blue", fe3: "iron nitrate", scn: "potassium thiocyanate kscn", ag: "silver nitrate agno3", hcl: "hydrochloric acid concentrated", water: "distilled water dilute", colorimeter: "colorimeter absorbance filter", hot: "hot water bath heat", ice: "ice bath cool", rack: "rack tubes" };
+KEYS.forEach(k => { A["tube_" + k] = tubeActs(k); NAMES["tube_" + k] = "Test tube " + k; PICK["tube_" + k] = TUBE[k].g; WORDS["tube_" + k] = "test tube " + k; });
+return {
+  CFG, CFG0, STEPS0, st, lab: { st, stateOf, single, describe },
+  FOCI: { bench: { p: [-.04, 1.5, 1.0], t: [-.04, .98, -.05] }, rack: { p: [-.3, 1.22, .46], t: [-.3, 1.02, .06] }, col: { p: [.42, 1.25, .35], t: [.42, 1.03, -.1] } },
+  ACTIONS: A, NAMES, PICK, NEXT: { ctl: "mix_fe", fe_c: "mix_fe", fe_t: "hot", co_c: "mix_co", co_t: "hot" },
+  ORDER: ["mix_fe", "mix_co", "tube_1", "tube_2", "tube_3", "tube_4", "tube_5", "tube_6", "fe3", "scn", "ag", "hcl", "water", "hot", "ice", "colorimeter"],
+  WORDS, SEARCH_HINT: "tube 1, colorimeter, ice bath",
+  sub(k) { if (k.startsWith("tube_")) { const q = k.slice(5), o = st.T[q]; return (q === st.sel ? "You are working with this tube. " : "") + (o.t ? "Holds the " + mixName(o) + ": " + describe(q) + ". " + ({ rack: "In the rack.", hot: "In the hot bath.", ice: "In the ice bath." })[o.where] : "Empty."); }
+    if (k === "colorimeter") return "Filter " + st.filter + " nm. " + (st.inside ? "Holds tube " + st.inside + "." : "Empty."); return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["mix_fe", "#e8743a", "Fe³⁺ / SCN⁻ mixture", "red complex, 447 nm"], ["mix_co", "#9a62c4", "CoCl₂ in 6 M HCl", "pink ⇌ blue, 690 nm; corrosive"], ["fe3", "#e9c46a", "Fe(NO₃)₃ 0.200 M", "adds Fe³⁺"], ["scn", "#f2f6fa", "KSCN 0.100 M", "adds SCN⁻"], ["ag", "#8a5a2b", "AgNO₃ 0.0200 M", "removes SCN⁻"], ["hcl", "#b8322a", "HCl 12 M", "adds Cl⁻; fume hood"], ["water", "#dff0ff", "Distilled water", "dilutes"]],
+    equip: [["rack", "#cfe6ff", "Six test tubes", "reusable"], ["hot", "#f2d6c2", "Hot-water bath", "70 °C"], ["ice", "#d8f0ff", "Ice bath", "2 °C"], ["colorimeter", "#dfe5ea", "Colorimeter", "447 and 690 nm, zeroed with water"], ["waste", "#f0c419", "Waste beaker", ""]],
+    safety: "Goggles and gloves are required. Concentrated hydrochloric acid and the cobalt mixture are corrosive: work at the fume hood and never heat a tube pointing at anyone. Silver nitrate stains skin; cobalt and silver wastes go in the labelled <b>waste beaker</b>, never down the drain." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">One change per fresh tube. Colours are also written in the lab log and beside each tube, so you do not have to rely on hue alone. Read every absorbance yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Change</th><th scope="col">Absorbance</th><th scope="col">Colour you saw</th><th scope="col">Equilibrium shifted</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">In both systems the species you measure is the product (FeSCN²⁺ at 447 nm, CoCl₄²⁻ at 690 nm). Compare each reading with its control, and decide in the data table whether the change moved the equilibrium toward products, toward reactants, or not at all. A few drops of a colourless reagent dilute the tube very slightly; that alone is not a shift.</p>
+    <button class="btn pri" id="check">Check my conclusions</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { showCol(); },
 };
 };
 
