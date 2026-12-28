@@ -1831,6 +1831,54 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Paper chromatography of food dyes on the virtual bench (Part 151 / 173; registry intro-6) ==========
+   A sheet of chromatography paper with a pencil line 15 mm from the bottom edge. Three known food dyes (red, yellow,
+   blue) and an unknown mixture of two of them are spotted on the line; the paper stands in a covered beaker of dilute
+   salt solution, which climbs the paper and carries each dye a different distance.
+   DETERMINISTIC, never AI. The model's facts:
+     * Rf = distance moved by the spot ÷ distance moved by the solvent front, both measured from the pencil line.
+     * Each dye has one Rf in this solvent: red 0.42, yellow 0.68, blue 0.90. These are the MODEL'S OWN numbers
+       (chosen in the order food dyes are usually seen to run on paper), stated on the bench, never graded as facts:
+       every Rf is graded from the student's own ruler readings.
+     * The front climbs as 28 mm × √(t / 5 min) above the line, slower as it rises, and stops at the top of the
+       paper, 85 mm above the line (reached after about 46 min). After that the dyes keep creeping: a spot is where
+       its Rf would have put it on an endless paper, but never above the top. Rf values measured from such a paper
+       are too high - weighed for real, explained after the check, never corrected.
+     * With solvent deeper than the pencil line (25 mm poured instead of 5 mm) the spots dissolve into the beaker:
+       nothing is left on the paper.
+     * A mixture's dyes travel independently. Spot positions are within 0.4 mm of the model, per student.
+     * Each student's unknown is one of red + yellow, red + blue, yellow + blue. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VCH = { LINE: 15, TOP: 85, K: 28, RF: { r: 0.42, y: 0.68, b: 0.90 }, NAME: { r: "red", y: "yellow", b: "blue" }, HEX: { r: "#c8372d", y: "#e0b400", b: "#2f6fd0" },
+    MIXES: [["r", "y"], ["r", "b"], ["y", "b"]], LOOK: { ry: "orange", rb: "purple", yb: "green" }, LANES: ["r", "y", "b", "u"] };
+  function vchSetup(seed) { const r = rngOf("chrom|" + seed); return { seed, mix: VCH.MIXES[Math.floor(r() * 3)] }; }
+  function vchFrontFree(min) { return VCH.K * Math.sqrt(Math.max(0, min) / 5); }                 // mm above the line on an endless paper
+  function vchFront(min) { return rnd(Math.min(VCH.TOP, vchFrontFree(min)), 1); }
+  function vchOver(min) { return vchFrontFree(min) > VCH.TOP; }
+  function vchDyes(S, lane) { return lane === "u" ? S.mix.slice() : [lane]; }
+  /* the spots on one lane after `min` minutes: [{ dye, d (mm above the line) }], lowest first. run = { min, deep } */
+  function vchSpots(S, lane, run) { if (!run || run.deep || !(run.min > 0)) return [];
+    return vchDyes(S, lane).map(dye => ({ dye, d: rnd(Math.min(VCH.TOP, VCH.RF[dye] * vchFrontFree(run.min)) + (rngOf("chs|" + S.seed + "|" + lane + dye + run.min)() - 0.5) * 0.8, 1) })).sort((a, b) => a.d - b.d); }
+  /* From the student's OWN readings. d = { front, r, y, b, u1, u2 } in mm */
+  function vchOwn(d) { const f = d.front, o = { rf: {}, id: {} }; if (!(f > 0)) return null;
+    ["r", "y", "b", "u1", "u2"].forEach(k => { o.rf[k] = d[k] > 0 ? d[k] / f : null; });
+    ["u1", "u2"].forEach(k => { if (o.rf[k] === null) return; let best = null; ["r", "y", "b"].forEach(q => { if (o.rf[q] !== null && (best === null || Math.abs(o.rf[q] - o.rf[k]) < Math.abs(o.rf[best] - o.rf[k]))) best = q; }); o.id[k] = best; });
+    return o; }
+  /* ans = { r, y, b, u1, u2 (Rf values), d1, d2 (the two dyes named in the unknown: "r" | "y" | "b") } */
+  function vchGrade(d, ans) { const o = vchOwn(d); if (!o) return { ok: false, reason: "Measure how far the solvent front moved from the pencil line first: every Rf is divided by it." };
+    const parts = {}, hint = {}, need = [];
+    ["r", "y", "b", "u1", "u2"].forEach(k => { if (o.rf[k] === null) { need.push(k); return; } parts[k] = isFinite(ans[k]) && Math.abs(ans[k] - o.rf[k]) <= 0.015;
+      if (!parts[k]) hint[k] = isFinite(ans[k]) && Math.abs(ans[k] - d.front / d[k]) <= 0.03 ? "That is upside down: divide the spot's distance by the front's distance." : isFinite(ans[k]) && ans[k] > 1 ? "An Rf is never more than 1: the spot cannot travel further than the solvent." : isFinite(ans[k]) && Math.abs(ans[k] - (d[k] + VCH.LINE) / (d.front + VCH.LINE)) <= 0.015 ? "Measure both distances from the pencil line, not from the bottom edge of the paper." : "Rf = distance moved by the spot ÷ distance moved by the solvent front."; });
+    if (o.id.u1 && o.id.u2 && o.rf.r !== null && o.rf.y !== null && o.rf.b !== null) { const want = [o.id.u1, o.id.u2].sort().join(""), got = [ans.d1, ans.d2].filter(Boolean).sort().join("");
+      parts.id = got === want; if (!parts.id) hint.id = ans.d1 && ans.d1 === ans.d2 ? "The unknown gave two spots, so it holds two different dyes." : "Match each spot of the unknown to the known dye with the nearest Rf in your own table."; }
+    const keys = ["r", "y", "b", "u1", "u2", "id"];
+    return { ok: keys.every(k => parts[k] === true), parts, hint, own: o, need }; }
+  const API = { VCH, vchSetup, vchFront, vchFrontFree, vchOver, vchDyes, vchSpots, vchOwn, vchGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2366,7 +2414,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -7600,6 +7648,120 @@ return {
     ${sel("aNeeds", "Iron rusts when it has…", [["water", "water only"], ["air", "air only"], ["both", "both water and oxygen"], ["salt", "salt only"]])}${sel("aProt", "Iron was protected by…", [["zn", "zinc"], ["cu", "copper"], ["salt", "salt"], ["none", "neither metal"]])}
     ${sel("aWhy", "It protects because it…", [["coat", "is harder than iron"], ["sacr", "is more active and corrodes in place of the iron"], ["less", "is less active than iron"], ["dry", "dries the water"]])}${sel("aCu", "In contact with copper, iron rusts…", [["faster", "faster"], ["same", "at the same rate"], ["slower", "more slowly"], ["not", "not at all"]])}
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 54: paper chromatography of food dyes (shared/vlchrom.js, gated by tools/verify_vlchrom.js; used unchanged here: this
+// file is the bench, not the science). A sheet of chromatography paper, four dye bottles with toothpicks, a beaker with a cover, a bottle of
+// dilute salt solution and a ruler. The student draws the line, spots, runs, marks the front and measures every distance.
+EXPS.chrom = function () {
+const CFG0 = { title: "Paper Chromatography", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_chrom") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|chrom", S = vchSetup(SEED), LANES = VCH.LANES, LN = { r: "Red dye", y: "Yellow dye", b: "Blue dye", u: "Unknown mixture" }, LL = { r: "R", y: "Y", b: "B", u: "U" };
+const KEYS = ["front", "r", "y", "b", "u1", "u2"], KN = { front: "Solvent front", r: "Red dye spot", y: "Yellow dye spot", b: "Blue dye spot", u1: "Unknown, lower spot", u2: "Unknown, upper spot" };
+const fresh = () => ({ line: false, spotted: {}, solvent: null, inb: false, min: 0, out: false, run: null, papers: 1, rec: Object.fromEntries(KEYS.map(k => [k, ""])) });
+const st = fresh();
+const STEPS0 = [
+  ["line", "Draw the starting line on the paper in pencil."],
+  ["spot", "Put one small spot of each dye and of the unknown on the line."],
+  ["run", "Stand the paper in solvent that is below the line, cover the beaker and let the solvent climb."],
+  ["mark", "Take the paper out before the solvent reaches the top and mark the solvent front."],
+  ["measure", "Measure how far the solvent front and each spot moved from the line."],
+  ["calc", "Calculate each Rf and identify the two dyes in the unknown."]];
+// ---------- the paper is one drawing, used on the bench and in the ruler close-up
+const PW = 60, PH = 110;   // mm: four lanes, 15 mm below the line, 85 above, 10 spare
+const laneX = i => 9 + i * 14;
+function spotsOf(l) { return st.out ? vchSpots(S, l, st.run) : []; }
+function drawPaper(g, x0, y0, k, opt) { opt = opt || {}; const Y = mm => y0 + (PH - 10 - VCH.LINE - mm) * k + 10 * k;   // mm above the line -> y
+  g.fillStyle = "#fbfaf4"; g.fillRect(x0, y0, PW * k, PH * k); g.strokeStyle = "#b9b6a8"; g.lineWidth = 1; g.strokeRect(x0 + .5, y0 + .5, PW * k - 1, PH * k - 1);
+  if (st.out && st.run && !st.run.deep) { g.fillStyle = "rgba(190,205,215,.28)"; g.fillRect(x0, Y(vchFront(st.run.min)), PW * k, (vchFront(st.run.min) + VCH.LINE) * k); }
+  if (st.line) { g.strokeStyle = "#6b6b6b"; g.lineWidth = Math.max(1, k * .35); g.beginPath(); g.moveTo(x0 + 3 * k, Y(0)); g.lineTo(x0 + (PW - 3) * k, Y(0)); g.stroke();
+    g.fillStyle = "#555"; g.font = `${Math.max(8, 3.2 * k)}px sans-serif`; g.textAlign = "center"; LANES.forEach((l, i) => g.fillText(LL[l], x0 + laneX(i) * k, Y(-7))); }
+  if (st.out && st.run && !st.run.deep) { g.strokeStyle = "#6b6b6b"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x0 + 3 * k, Y(vchFront(st.run.min))); g.lineTo(x0 + (PW - 3) * k, Y(vchFront(st.run.min))); g.stroke(); g.setLineDash([]);
+    if (opt.words) { g.fillStyle = "#444"; g.textAlign = "right"; g.font = "11px sans-serif"; g.fillText("solvent front (pencil)", x0 + PW * k - 4, Y(vchFront(st.run.min)) - 4); } }
+  LANES.forEach((l, i) => { const cx = x0 + laneX(i) * k;
+    if (!st.out && st.spotted[l]) { g.fillStyle = l === "u" ? ({ ry: "#d9661f", rb: "#7a3fa0", yb: "#3f9a4a" })[S.mix.join("")] : VCH.HEX[l]; g.beginPath(); g.arc(cx, Y(0), 1.6 * k, 0, 7); g.fill(); }
+    spotsOf(l).forEach(sp => { g.fillStyle = VCH.HEX[sp.dye]; g.globalAlpha = .85; g.beginPath(); g.ellipse(cx, Y(sp.d), 2.6 * k, 2.1 * k, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+      if (opt.words) { g.strokeStyle = "#111"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 4, Y(sp.d)); g.lineTo(cx + 4, Y(sp.d)); g.moveTo(cx, Y(sp.d) - 4); g.lineTo(cx, Y(sp.d) + 4); g.stroke();
+        if (opt.lane === l) { g.fillStyle = "#222"; g.textAlign = "left"; g.font = "11px sans-serif"; g.fillText(VCH.NAME[sp.dye], cx + 3 * k, Y(sp.d) + 4); } } }); });
+  return Y; }
+// ---------- bench
+const tex = document.createElement("canvas"); tex.width = 240; tex.height = 440; const map = new THREE.CanvasTexture(tex);
+const paper = new THREE.Mesh(new THREE.BoxGeometry(.06, .11, .0012), new THREE.MeshStandardMaterial({ map, roughness: .9 })); paper.name = "paper"; scene.add(paper);
+const beaker = new THREE.Group(); beaker.position.set(.2, TOP, .02); scene.add(beaker); beaker.name = "beaker"; const bg = cyl(.055, .05, .14, M.glass, 0, .07, 0, beaker, 28, true); bg.castShadow = false; bg.renderOrder = 2;
+const liq = cyl(.049, .049, .01, liqMat(0xdfeef6, .55), 0, .006, 0, beaker, 24), lid = cyl(.06, .06, .004, M.glass, 0, .143, 0, beaker, 28); liq.visible = lid.visible = false; liq.castShadow = lid.castShadow = false;
+const B3 = {}; [["r", -.36, 0xc8372d], ["y", -.27, 0xe0b400], ["b", -.18, 0x2f6fd0], ["u", -.09, 0x777777]].forEach(([l, x, c]) => { B3[l] = bottle(x, -.26, "dye_" + l, [[l === "u" ? "Unknown" : VCH.NAME[l][0].toUpperCase() + VCH.NAME[l].slice(1), 36, true], [l === "u" ? "mixture" : "food dye", 34, true, "#0E2841"], [LL[l], 40, true]], M.dark, liqMat(c, .9), .07); });
+const solv = bottle(.42, -.26, "solvent", [["NaCl", 40, true], ["0.1 %", 36, true, "#0E2841"], ["solvent", 32, true]], M.blueCap, M.plastic, .12);
+const ruler = box(.16, .003, .025, new THREE.MeshStandardMaterial({ color: 0xe9d9a6, roughness: .6 }), -.25, TOP + .002, .22, scene); ruler.name = "ruler";
+function place() { const g = tex.getContext("2d"); g.clearRect(0, 0, 240, 440); drawPaper(g, 0, 0, 4); map.needsUpdate = true;
+  if (st.inb) { paper.position.set(.2, TOP + .06, .02); paper.rotation.set(0, .3, 0); } else { paper.position.set(-.08, TOP + .002, .12); paper.rotation.set(-Math.PI / 2, 0, 0); }
+  liq.visible = st.solvent !== null; if (st.solvent !== null) { const hgt = st.solvent / 1000; liq.scale.y = hgt / .01; liq.position.y = .003 + hgt / 2; } lid.visible = st.inb; }
+// ---------- actions
+function drawLine() { if (!PPE.on) return need(); if (st.line) return toast("The line is already drawn."); if (st.inb || st.out) return toast("This paper has already been run. Start again with a fresh paper.", "bad");
+  handTo(handR, wp(paper, .05), { dur: .5, hold: .7, done: () => { st.line = true; mark("line"); log("Drew a pencil line across the paper 15 mm from the bottom edge and pencilled R, Y, B and U under it. Pencil is used because graphite does not move with the solvent."); place(); } }); }
+function spot(l) { if (!PPE.on) return need(); if (!st.line) return toast("Draw the pencil line first, so that every spot starts from the same height.", "bad"); if (st.inb || st.out) return toast("This paper has already been run.", "bad"); if (st.spotted[l]) return toast("That spot is already on the line. A small spot is better than a large one.");
+  handTo(handR, wp(B3[l], .12), { dur: .45, hold: .5, done: () => handTo(handR, wp(paper, .05), { dur: .45, hold: .6, done: () => { st.spotted[l] = true; log("With a clean toothpick, put one small spot of the " + LN[l].toLowerCase() + " on the line above " + LL[l] + " and let it dry."); if (LANES.every(q => st.spotted[q])) mark("spot"); place(); } }) }); }
+function pour(mm) { if (!PPE.on) return need(); if (st.inb) return toast("The paper is already in the beaker.", "bad"); if (st.solvent !== null) return toast("There is already solvent in the beaker (" + st.solvent + " mm deep). Empty it first.", "bad");
+  handTo(handR, wp(solv, .16), { dur: .45, hold: .5, done: () => handTo(handR, wp(beaker, .2), { dur: .5, hold: .8, done: () => { st.solvent = mm; log("Poured 0.1 % sodium chloride solution into the beaker to a depth of " + mm + " mm."); place(); } }) }); }
+function empty() { if (st.inb) return toast("Take the paper out first.", "bad"); if (st.solvent === null) return toast("The beaker is empty."); st.solvent = null; log("Emptied the beaker into the waste container."); place(); }
+function stand() { if (!PPE.on) return need(); if (st.inb) return toast("The paper is already standing in the beaker."); if (st.out) return toast("This paper has already been run. Start again with a fresh paper.", "bad"); if (!LANES.every(q => st.spotted[q])) return toast("Spot all three dyes and the unknown on the line first.", "bad"); if (st.solvent === null) return toast("Pour the solvent into the beaker first.", "bad");
+  handTo(handR, wp(beaker, .2), { dur: .5, hold: .8, done: () => { st.inb = true; st.min = 0; log("Stood the paper in the beaker with the spotted end down, not touching the glass, and covered the beaker with a watch glass" + (st.solvent > VCH.LINE ? ". The solvent comes above the pencil line." : ". The solvent is below the pencil line.")); place(); } }); }
+function wait(m) { if (!st.inb) return toast("The paper is not in the beaker.", "bad"); st.min += m; mark("run"); log("Left the covered beaker undisturbed. The lab clock moved on " + m + " min (" + st.min + " min in all)."); toast(st.min + " min: " + where()); }
+function where() { if (st.solvent > VCH.LINE) return "the dye spots are under the solvent and colour is spreading into it."; const f = vchFrontFree(st.min) / VCH.TOP; return !st.min ? "the solvent has just started to climb." : f < .4 ? "the solvent front is in the lower part of the paper." : f < .75 ? "the solvent front is past the middle of the paper." : f < 1 ? "the solvent front is near the top of the paper." : "the solvent front has reached the top edge of the paper."; }
+function takeOut() { if (!PPE.on) return need(); if (!st.inb) return toast("The paper is not in the beaker.", "bad"); if (!st.min) return toast("The solvent has not climbed yet. Leave the beaker for a while.", "bad");
+  handTo(handR, wp(beaker, .2), { dur: .5, hold: .8, done: () => { st.inb = false; st.out = true; st.run = { min: st.min, deep: st.solvent > VCH.LINE };
+    if (st.run.deep) log("Took the paper out. The spots have gone: the solvent was above the pencil line, so the dyes dissolved straight into the beaker. Nothing can be measured on this paper.");
+    else { log("Took the paper out, marked the solvent front in pencil at once, before it dried, and left the paper to dry." + (vchOver(st.min) ? " The front had already reached the top edge." : "")); mark("mark"); }
+    place(); focus("paper"); } }); }
+function again() { if (st.inb) return toast("Take the paper out of the beaker first.", "bad"); if (!st.line && !st.out) return toast("This paper is still clean."); const n = st.papers + 1; Object.assign(st, fresh(), { papers: n, solvent: st.solvent }); log("Put the used paper in the waste and took a fresh sheet of chromatography paper (paper " + n + "). Earlier readings were cleared."); place(); drawTable(); }
+function measure(k) { if (!st.out) return toast("Run the paper and take it out first.", "bad"); if (st.run.deep) return toast("There is nothing to measure on this paper. Start again with a fresh paper and less solvent.", "bad");
+  const lane = k === "front" ? null : k[0], sp = lane ? spotsOf(lane) : null; if (k[0] === "u" && sp.length < 2) return toast("The unknown shows no second spot.", "bad");
+  openReading({ title: "Measure with the ruler", note: KN[k] + ": distance from the pencil line to " + (k === "front" ? "the mark at the solvent front" : "the centre of the spot (the small cross)") + ". The ruler's zero is on the pencil line.", label: "Distance (mm)", example: "35.5",
+    draw: c => { const g = c.getContext("2d"), W = c.width, H = c.height, kk = 2.6, x0 = 150, y0 = 7; g.fillStyle = "#e9eef1"; g.fillRect(0, 0, W, H); const Y = drawPaper(g, x0, y0, kk, { words: true, lane });
+      const rx = 92; g.fillStyle = "#e9d9a6"; g.fillRect(rx, Y(96), 50, Y(-12) - Y(96)); g.strokeStyle = "#333"; g.fillStyle = "#222"; g.lineWidth = 1; g.font = "10px sans-serif"; g.textAlign = "right";
+      for (let m = 0; m <= 90; m++) { const y = Math.round(Y(m)) + .5, len = m % 10 === 0 ? 16 : m % 5 === 0 ? 11 : 6; g.beginPath(); g.moveTo(rx + 50, y); g.lineTo(rx + 50 - len, y); g.stroke(); if (m % 10 === 0) g.fillText(String(m), rx + 30, y + 3.5); }
+      g.textAlign = "left"; g.font = "12px sans-serif"; g.fillStyle = "#0E2841"; g.fillText("mm", rx + 4, Y(96) + 12); g.fillText(k === "front" ? "Read the dashed pencil mark." : "Lane " + LL[lane] + ": " + (k === "u1" ? "the lower spot" : k === "u2" ? "the upper spot" : "the spot") + ".", 6, H - 6);
+      if (lane) { const cx = x0 + laneX(LANES.indexOf(lane)) * kk; g.strokeStyle = "#0E2841"; g.setLineDash([2, 3]); g.strokeRect(cx - 7 * kk + .5, y0 + 2.5, 14 * kk, PH * kk - 5); g.setLineDash([]); } },
+    record: v => { if (!(v > 0 && v <= 90)) { $("#read-msg").textContent = "The ruler reads from 0 to 90 mm."; return false; } st.rec[k] = String(v); if (KEYS.every(q => st.rec[q] !== "")) mark("measure"); log("Measured: " + KN[k].toLowerCase() + " " + v + " mm from the line (student reading)."); drawTable(); } }); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row" style="text-align:left">${KN[k]}</th><td><input data-k="${k}" aria-label="${KN[k]} distance in mm" value="${st.rec[k]}" inputmode="decimal" style="width:80px"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, d = {}; KEYS.forEach(k => d[k] = st.rec[k] === "" ? NaN : Number(st.rec[k]));
+  const ans = { r: v("#aR"), y: v("#aY"), b: v("#aB"), u1: v("#aU1"), u2: v("#aU2"), d1: $("#aD1").value, d2: $("#aD2").value }, g = vchGrade(d, ans), out = [];
+  if (g.reason) { $("#calc-msg").textContent = g.reason; return; }
+  [["r", "Rf of the red dye"], ["y", "Rf of the yellow dye"], ["b", "Rf of the blue dye"], ["u1", "Rf of the unknown's lower spot"], ["u2", "Rf of the unknown's upper spot"]].forEach(([k, nm]) => { if (g.own.rf[k] === null) return; out.push(!isFinite(ans[k]) ? "• " + nm + ": not entered yet." : g.parts[k] ? "✅ " + nm + " follows from your own distances." : "❌ " + nm + " doesn't follow from your own distances (about " + g.own.rf[k].toFixed(2) + "). " + g.hint[k]); });
+  if ("id" in g.parts) out.push(!ans.d1 || !ans.d2 ? "• The two dyes in the unknown: not chosen yet." : g.parts.id ? "✅ The two dyes follow from your own Rf values." : "❌ The two dyes don't follow from your own Rf values. " + g.hint.id);
+  if (g.need.length) out.push("• Still to measure: " + g.need.map(k => KN[k].toLowerCase()).join(", ") + ".");
+  if (g.ok) { out.push("Your unknown was a mixture of the " + S.mix.map(q => VCH.NAME[q]).join(" and the ") + " dye: it looked " + VCH.LOOK[S.mix.join("")] + " on the line and separated because each dye is carried at its own speed. The dye that clings less to the paper and dissolves better in the solvent travels further." + (st.run && vchOver(st.run.min) ? " Your paper was left until the solvent reached the top edge. After that the front cannot move but the dyes still creep upward, so your Rf values are higher than they should be: the paper has to come out while the front is still below the top." : ""));
+    out.push("In this simulation the dyes run with Rf 0.42 (red), 0.68 (yellow) and 0.90 (blue) in this solvent. These are the simulation's own values; on a real paper they depend on the paper, the solvent and the temperature."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const meas = () => [["Measure the solvent front", () => measure("front")], ["Measure the red dye's spot", () => measure("r")], ["Measure the yellow dye's spot", () => measure("y")], ["Measure the blue dye's spot", () => measure("b")], ["Measure the unknown's lower spot", () => measure("u1")], ["Measure the unknown's upper spot", () => measure("u2")]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, paper: { p: [-.08, 1.42, .5], t: [-.08, 1.02, .12] }, beaker: { p: [.2, 1.35, .6], t: [.2, 1.08, .02] } },
+  ACTIONS: Object.assign({ paper: () => [["Draw the starting line in pencil", drawLine]].concat(meas(), [["Start again with a fresh paper", again], ["Look closely", () => focus("paper")]]), ruler: meas,
+    solvent: () => [["Pour solvent into the beaker to a depth of 5 mm", () => pour(5)], ["Pour solvent into the beaker to a depth of 25 mm", () => pour(25)], ["Information", () => info("0.1 % sodium chloride in water: the solvent (mobile phase) for this chromatogram.")]],
+    beaker: () => [["Stand the paper in the beaker and cover it", stand], ["Wait 5 minutes", () => wait(5)], ["Wait 15 minutes", () => wait(15)], ["Take the paper out and mark the solvent front", takeOut], ["Look closely", () => { focus("beaker"); info(st.inb ? "After " + st.min + " min: " + where() : st.solvent === null ? "An empty 400 mL beaker with a watch glass for a cover." : "Solvent " + st.solvent + " mm deep. The pencil line will be 15 mm above the bottom of the paper."); }], ["Empty the beaker", empty]] },
+    Object.fromEntries(LANES.map(l => ["dye_" + l, () => [["Spot this on the line with a toothpick", () => spot(l)], ["Information", () => info(l === "u" ? "An unknown food colouring: a mixture of two of the three dyes on the bench." : "A single " + VCH.NAME[l] + " food dye in water.")]]]))),
+  NAMES: Object.assign({ paper: "Chromatography paper", ruler: "Ruler, mm", solvent: "Solvent: 0.1 % NaCl", beaker: "Beaker and cover" }, Object.fromEntries(LANES.map(l => ["dye_" + l, LN[l]]))),
+  PICK: Object.assign({ paper, ruler, solvent: solv, beaker }, Object.fromEntries(LANES.map(l => ["dye_" + l, B3[l]]))),
+  NEXT: { line: "paper", spot: "dye_r", run: "beaker", mark: "beaker", measure: "paper" },
+  ORDER: ["paper"].concat(LANES.map(l => "dye_" + l), ["solvent", "beaker", "ruler"]),
+  WORDS: Object.assign({ paper: "paper chromatography line pencil", ruler: "ruler measure distance", solvent: "solvent salt water pour", beaker: "beaker cover wait" }, Object.fromEntries(LANES.map(l => ["dye_" + l, "dye " + LN[l].toLowerCase() + " spot toothpick"]))),
+  SEARCH_HINT: "paper, a dye, solvent, beaker, ruler",
+  sub(k) { if (k === "paper") return st.out ? (st.run.deep ? "Run: the spots washed away." : "Run and marked. Ready to measure.") : st.inb ? "In the beaker." : !st.line ? "Clean, no line yet." : LANES.filter(l => st.spotted[l]).length + " of 4 spots on the line."; if (k === "beaker") return st.inb ? st.min + " min: " + where() : st.solvent === null ? "Empty." : "Solvent " + st.solvent + " mm deep."; if (k === "ruler") return "Zero goes on the pencil line."; if (k === "solvent") return "0.1 % NaCl in water."; return st.spotted[k.slice(4)] ? "Spotted." : "Not spotted yet."; },
+  FIELDS: [],
+  inv() { return { chem: LANES.map(l => ["dye_" + l, l === "u" ? "#777777" : VCH.HEX[l], LN[l], l === "u" ? "two dyes" : "food dye"]).concat([["solvent", "#dfeef6", "Solvent", "0.1 % NaCl"]]), equip: [["paper", "#fbfaf4", "Chromatography paper", "60 × 110 mm"], ["beaker", "#dfe5ea", "Beaker and cover", "400 mL"], ["ruler", "#e9d9a6", "Ruler", "mm"]],
+    safety: "Goggles and gloves are required. Food dyes stain skin and clothing. Handle the paper by its edges: grease from fingers changes how the solvent climbs. The salt solution and used papers go into the waste container." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Distances from the pencil line, in millimetres. Measure each one yourself with the ruler. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">What was measured</th><th scope="col">Distance (mm)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:80px"></span>`, sel = (id, lab) => `<span><label for="${id}">${lab}</label><br><select id="${id}"><option value="">Choose…</option><option value="r">red dye</option><option value="y">yellow dye</option><option value="b">blue dye</option></select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">R<sub>f</sub> = distance moved by the spot ÷ distance moved by the solvent front. Give each to two decimal places.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aR", "R<sub>f</sub>, red")}${inp("aY", "R<sub>f</sub>, yellow")}${inp("aB", "R<sub>f</sub>, blue")}${inp("aU1", "R<sub>f</sub>, unknown lower")}${inp("aU2", "R<sub>f</sub>, unknown upper")}
+    ${sel("aD1", "Unknown contains…")}${sel("aD2", "…and")}<button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
 };
