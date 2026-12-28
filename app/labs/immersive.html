@@ -595,6 +595,58 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Iron(III)–thiocyanate equilibrium on the virtual bench (Part 151 / 173; registry gen-50) ==========
+   Fe3+(aq) + SCN-(aq) ⇌ FeSCN2+(aq), followed by the blood-red colour of FeSCN2+ at 447 nm.
+   DETERMINISTIC, never AI. The model's facts:
+     * Kc = 138 at room temperature in 0.5 M nitric acid (a typical literature value for this medium; the model's
+       constant, not a measurement). Only the 1 : 1 complex forms at these concentrations.
+     * Whatever the student actually pipettes into a tube is what reacts: the equilibrium is solved exactly from
+       the moles delivered and the 10.00 mL final volume (the quadratic's physical root), never looked up.
+     * Beer's law at 447 nm with ε = 4700 L mol⁻¹ cm⁻¹ in a 1.00 cm cuvette; the other species are taken as
+       colourless there. Other wavelengths are not simulated.
+     * The standard (5.00 mL of 0.200 M Fe3+ with 1.00 mL of 0.00200 M SCN-) is NOT fully converted: with
+       [Fe3+] = 0.100 M, 93.2 % of the thiocyanate is complexed (K·[Fe] ÷ (1 + K·[Fe])). The usual procedure assumes
+       100 %, so a careful student's Kc comes out high by roughly a tenth. That is a real, known bias of this
+       experiment; it is reported to the student as accuracy and never hidden or "corrected" behind their back. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VE = { K: 138, EPS: 4700, LMAX: 447, FE: 0.00200, FE_STD: 0.200, SCN: 0.00200, V: 10.00, STD_SCN_ML: 1.00, FE_ML: 5.00 };
+
+  function veSetup(seed) { return { seed }; }
+  /* What a volumetric pipette really delivers on the n-th use: within 0.3 % of nominal (mL). */
+  function veDeliver(S, nominal, n) { return rnd(nominal * (1 + (rngOf("eqp|" + S.seed + "|" + n)() - 0.5) * 0.006), 4); }
+  /* Equilibrium in a tube made up to VmL from nFe and nScn moles. Concentrations in mol/L. */
+  function veEquil(nFe, nScn, VmL) {
+    const V = VmL / 1000, a = nFe / V, b = nScn / V;
+    if (!(V > 0) || !(a > 0) || !(b > 0)) return { fe0: a > 0 ? a : 0, scn0: b > 0 ? b : 0, x: 0, fe: a > 0 ? a : 0, scn: b > 0 ? b : 0 };
+    const s = a + b + 1 / VE.K, x = (s - Math.sqrt(s * s - 4 * a * b)) / 2;   // K = x / ((a - x)(b - x)); the smaller root is the physical one
+    return { fe0: a, scn0: b, x, fe: a - x, scn: b - x };
+  }
+  /* Absorbance shown for [FeSCN2+] = x on the n-th reading: Beer's law and ±0.002 of instrument noise. */
+  function veAbs(S, x, n) { return rnd(Math.max(0, VE.EPS * x + (rngOf("eqa|" + S.seed + "|" + n)() - 0.5) * 0.004), 3); }
+  /* Kc from a student's OWN data, by the procedure they are given.
+     d = { aStd, mix: [{ v (mL of KSCN they recorded), a (absorbance) }, ...] }.
+     [FeSCN2+]std is taken as all of the standard's thiocyanate; [FeSCN2+] = A ÷ A_std × that; then an ICE table. */
+  function veOwn(d) {
+    const cStd = VE.SCN * VE.STD_SCN_ML / VE.V, ks = [];
+    if (!(d.aStd > 0)) return { ks, mean: NaN, cStd };
+    for (const m of d.mix || []) { if (!(m.v > 0) || !(m.a > 0)) continue;
+      const x = m.a / d.aStd * cStd, fe = VE.FE * VE.FE_ML / VE.V - x, scn = VE.SCN * m.v / VE.V - x; if (fe > 0 && scn > 0) ks.push(x / (fe * scn)); }
+    return { ks, mean: ks.length ? ks.reduce((p, q) => p + q, 0) / ks.length : NaN, cStd };
+  }
+  function veGrade(d) {   // d as above plus answer
+    const o = veOwn(d);
+    if (!(d.aStd > 0)) return { ok: false, reason: "Record the absorbance of the standard first." };
+    if (o.ks.length < 3) return { ok: false, reason: "Record the KSCN volume and the absorbance for at least three equilibrium mixtures." };
+    const err = Math.abs(d.answer - o.mean) / o.mean;
+    return { ok: err <= 0.03, own: rnd(o.mean, 1), n: o.ks.length, spread: rnd((Math.max(...o.ks) - Math.min(...o.ks)) / o.mean, 3), accuracy: rnd((o.mean - VE.K) / VE.K, 4),
+      reason: err <= 0.03 ? "Your average Kc follows from your own data." : "Your answer doesn't follow from your own data (about " + o.mean.toFixed(0) + " from your readings)." };
+  }
+  const API = { VE, veSetup, veDeliver, veEquil, veAbs, veOwn, veGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -1130,7 +1182,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -3594,6 +3646,127 @@ return {
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { cylr.setV(st.cylV, st.cyl ? LIQ[st.cyl].col : undefined); tdisp.set(tShown(), "°C");
     if (Math.abs(st.cupV - cupDrawn) > .05) { const L = liquidIn(CUPP, st.cupV, .002); cupLiq.geometry.dispose(); cupLiq.geometry = L.g; cupDrawn = st.cupV; cupLiq.visible = st.cupV > .5; } },
+};
+};
+
+// ---------- Experiment 20: the iron(III)–thiocyanate equilibrium constant (shared/vleq.js, gated by tools/verify_vleq.js; used unchanged here:
+// this file is the bench, not the science). Six test tubes (a standard and five equilibrium mixtures), three stock solutions, dilute
+// nitric acid and a spectrophotometer at 447 nm. Whatever the student pipettes is what the model equilibrates.
+EXPS.eqk = function () {
+const CFG0 = { title: "An Equilibrium Constant: Iron(III) Thiocyanate", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_eqk") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|eqk", S = veSetup(SEED), KEYS = ["S", "1", "2", "3", "4", "5"];
+const tubeNew = () => ({ feV: 0, nFe: 0, std: false, scnV: 0, nScn: 0, done: false, x: 0 });
+const st = { lambda: 500, zeroed: false, inside: null, A: null, msg: "", nP: 0, nA: 0, T: {}, rec: { a: { S: "", 1: "", 2: "", 3: "", 4: "", 5: "" }, v: { 1: "", 2: "", 3: "", 4: "", 5: "" } } };
+KEYS.forEach(k => st.T[k] = tubeNew());
+const STEPS0 = [
+  ["wl", "Set the spectrophotometer to " + VE.LMAX + " nm, where FeSCN²⁺ absorbs most strongly."],
+  ["blank", "Insert the blank (0.5 M HNO₃) and press Zero."],
+  ["std", "Standard, tube S: 5.00 mL of 0.200 M Fe(NO₃)₃ and 1.00 mL of 0.00200 M KSCN, filled to 10.00 mL with 0.5 M HNO₃. Measure and record its absorbance."],
+  ["mix", "Tubes 1 to 5: 5.00 mL of 0.00200 M Fe(NO₃)₃ each, then 1.00, 2.00, 3.00, 4.00 and 5.00 mL of 0.00200 M KSCN. Fill each to 10.00 mL and mix. Record the KSCN volumes."],
+  ["abs", "Measure and record the absorbance of each of the five mixtures."],
+  ["calc", "Find [FeSCN²⁺] in each mixture from the standard, complete an ICE table and average the five values of Kc."]];
+// ---------- bench
+const spec = new THREE.Group(); spec.position.set(.26, TOP, -.14); scene.add(spec); spec.name = "spec";
+box(.36, .12, .28, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .06, 0, spec); box(.36, .02, .07, M.dark, 0, .11, .12, spec);
+box(.08, .012, .07, M.dark, .1, .126, -.04, spec); box(.016, .002, .016, new THREE.MeshBasicMaterial({ color: 0x050505 }), .1, .121, -.04, spec);
+const sd = display(.14, .036, spec, -.06, .1215, .121, -1.0); box(.025, .01, .02, M.blueCap, .08, .121, .12, spec); box(.025, .01, .02, M.green, .12, .121, .12, spec);
+const bFs = bottle(-.56, -.29, "fe_std", [["Iron(III) nitrate", 40, true], ["Fe(NO₃)₃ 0.200 M", 40, true, "#0E2841"], ["in 0.5 M HNO₃", 34, true]], M.red, liqBody(0xe9c46a));
+const bFe = bottle(-.44, -.29, "fe", [["Iron(III) nitrate", 40, true], ["0.00200 M", 46, true, "#0E2841"], ["in 0.5 M HNO₃", 34, true]], M.red);
+const bSc = bottle(-.32, -.29, "scn", [["Potassium thiocyanate", 36, true], ["KSCN 0.00200 M", 42, true, "#0E2841"]], M.blueCap);
+const bAc = bottle(-.20, -.29, "acid", [["Nitric acid", 44, true], ["HNO₃ 0.5 M", 46, true, "#0E2841"], ["⚠ Corrosive", 38, true, "#b3261e"]], M.dark);
+function liqBody(c) { return new THREE.MeshPhysicalMaterial({ color: c, transmission: .5, roughness: .15, transparent: true, opacity: .75 }); }
+const rack = new THREE.Group(); rack.position.set(-.3, TOP, .06); scene.add(rack); rack.name = "rack";
+box(.34, .012, .06, M.plastic, 0, .006, 0, rack); box(.34, .008, .06, M.plastic, 0, .07, 0, rack); box(.008, .07, .06, M.plastic, -.166, .035, 0, rack); box(.008, .07, .06, M.plastic, .166, .035, 0, rack);
+const TUBE = {}, HMAX = .1;   // liquid column for 10 mL
+KEYS.forEach((k, i) => { const g = new THREE.Group(); g.position.set(-.3 - .135 + i * .054, TOP + .012, .06); scene.add(g); g.name = "tube_" + k;
+  const TP = [[0, 0], [.008, .002], [.0105, .009], [.0105, .135], [.012, .137]], tg = lathe(TP, M.glass); tg.castShadow = false; tg.renderOrder = 2; g.add(tg);
+  const lq = cyl(.0096, .0096, 1, liqMat(0xfff6d8, .6), 0, .004, 0, g, 20); lq.scale.y = .0001; lq.visible = false; lq.renderOrder = 1;
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.022, .016), new THREE.MeshBasicMaterial({ map: label([["  " + k, 270, true, "#0E2841"]], .022, .016, "#fff") })); lb.position.set(0, .012, .031); rack.add(lb); lb.position.x = -.135 + i * .054; lb.position.y = .04;
+  TUBE[k] = { g, lq }; });
+const cuv = new THREE.Group(); scene.add(cuv); cuv.name = "cuvette"; const CUV_HOME = new THREE.Vector3(.0, TOP + .0, .12);
+{ const gl = box(.0125, .045, .0125, M.glass, 0, .0225, 0, cuv); gl.castShadow = false; }
+const cuvLq = box(.0105, .034, .0105, liqMat(0xffffff, .3), 0, .018, 0, cuv); cuvLq.renderOrder = 1; cuv.position.copy(CUV_HOME);
+// ---------- state
+function vol(t) { return t.done ? VE.V : t.feV + t.scnV; }
+function colour(x) { const a = Math.min(1, VE.EPS * x / .9); return new THREE.Color().setRGB(1 - .12 * a, .93 - .72 * a, .78 - .7 * a, THREE.SRGBColorSpace); }
+function nameOf(k) { return k === "blank" ? "blank (0.5 M HNO₃)" : k === "S" ? "standard, tube S" : "mixture " + k; }
+function measureNow() { st.A = null; st.msg = ""; if (!st.inside) return; if (st.lambda !== VE.LMAX) { st.msg = "This lab simulates FeSCN²⁺ at " + VE.LMAX + " nm only; other wavelengths give no reading."; return; }
+  if (!st.zeroed) { st.msg = "Press Zero with the blank inside first."; return; } st.A = st.inside === "blank" ? "0.000" : veAbs(S, st.T[st.inside].x, ++st.nA).toFixed(3); }
+function showSpec() { sd.set(st.A == null ? "-.---" : st.A, "λ " + st.lambda + " nm  " + (st.inside ? "A" : "no cuvette")); }
+function place() { KEYS.forEach(k => { const t = st.T[k], o = TUBE[k], h = Math.max(.0001, vol(t) / VE.V * HMAX); o.lq.scale.y = h; o.lq.position.y = .004 + h / 2; o.lq.visible = vol(t) > .05;
+    o.lq.material.color.copy(t.done ? colour(t.x) : t.scnV > 0 && t.feV > 0 ? colour(veEquil(t.nFe, t.nScn, vol(t)).x) : new THREE.Color(t.std ? 0xf3d27a : 0xfff6d8)); });
+  if (st.inside) { cuv.position.set(.26 + .1, TOP + .085, -.14 - .04); cuvLq.material.color.copy(st.inside === "blank" ? new THREE.Color(0xffffff) : colour(st.T[st.inside].x)); cuvLq.visible = true; } else { cuv.position.copy(CUV_HOME); cuvLq.visible = false; } }
+// ---------- actions
+function addFe(k, std) { if (!PPE.on) return need(); const t = st.T[k]; if (t.done) return toast("Tube " + k + " is already made up to the mark. Empty it to start again.", "bad"); if (t.feV > 0) return toast("Tube " + k + " already has its iron solution.", "bad");
+  const bo = std ? bFs : bFe; handTo(handR, wp(TUBE[k].g, .15), { dur: .45, hold: .7, done: () => { const v = veDeliver(S, VE.FE_ML, ++st.nP); t.feV = v; t.nFe = v / 1000 * (std ? VE.FE_STD : VE.FE); t.std = std; place();
+    log("Pipetted 5.00 mL of " + (std ? "0.200 M" : "0.00200 M") + " Fe(NO₃)₃ into tube " + k + " with a 5 mL volumetric pipette."); } }); void bo; }
+function addScn(k) { if (!PPE.on) return need(); const t = st.T[k]; if (t.done) return toast("Tube " + k + " is already made up to the mark. Empty it to start again.", "bad"); if (t.feV + t.scnV + 1 > VE.V + .05) return toast("Another 1.00 mL would pass the 10.00 mL mark of tube " + k + ".", "bad");
+  handTo(handR, wp(TUBE[k].g, .15), { dur: .4, hold: .6, done: () => { const v = veDeliver(S, 1, ++st.nP); t.scnV += v; t.nScn += v / 1000 * VE.SCN; place(); log("Pipetted 1.00 mL of 0.00200 M KSCN into tube " + k + " (" + Math.round(t.scnV) + ".00 mL so far)."); } }); }
+function fill(k) { if (!PPE.on) return need(); const t = st.T[k]; if (t.done) return toast("Tube " + k + " is already at the mark.", "bad"); if (vol(t) < .05) return toast("Tube " + k + " is empty.", "bad");
+  handTo(handL, wp(TUBE[k].g, .15), { dur: .45, hold: .8, done: () => { t.done = true; t.x = veEquil(t.nFe, t.nScn, VE.V).x; place();
+    log("Filled tube " + k + " to the 10.00 mL mark with 0.5 M HNO₃, stoppered it and inverted it several times." + (t.x > 0 ? " The solution is " + (VE.EPS * t.x > .6 ? "deep red." : VE.EPS * t.x > .25 ? "orange-red." : "pale orange.") : " The solution shows no red colour."));
+    if (["1", "2", "3", "4", "5"].every(q => st.T[q].done && st.T[q].nFe > 0 && st.T[q].nScn > 0)) mark("mix"); } }); }
+function insert(k) { if (!PPE.on) return need(); if (k !== "blank" && !st.T[k].done) return toast("Fill tube " + k + " to the mark and mix it before measuring.", "bad");
+  handTo(handR, wp(k === "blank" ? bAc : TUBE[k].g, .12), { dur: .4, hold: .6, done: () => { st.inside = k; measureNow(); showSpec(); place();
+    log("Rinsed the cuvette twice with the " + nameOf(k) + ", filled it, wiped it with a tissue and put it in the sample holder."); } }); }
+function takeOut() { if (!st.inside) return toast("The sample holder is empty."); log("Took the cuvette out and emptied it into the waste beaker."); st.inside = null; measureNow(); showSpec(); place(); }
+function emptyTube(k) { if (!PPE.on) return need(); if (vol(st.T[k]) < .05) return toast("Tube " + k + " is already empty."); if (st.inside === k) { st.inside = null; measureNow(); showSpec(); } st.T[k] = tubeNew(); place(); log("Emptied tube " + k + " into the waste beaker, rinsed it with 0.5 M HNO₃ and drained it."); }
+function setWL() { if (!PPE.on) return need(); openReading({ title: "Set the wavelength", note: "Type the wavelength in nm. FeSCN²⁺ absorbs most strongly at " + VE.LMAX + " nm. Changing the wavelength means zeroing with the blank again.", label: "Wavelength (nm)", example: String(VE.LMAX), dec: 0, decMsg: "Type a whole number of nanometres.",
+  draw: c => drawDigital(c, "λ " + st.lambda + " nm", "Spectrophotometer", "Range 340–950 nm"),
+  record: v => { if (v < 340 || v > 950) { $("#read-msg").textContent = "This instrument works from 340 to 950 nm."; return false; } st.lambda = Math.round(v); st.zeroed = false; measureNow(); showSpec(); log("Set the wavelength to " + st.lambda + " nm.");
+    if (st.lambda === VE.LMAX) mark("wl"); else toast("This lab simulates FeSCN²⁺ at " + VE.LMAX + " nm only; other wavelengths give no reading.", "bad"); } }); }
+function zero() { if (!PPE.on) return need(); if (st.inside !== "blank") return toast("Put the blank in the sample holder first.", "bad"); if (st.lambda !== VE.LMAX) return toast("Set the wavelength to " + VE.LMAX + " nm first.", "bad");
+  handTo(handR, wp(spec, .13), { dur: .3, hold: .2, done: () => { st.zeroed = true; measureNow(); showSpec(); mark("blank"); log("Zeroed the spectrophotometer with the blank at " + st.lambda + " nm."); toast("Zeroed: the blank reads 0.000."); } }); }
+function readA() { if (!st.inside) return toast("Put the cuvette in first.", "bad"); const k = st.inside;
+  openReading({ title: "Read the spectrophotometer", note: "Record the absorbance to three decimal places. " + (st.msg || ""), label: "Absorbance", example: "0.325", dec: 3, decMsg: "Record absorbance to three decimal places (e.g. 0.325).",
+    draw: c => drawDigital(c, st.A == null ? "-.---" : st.A, "Spectrophotometer · λ " + st.lambda + " nm", "In the holder: " + nameOf(k)),
+    record: v => { if (k === "blank") { toast("The blank is your zero; record the standard and the mixtures."); return; } st.rec.a[k] = v.toFixed(3);
+      const t = st.T[k], right = st.A != null && (k === "S" ? t.std && t.nScn > 0 : !t.std && t.nFe > 0 && t.nScn > 0);
+      if (k === "S" && right) mark("std"); if (right && ["1", "2", "3", "4", "5"].every(q => st.rec.a[q] !== "")) mark("abs");
+      log("Recorded A = " + v.toFixed(3) + " for the " + nameOf(k) + " (student reading)" + (st.A == null ? " — note: the instrument showed no reading" : "") + "."); drawTable(); } }); }
+// ---------- data and calculation (all from the student's own entries)
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = `<tr><th scope="row">S (standard)</th><td>5.00 of 0.200 M</td><td>1.00</td><td><input data-a="S" aria-label="Absorbance of the standard" value="${st.rec.a.S}" inputmode="decimal"></td></tr>` +
+    ["1", "2", "3", "4", "5"].map(k => `<tr><th scope="row">${k}</th><td>5.00 of 0.00200 M</td><td><input data-v="${k}" aria-label="Millilitres of KSCN in mixture ${k}" value="${st.rec.v[k]}" inputmode="decimal"></td><td><input data-a="${k}" aria-label="Absorbance of mixture ${k}" value="${st.rec.a[k]}" inputmode="decimal"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { const d = e.target.dataset; if (d.a) st.rec.a[d.a] = num(e.target.value); else st.rec.v[d.v] = num(e.target.value); saved(); }); }
+function own() { return { aStd: Number(st.rec.a.S), mix: ["1", "2", "3", "4", "5"].map(k => ({ v: st.rec.v[k] === "" ? 0 : Number(st.rec.v[k]), a: st.rec.a[k] === "" ? 0 : Number(st.rec.a[k]) })) }; }
+function check() { const raw = num($("#ans").value); if (raw === "" || !isFinite(Number(raw))) { $("#calc-msg").textContent = "Enter your average Kc as a number, such as 150."; return; }
+  const g = veGrade(Object.assign(own(), { answer: Number(raw) }));
+  $("#calc-msg").innerHTML = g.ok ? "✅ " + g.reason + " It is the average of " + g.n + " mixtures, which differ from each other by " + (g.spread * 100).toFixed(0) + "% of the average. Compared with this model's Kc of " + VE.K + ", your value is " + (g.accuracy >= 0 ? "high" : "low") + " by " + Math.abs(g.accuracy * 100).toFixed(0) + "% — graded separately. Part of that is built into the method: the standard is assumed to be completely converted to FeSCN²⁺, and it is not quite." : "❌ " + g.reason;
+  if (g.ok) mark("calc"); }
+place(); showSpec();
+const tubeActs = k => () => [["Add 5.00 mL of 0.00200 M Fe(NO₃)₃", () => addFe(k, false)], ["Add 5.00 mL of 0.200 M Fe(NO₃)₃", () => addFe(k, true)], ["Add 1.00 mL of 0.00200 M KSCN", () => addScn(k)], ["Fill to the 10.00 mL mark with 0.5 M HNO₃ and mix", () => fill(k)],
+  ["Fill the cuvette from this tube and insert it", () => insert(k)], ["Empty and rinse this tube", () => emptyTube(k)]];
+const A = { spec: () => [["Set the wavelength", setWL], ["Press Zero", zero], ["Read the absorbance", readA], ["Take the cuvette out", takeOut], ["Look closely", () => focus("spec")]],
+  cuvette: () => [["Fill with the blank (0.5 M HNO₃) and insert", () => insert("blank")], ["Take it out of the spectrophotometer", takeOut]],
+  acid: () => [["Fill the cuvette with it as the blank and insert", () => insert("blank")], ["Information", () => info("Nitric acid, HNO₃, 0.5 M. Corrosive. It keeps the iron(III) in solution and is used to dilute every tube and as the blank.")]],
+  fe_std: () => [["Information", () => info("Iron(III) nitrate, 0.200 M, in 0.5 M HNO₃, for the standard only. Choose a test tube to pipette it.")]],
+  fe: () => [["Information", () => info("Iron(III) nitrate, 0.00200 M, in 0.5 M HNO₃, for the five equilibrium mixtures. Choose a test tube to pipette it.")]],
+  scn: () => [["Information", () => info("Potassium thiocyanate, KSCN, 0.00200 M. Harmful if swallowed; never mix thiocyanate with concentrated acid. Choose a test tube to pipette it.")]],
+  rack: () => [["Look closely", () => focus("rack")]],
+  waste: () => [["Information", () => info("All tubes and cuvette rinsings go in the labelled waste beaker, not down the drain.")]] };
+const NAMES = { spec: "Spectrophotometer", cuvette: "Cuvette, 1.00 cm", acid: "HNO₃ 0.5 M", fe_std: "Fe(NO₃)₃ 0.200 M", fe: "Fe(NO₃)₃ 0.00200 M", scn: "KSCN 0.00200 M", rack: "Test-tube rack", waste: "Waste" },
+  PICK = { spec, cuvette: cuv, acid: bAc, fe_std: bFs, fe: bFe, scn: bSc, rack }, WORDS = { spec: "spectrophotometer absorbance wavelength zero", cuvette: "cuvette blank", acid: "nitric acid hno3 blank dilute", fe_std: "iron nitrate standard 0.200", fe: "iron nitrate dilute", scn: "potassium thiocyanate kscn", rack: "rack tubes" };
+KEYS.forEach(k => { A["tube_" + k] = tubeActs(k); NAMES["tube_" + k] = k === "S" ? "Test tube S (standard)" : "Test tube " + k; PICK["tube_" + k] = TUBE[k].g; WORDS["tube_" + k] = "test tube " + k + (k === "S" ? " standard" : " mixture"); });
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, vol },
+  FOCI: { bench: { p: [-.04, 1.47, .95], t: [-.04, .97, -.05] }, spec: { p: [.26, 1.3, .42], t: [.26, 1.05, -.14] }, rack: { p: [-.3, 1.22, .46], t: [-.3, 1.02, .06] } },
+  ACTIONS: A, NAMES, PICK,
+  NEXT: { wl: "spec", blank: "cuvette", std: "tube_S", mix: "tube_1", abs: "tube_1" },
+  ORDER: ["spec", "cuvette", "tube_S", "tube_1", "tube_2", "tube_3", "tube_4", "tube_5", "fe_std", "fe", "scn", "acid"],
+  WORDS, SEARCH_HINT: "tube 1, spectrophotometer",
+  sub(k) { if (k.startsWith("tube_")) { const t = st.T[k.slice(5)]; return vol(t) < .05 ? "Empty." : (t.feV > 0 ? "5.00 mL of " + (t.std ? "0.200 M" : "0.00200 M") + " iron" : "No iron") + ", " + Math.round(t.scnV) + ".00 mL of KSCN" + (t.done ? ", made up to 10.00 mL and mixed." : ", not yet at the mark."); }
+    if (k === "spec") return "λ " + st.lambda + " nm. " + (st.inside ? "Holds the " + nameOf(st.inside) + "." : "Sample holder empty."); if (k === "cuvette") return st.inside ? "In the spectrophotometer." : "Empty, on the bench."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["fe_std", "#e9c46a", "Fe(NO₃)₃ 0.200 M", "standard only"], ["fe", "#fff6d8", "Fe(NO₃)₃ 0.00200 M", "mixtures 1 to 5"], ["scn", "#f2f6fa", "KSCN 0.00200 M", "harmful"], ["acid", "#2c3338", "HNO₃ 0.5 M", "corrosive; diluent and blank"]],
+    equip: [["spec", "#dfe5ea", "Spectrophotometer", "447 nm"], ["cuvette", "#cfe6ff", "Cuvette", "1.00 cm"], ["rack", "#cfe6ff", "Six test tubes, 10.00 mL mark", "S and 1 to 5"], ["waste", "#f0c419", "Waste beaker", ""]],
+    safety: "Goggles and gloves are required. 0.5 M nitric acid is corrosive and potassium thiocyanate is harmful. Collect all solutions in the waste beaker." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Every tube is made up to 10.00 mL. Type the KSCN volume you pipetted into each mixture and the absorbance you read. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Tube</th><th scope="col">Fe(NO₃)₃ (mL)</th><th scope="col">0.00200 M KSCN (mL)</th><th scope="col">Absorbance at 447 nm</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Standard: assume all of its SCN⁻ became FeSCN²⁺, so [FeSCN²⁺]<sub>std</sub> = 0.00200 M × 1.00 mL ÷ 10.00 mL. For each mixture, [FeSCN²⁺] = A ÷ A<sub>std</sub> × [FeSCN²⁺]<sub>std</sub>. Starting concentrations: [Fe³⁺]₀ = 0.00200 M × 5.00 ÷ 10.00 and [SCN⁻]₀ = 0.00200 M × mL of KSCN ÷ 10.00. Subtract [FeSCN²⁺] from each, then K<sub>c</sub> = [FeSCN²⁺] ÷ ([Fe³⁺][SCN⁻]). Average the five values.</p>
+    <label for="ans">Average K<sub>c</sub></label> <input id="ans" inputmode="decimal" style="width:120px"> <button class="btn pri" id="check">Check my result</button><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { showSpec(); },
 };
 };
 
