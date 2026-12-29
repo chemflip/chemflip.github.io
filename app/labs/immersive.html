@@ -1926,6 +1926,57 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Conservation of mass on the virtual bench (Part 151 / 173; registry intro-8) ==========
+   Three systems weighed before and after a change:
+     A  a stoppered flask holding sodium carbonate solution and a small vial of calcium chloride solution; tilting
+        it mixes them and white calcium carbonate precipitates. Nothing can leave: the mass does not change.
+     B  an open flask of dilute hydrochloric acid and a weighed portion of baking soda (NaHCO3). Carbon dioxide
+        bubbles away into the room: the balance reads less afterwards.
+     C  the same reaction in a strong plastic bottle with a screw cap. Capped tight, the mass does not change
+        although the bottle goes hard; when the cap is opened the gas hisses out and the mass drops.
+   DETERMINISTIC, never AI. The model's facts:
+     * Mass is conserved: a closed system's true mass is identical before and after.
+     * NaHCO3 + HCl -> NaCl + H2O + CO2; molar masses NaHCO3 84.007, CO2 44.009 g/mol; the acid is in excess.
+     * Of the carbon dioxide made, what stays dissolved in 25 mL of solution at room conditions does not leave:
+       0.033 mol/L x 0.025 L x 44.009 = 0.036 g (tabulated solubility, 25 °C, 1 atm of CO2). So an open system loses a
+       little less than the carbon dioxide made, and the lab says so after the check.
+     * A rigid bottle is used, not a balloon: a balloon swells and is buoyed up by the air it pushes aside, which
+       would make a sealed system look lighter. That effect is described in the background, not modelled.
+     * A cap only rested on the bottle lets the gas out just like the open flask.
+     * Each student's masses differ; balance to 0.0001 g. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VCM = { MS: 84.007, MG: 44.009, KEEP: rnd(0.033 * 0.025 * 44.009, 3), KEYS: ["a0", "a1", "soda", "b0", "b1", "c0", "c1", "c2"],
+    NAME: { a0: "A: sealed flask, before mixing", a1: "A: sealed flask, after mixing", soda: "B: baking soda alone", b0: "B: open flask, acid and soda, before", b1: "B: open flask, after the fizzing stops", c0: "C: capped bottle, before shaking", c1: "C: capped bottle, after shaking", c2: "C: bottle after the cap was opened" } };
+  function vcmSetup(seed) { const r = rngOf("cons|" + seed); return { seed, a: rnd(140 + 20 * r(), 4), soda: rnd(1.0 + 0.5 * r(), 4), bRest: rnd(118 + 15 * r(), 4), cSoda: rnd(1.0 + 0.5 * r(), 4), cRest: rnd(92 + 15 * r(), 4) }; }
+  function vcmCO2(soda) { return soda / VCM.MS * VCM.MG; }
+  function vcmLoss(soda) { return Math.max(0, vcmCO2(soda) - VCM.KEEP); }
+  /* the true mass on the pan. st = { mixedA, reactedB, capC: "tight" | "loose" | null, shakenC, openedC } */
+  function vcmMass(S, key, st) { st = st || {};
+    if (key === "a") return S.a;
+    if (key === "soda") return S.soda;
+    if (key === "b") return S.bRest + S.soda - (st.reactedB ? vcmLoss(S.soda) : 0);
+    if (key === "c") return S.cRest + S.cSoda - (st.shakenC && (st.capC === "loose" || st.openedC) ? vcmLoss(S.cSoda) : 0);
+    return NaN; }
+  /* From the student's OWN readings d (keys as VCM.KEYS, grams) */
+  function vcmOwn(d) { const f = k => isFinite(d[k]) && d[k] > 0, o = {};
+    o.dA = f("a0") && f("a1") ? d.a1 - d.a0 : null; o.lossB = f("b0") && f("b1") ? d.b0 - d.b1 : null; o.co2 = f("soda") ? vcmCO2(d.soda) : null;
+    o.dC = f("c0") && f("c1") ? d.c1 - d.c0 : null; o.lossC = f("c0") && f("c2") ? d.c0 - d.c2 : null; return o; }
+  /* ans = { dA, lossB, co2, dC, lossC, qA, qB, qC } */
+  function vcmGrade(d, ans) { const o = vcmOwn(d), parts = {}, hint = {}, need = VCM.KEYS.filter(k => !(isFinite(d[k]) && d[k] > 0));
+    const abs = (a, x, t) => isFinite(a) && Math.abs(a - x) <= t;
+    if (o.dA !== null) { parts.dA = abs(ans.dA, o.dA, 0.00015); if (!parts.dA) hint.dA = "Change = mass after − mass before. Keep the sign and all four decimal places."; }
+    if (o.lossB !== null) { parts.lossB = abs(ans.lossB, o.lossB, 0.0006); if (!parts.lossB) hint.lossB = abs(ans.lossB, -o.lossB, 0.0006) ? "Give the loss as a positive number: mass before − mass after." : "Loss = mass before − mass after."; }
+    if (o.co2 !== null) { parts.co2 = isFinite(ans.co2) && Math.abs(ans.co2 - o.co2) <= 0.01 * o.co2; if (!parts.co2) hint.co2 = isFinite(ans.co2) && Math.abs(ans.co2 - d.soda / VCM.MS) <= 0.0003 ? "That is the moles of baking soda. One mole gives one mole of CO₂: multiply by 44.009 g/mol." : "Mass of CO₂ = mass of NaHCO₃ ÷ 84.007 g/mol × 44.009 g/mol (one mole gives one mole)."; }
+    if (o.dC !== null) { parts.dC = abs(ans.dC, o.dC, 0.00015); if (!parts.dC) hint.dC = "Change = mass after shaking − mass before. Keep the sign."; }
+    if (o.lossC !== null) { parts.lossC = abs(ans.lossC, o.lossC, 0.0006); if (!parts.lossC) hint.lossC = "Loss = mass before shaking − mass after the cap was opened."; }
+    parts.qA = ans.qA === "same"; parts.qB = ans.qB === "gas"; parts.qC = ans.qC === "closed";
+    return { ok: !need.length && Object.values(parts).every(Boolean) && Object.keys(parts).length === 8, parts, hint, own: o, need }; }
+  const API = { VCM, vcmSetup, vcmCO2, vcmLoss, vcmMass, vcmOwn, vcmGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2461,7 +2512,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -7906,6 +7957,92 @@ return {
   renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:80px"></span>`, sel = (id, lab) => `<span><label for="${id}">${lab}</label><br><select id="${id}" style="max-width:230px"><option value="">Choose…</option><option value="mag">attracted by a magnet</option><option value="sol">dissolves in water</option><option value="insol">does not dissolve in water</option><option value="dens">is denser than the others</option></select></span>`;
     el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Percent by mass = mass of the part ÷ mass of the mixture × 100. Percent recovery = total recovered ÷ mass of the mixture × 100.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aFe", "Iron (%)")}${inp("aSand", "Sand (%)")}${inp("aSalt", "Salt (%)")}${inp("aRec", "Recovery (%)")}${sel("hFe", "Iron was separated because it…")}${sel("hSand", "Sand stayed on the filter because it…")}${sel("hSalt", "Salt passed the filter because it…")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 56: conservation of mass (shared/vlcons.js, gated by tools/verify_vlcons.js; used unchanged here: this file is the
+// bench, not the science). One balance; a stoppered flask (precipitation), an open flask (gas escapes) and a capped bottle (gas kept in).
+EXPS.cons = function () {
+const CFG0 = { title: "Conservation of Mass", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_cons") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|cons", S = vcmSetup(SEED), KEYS = VCM.KEYS;
+const st = { on: null, key: null, disp: "0.0000", nW: 0, mixedA: false, sodaOut: false, reactedB: false, capC: null, shakenC: false, openedC: false, rec: Object.fromEntries(KEYS.map(k => [k, ""])) };
+const STEPS0 = [
+  ["a", "System A: weigh the stoppered flask, mix the two solutions inside it, and weigh it again."],
+  ["b", "System B: weigh the baking soda, then the open flask of acid with the soda beside it; add the soda and weigh again."],
+  ["c", "System C: cap the bottle, weigh it, shake it to start the reaction and weigh it again."],
+  ["open", "Open the cap of the bottle and weigh it once more."],
+  ["calc", "Calculate the changes in mass and explain them."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.02, "balance");
+const fa = new THREE.Group(); fa.position.set(-.12, TOP, .0); scene.add(fa); fa.name = "flask_a"; const ga = cyl(.018, .05, .11, M.glass, 0, .055, 0, fa, 24, true); ga.castShadow = false; ga.renderOrder = 2; cyl(.02, .017, .02, M.dark, 0, .118, 0, fa, 14);
+const la = cyl(.036, .047, .035, liqMat(0xe9f3f8, .55), 0, .02, 0, fa, 20), va = cyl(.008, .008, .05, M.glass, .012, .045, 0, fa, 10); la.castShadow = va.castShadow = false; va.rotation.z = -.25;
+const fb = new THREE.Group(); fb.position.set(.08, TOP, .0); scene.add(fb); fb.name = "flask_b"; const gb = cyl(.018, .05, .11, M.glass, 0, .055, 0, fb, 24, true); gb.castShadow = false; gb.renderOrder = 2; const lb = cyl(.036, .047, .03, liqMat(0xe9f3f8, .55), 0, .018, 0, fb, 20); lb.castShadow = false;
+const soda = bottle(.08, -.28, "soda", [["NaHCO₃", 36, true], ["baking", 32, true, "#0E2841"], ["soda", 32, true]], M.blueCap, M.white, .08);
+const bc = new THREE.Group(); bc.position.set(.28, TOP, .0); scene.add(bc); bc.name = "bottle_c"; const gc = cyl(.03, .03, .13, M.glass, 0, .065, 0, bc, 24, true); gc.castShadow = false; gc.renderOrder = 2; const lc = cyl(.028, .028, .035, liqMat(0xe9f3f8, .55), 0, .02, 0, bc, 20); lc.castShadow = false; const cap = cyl(.018, .018, .02, M.red, 0, .14, 0, bc, 16);
+function place() { la.material.color.set(st.mixedA ? 0xffffff : 0xe9f3f8); la.material.opacity = st.mixedA ? .95 : .55; va.visible = !st.mixedA; cap.visible = st.capC !== null && !st.openedC; cap.position.y = st.capC === "loose" ? .148 : .14; }
+// ---------- actions
+const flags = () => ({ mixedA: st.mixedA, reactedB: st.reactedB, capC: st.capC, shakenC: st.shakenC, openedC: st.openedC });
+function put(sys, key, msg) { handTo(handR, wp(bal.g, .14), { dur: .5, hold: .7, done: () => { st.on = sys; st.key = key; st.disp = vpBalance(vcmMass(S, sys, flags()), SEED, ++st.nW).toFixed(4); bal.d.set(st.disp + " g"); log(msg); focus("balance"); read(); } }); }
+function off(sys) { if (st.on === sys) { st.on = null; st.key = null; bal.d.set("0.0000 g"); } }
+function read() { const k = st.key; openReading({ title: "Read the balance", note: k ? VCM.NAME[k] + "." : "The pan is empty.", label: "Mass (g)", example: "152.3456", dec: 4, decMsg: "Record the analytical balance to 0.0001 g.",
+  draw: c => drawDigital(c, (k ? st.disp : "0.0000") + " g", "Analytical balance, 0.0001 g", k ? VCM.NAME[k] : "Pan empty"),
+  record: k ? v => { st.rec[k] = v.toFixed(4); const R = st.rec; if (R.a0 !== "" && R.a1 !== "") mark("a"); if (R.soda !== "" && R.b0 !== "" && R.b1 !== "") mark("b"); if (R.c0 !== "" && R.c1 !== "") mark("c"); if (R.c2 !== "") mark("open"); log("Recorded " + VCM.NAME[k] + ": " + v.toFixed(4) + " g (student reading)."); drawTable(); } : null }); }
+function weighA() { if (!PPE.on) return need(); put("a", st.mixedA ? "a1" : "a0", "Dried the outside of the stoppered flask and put it on the balance" + (st.mixedA ? ", now holding a white suspension." : ", the vial of calcium chloride still standing upright inside it.")); }
+function mixA() { if (!PPE.on) return need(); if (st.mixedA) return toast("The two solutions are already mixed."); if (st.rec.a0 === "") return toast("Weigh the flask and record its mass before anything changes inside it.", "bad");
+  handTo(handR, wp(fa, .16), { dur: .5, hold: .9, done: () => { st.mixedA = true; off("a"); log("Without loosening the stopper, tilted the flask until the vial tipped over and swirled. The two clear solutions turned milky at once: a white solid formed and slowly began to settle."); place(); } }); }
+function weighSoda() { if (!PPE.on) return need(); if (st.sodaOut) { if (st.reactedB) return toast("That portion of baking soda has been used.", "bad"); return put("soda", "soda", "Put the boat of baking soda back on the tared balance."); }
+  handTo(handR, wp(soda, .12), { dur: .45, hold: .5, done: () => { st.sodaOut = true; put("soda", "soda", "Tared a weighing boat on the balance and spooned baking soda into it."); } }); }
+function weighB() { if (!PPE.on) return need(); if (st.rec.soda === "") return toast("Weigh the baking soda on its own first and record it.", "bad"); put("b", st.reactedB ? "b1" : "b0", st.reactedB ? "Put the open flask and the empty boat back on the balance together." : "Put the open flask of acid and the boat of baking soda on the balance together (the tare was cleared first, so the boat is included both times)."); }
+function reactB() { if (!PPE.on) return need(); if (st.reactedB) return toast("The baking soda has already been added."); if (st.rec.b0 === "") return toast("Weigh the flask and the soda together and record the mass before mixing them.", "bad");
+  handTo(handR, wp(fb, .16), { dur: .5, hold: .9, done: () => { st.reactedB = true; off("b"); off("soda"); log("Tipped the baking soda into the acid a little at a time and swirled. It fizzed strongly, bubbles of colourless gas streaming out of the open neck, until a clear solution was left. Kept the empty boat."); place(); } }); }
+function capC(how) { if (!PPE.on) return need(); if (st.capC) return toast("The bottle is already capped."); handTo(handR, wp(bc, .18), { dur: .5, hold: .8, done: () => { st.capC = how; log("Stood a small paper cup of baking soda on the acid inside the bottle, without wetting it, and " + (how === "tight" ? "screwed the cap on tightly." : "rested the cap on top without screwing it down.")); place(); } }); }
+function weighC() { if (!PPE.on) return need(); if (!st.capC) return toast("Put the soda cup in and cap the bottle first.", "bad"); put("c", st.openedC ? "c2" : st.shakenC ? "c1" : "c0", "Put the bottle on the balance" + (st.openedC ? " with its cap resting on it." : st.shakenC ? (st.capC === "tight" ? ". Its walls are hard to the touch." : ".") : ", the cup of soda still dry inside it.")); }
+function shakeC() { if (!PPE.on) return need(); if (st.shakenC) return toast("The bottle has already been shaken."); if (st.rec.c0 === "") return toast("Weigh the capped bottle and record its mass before shaking it.", "bad");
+  handTo(handR, wp(bc, .18), { dur: .5, hold: .9, done: () => { st.shakenC = true; off("c"); log("Shook the bottle so the cup tipped into the acid. The mixture fizzed. " + (st.capC === "tight" ? "No gas escaped: the bottle became hard and the fizzing slowed and stopped." : "Gas hissed out under the loose cap until the fizzing stopped.")); } }); }
+function openC() { if (!PPE.on) return need(); if (st.openedC) return toast("The cap is already open."); if (!st.shakenC || st.rec.c1 === "") return toast("Weigh the bottle after shaking, and record it, before opening the cap.", "bad");
+  handTo(handR, wp(bc, .18), { dur: .5, hold: .9, done: () => { st.openedC = true; off("c"); log(st.capC === "tight" ? "Pointed the bottle away and unscrewed the cap slowly. Gas rushed out with a long hiss and the liquid fizzed again briefly. Rested the cap back on top." : "Lifted the loose cap. Nothing happened: the gas had already gone. Rested the cap back on top."); place(); } }); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => `<tr><th scope="row" style="text-align:left">${VCM.NAME[k]}</th><td><input data-k="${k}" aria-label="${VCM.NAME[k]}, mass in grams" value="${st.rec[k]}" inputmode="decimal" style="width:100px"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const v = id => { const s = $(id).value.trim().replace("−", "-"); return s === "" ? NaN : Number(/^-/.test(s) ? "-" + num(s.slice(1)) : num(s)); }, d = {}; KEYS.forEach(k => d[k] = st.rec[k] === "" ? NaN : Number(st.rec[k]));
+  const ans = { dA: v("#aDA"), lossB: v("#aLB"), co2: v("#aCO2"), dC: v("#aDC"), lossC: v("#aLC"), qA: $("#qA").value, qB: $("#qB").value, qC: $("#qC").value }, g = vcmGrade(d, ans), o = g.own, out = [];
+  [["dA", "Change in mass of system A", 4], ["lossB", "Loss in mass of system B", 4], ["co2", "Mass of CO₂ expected from the soda", 3], ["dC", "Change in mass of the capped bottle", 4], ["lossC", "Loss after the cap was opened", 4]].forEach(([k, nm, dp]) => { if (o[k] === null) return; out.push(!isFinite(ans[k]) ? "• " + nm + ": not entered yet." : g.parts[k] ? "✅ " + nm + " follows from your own weighings." : "❌ " + nm + " doesn't follow from your own weighings (about " + o[k].toFixed(dp) + " g). " + g.hint[k]); });
+  [["qA", "System A", "Compare your two weighings with the balance's uncertainty of about 0.0002 g."], ["qB", "System B", "Think about what you saw leaving the open neck."], ["qC", "System C", "Compare the bottle before and after shaking, and remember the cap."]].forEach(([k, nm, h]) => out.push(!ans[k] ? "• " + nm + ": explanation not chosen yet." : g.parts[k] ? "✅ " + nm + ": right." : "❌ " + nm + ": not that. " + h));
+  if (g.need.length) out.push("• Still to weigh: " + g.need.map(k => VCM.NAME[k]).join("; ") + ".");
+  if (g.ok) { out.push("In a chemical reaction atoms are rearranged, never made or destroyed, so the total mass cannot change. System A shows it directly: a new solid formed and the mass stayed the same. System B only seemed to lose mass: the missing " + o.lossB.toFixed(3) + " g is carbon dioxide that left the flask. It is a little less than the " + o.co2.toFixed(3) + " g the reaction makes, because about " + VCM.KEEP.toFixed(3) + " g of carbon dioxide stays dissolved in the liquid.");
+    out.push(st.capC === "tight" ? "System C proves the gas has mass: nothing changed while the cap was tight, and the mass fell only when the gas was let out." : "Your bottle's cap was only resting on it, so the gas leaked out during the reaction and system C behaved like the open flask: it was not a closed system. With the cap screwed tight the mass would not have changed until the cap was opened."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, balance: { p: [-.42, 1.35, .5], t: [-.42, 1.08, -.02] } },
+  ACTIONS: { balance: () => [["Read the balance", read]],
+    flask_a: () => [["Put the flask on the balance", weighA], ["Tilt the flask to mix the two solutions", mixA], ["Look closely", () => info(st.mixedA ? "A stoppered flask holding a milky white suspension; white solid is settling." : "A stoppered flask holding clear sodium carbonate solution, with a small open vial of clear calcium chloride solution standing inside it.")]],
+    soda: () => [["Weigh out a portion of baking soda", weighSoda], ["Information", () => info("Sodium hydrogen carbonate, NaHCO₃, 84.007 g/mol: baking soda.")]],
+    flask_b: () => [["Put the flask and the boat of soda on the balance", weighB], ["Tip the baking soda into the acid", reactB], ["Look closely", () => info(st.reactedB ? "An open flask of clear solution. A few bubbles still rise." : "An open flask holding 25 mL of dilute hydrochloric acid, more than enough to react with all the soda.")]],
+    bottle_c: () => [["Put in the cup of soda and screw the cap on tightly", () => capC("tight")], ["Put in the cup of soda and rest the cap on loosely", () => capC("loose")], ["Put the bottle on the balance", weighC], ["Shake the bottle to tip the soda into the acid", shakeC], ["Unscrew the cap slowly", openC], ["Look closely", () => info(!st.capC ? "A strong plastic bottle holding 25 mL of dilute hydrochloric acid, with its screw cap beside it." : !st.shakenC ? "The cup of baking soda sits dry above the acid. The cap is " + (st.capC === "tight" ? "screwed tight." : "resting loosely.") : st.openedC ? "A clear solution; the cap rests on top." : st.capC === "tight" ? "A clear solution under pressure: the bottle is hard." : "A clear solution; the bottle is soft.")]] },
+  NAMES: { balance: "Analytical balance", flask_a: "System A: stoppered flask", soda: "Baking soda", flask_b: "System B: open flask of acid", bottle_c: "System C: bottle with a screw cap" },
+  PICK: { balance: bal.g, flask_a: fa, soda, flask_b: fb, bottle_c: bc },
+  NEXT: { a: "flask_a", b: "soda", c: "bottle_c", open: "bottle_c" },
+  ORDER: ["flask_a", "soda", "flask_b", "bottle_c", "balance"],
+  WORDS: { balance: "balance weigh mass", flask_a: "system a sealed stoppered flask precipitate", soda: "baking soda sodium hydrogen carbonate", flask_b: "system b open flask acid", bottle_c: "system c bottle cap closed" },
+  SEARCH_HINT: "flask A, baking soda, flask B, bottle C, balance",
+  sub(k) { return k === "balance" ? (st.key ? st.disp + " g." : "Pan empty.") : k === "flask_a" ? (st.mixedA ? "Mixed: white solid." : "Not mixed yet.") : k === "soda" ? (st.reactedB ? "Portion used." : st.sodaOut ? "A portion is in the boat." : "NaHCO₃.") : k === "flask_b" ? (st.reactedB ? "Reaction finished." : "Acid, open neck.") : !st.capC ? "Not capped yet." : st.openedC ? "Cap opened." : st.shakenC ? "Shaken." : st.capC === "tight" ? "Capped tight." : "Cap resting loosely."; },
+  FIELDS: [],
+  inv() { return { chem: [["flask_a", "#e9f3f8", "System A", "Na₂CO₃ and CaCl₂ solutions"], ["soda", "#ffffff", "Baking soda", "NaHCO₃"], ["flask_b", "#e9f3f8", "System B", "dilute HCl, open"], ["bottle_c", "#e9f3f8", "System C", "dilute HCl, screw cap"]], equip: [["balance", "#dfe5ea", "Analytical balance", "0.0001 g"]],
+    safety: "Goggles and gloves are required. Dilute hydrochloric acid is an irritant. The capped bottle is under pressure after the reaction: use only the bottle provided, never glass, point it away from everyone and open the cap slowly. Dry the outside of every container before weighing it." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Record every mass yourself from the balance. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">What was weighed</th><th scope="col">Mass (g)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:90px"></span>`, sel = (id, lab, o) => `<span><label for="${id}">${lab}</label><br><select id="${id}" style="max-width:280px"><option value="">Choose…</option>${o.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("")}</select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">A change is after − before (it can be negative); a loss is before − after. NaHCO₃ is 84.007 g/mol and CO₂ 44.009 g/mol; one mole of NaHCO₃ gives one mole of CO₂.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aDA", "A: change (g)")}${inp("aLB", "B: loss (g)")}${inp("aCO2", "B: CO₂ expected (g)")}${inp("aDC", "C: change, cap on (g)")}${inp("aLC", "C: loss, cap opened (g)")}
+    ${sel("qA", "In A, a solid formed and the mass…", [["same", "stayed the same within the balance's uncertainty"], ["more", "rose, because a solid is heavier than a liquid"], ["less", "fell, because the solutions were used up"]])}
+    ${sel("qB", "In B, the mass fell because…", [["destroyed", "matter was destroyed in the reaction"], ["gas", "a gas, which has mass, left the open flask"], ["heat", "the reaction gave out heat"], ["boat", "the boat was lighter the second time"]])}
+    ${sel("qC", "In C, with the cap tight, the mass…", [["closed", "did not change, because nothing could leave"], ["lighter", "fell, because gas is weightless"], ["heavier", "rose, because pressure adds mass"]])}
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
