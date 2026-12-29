@@ -2174,6 +2174,63 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(typeof window !== "undefined" ? window : globalThis, API);
 })();
 
+/* ========== Radioactivity and half-life on the virtual bench (Part 151 / 173; registry gob-31) ==========
+   A Geiger counter with a 30-second scaler. Part 1: background. Part 2: a freshly separated sample of barium-137m
+   is counted in back-to-back 30 s intervals as it decays. Part 3: sealed alpha, beta and gamma sources are counted
+   bare and behind paper, 5 mm of aluminium and 25 mm of lead.
+   DETERMINISTIC, never AI. The model's facts:
+     * Barium-137m: half-life 2.552 min = 153.1 s (tabulated). Activity falls as exp(-ln2 · t / 153.1); the counts
+       expected in an interval are the integral of the count rate over it, plus background.
+     * Every count is a whole number drawn from the Poisson distribution about its expected value, with a random
+       sequence fixed by the student's seed and the count's number: the scatter of real counting is there, and the
+       same student always sees the same counts.
+     * Gamma rays of cobalt-60 (1.25 MeV mean): linear attenuation 0.149 /cm in aluminium and 0.66 /cm in lead (from
+       tabulated mass attenuation coefficients), so 5 mm of aluminium passes 93 % and 25 mm of lead 19 %; paper passes
+       all of it.
+     * The model's own figures (shown after the check, never graded): paper passes 92 % of the beta particles of
+       strontium-90 and none of the alpha particles of polonium-210; 5 mm of aluminium and 25 mm of lead pass no beta
+       or alpha particles. Each student's counter has its own background (0.40-0.60 counts/s) and source strengths.
+   Not modelled: counter dead time, the geometry of the shelf, bremsstrahlung from stopped beta particles, and the
+   long-lived caesium-137 that a real generator sample carries in trace amounts. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VHL = { T12: 153.1, DT: 30, MINROWS: 8, SRC: { alpha: { name: "Polonium-210", ray: "alpha", sym: "α" }, beta: { name: "Strontium-90", ray: "beta", sym: "β" }, gamma: { name: "Cobalt-60", ray: "gamma", sym: "γ" } },
+    ABS: ["none", "paper", "al", "pb"], ABSN: { none: "No absorber", paper: "Sheet of paper", al: "Aluminium, 5 mm", pb: "Lead, 25 mm" },
+    TR: { alpha: { none: 1, paper: 0, al: 0, pb: 0 }, beta: { none: 1, paper: 0.92, al: 0, pb: 0 }, gamma: { none: 1, paper: 1, al: Math.exp(-0.149 * 0.5), pb: Math.exp(-0.66 * 2.5) } } };
+  const LAM = Math.LN2 / VHL.T12;
+  function vhlSetup(seed) { const r = rngOf("rad|" + seed); return { seed, r0: rnd(100 + 50 * r(), 1), bg: rnd(0.40 + 0.20 * r(), 3), src: { alpha: rnd(25 + 10 * r(), 1), beta: rnd(45 + 15 * r(), 1), gamma: rnd(30 + 10 * r(), 1) } }; }
+  /* Counts expected in a 30 s interval. what = "bg" | "sample" (t = seconds since separation at the start of the count) | { src, abs }. */
+  function vhlMean(S, what, t) { const b = S.bg * VHL.DT; if (what === "bg") return b;
+    if (what === "sample") return b + S.r0 / LAM * (Math.exp(-LAM * t) - Math.exp(-LAM * (t + VHL.DT)));
+    return b + S.src[what.src] * VHL.TR[what.src][what.abs || "none"] * VHL.DT; }
+  /* A Poisson count about the mean, from the seed and the count's number n. */
+  function vhlPoisson(mean, seed, n) { const r = rngOf("radc|" + seed + "|" + n);
+    if (mean > 40) { const u = Math.max(r(), 1e-12), v = r(); return Math.max(0, Math.round(mean + Math.sqrt(mean) * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v))); }
+    const L = Math.exp(-mean); let k = 0, p = 1; do { k++; p *= r(); } while (p > L && k < 500); return k - 1; }
+  function vhlCount(S, what, t, n) { return vhlPoisson(vhlMean(S, what, t), S.seed, n); }
+  /* From the student's OWN record. d = { bg: [c, c, c], decay: [[t, c], ...], sh: { alpha: { none, paper, al, pb }, ... } }. */
+  function vhlOwn(d) { const bgv = (d.bg || []).filter(x => x !== "" && isFinite(x)).map(Number), o = { nbg: bgv.length };
+    if (!bgv.length) return o; o.bg = bgv.reduce((a, b) => a + b, 0) / bgv.length;
+    const rows = (d.decay || []).filter(r => r && r[1] !== "" && isFinite(r[1])).map(r => [Number(r[0]), Number(r[1]) - o.bg]); o.rows = rows.length;
+    if (rows.length) { o.net0 = rows[0][1]; o.quarter = o.net0 / 4; }
+    const fit = rows.filter(r => r[1] > 0); if (fit.length >= 3) { const n = fit.length, xs = fit.map(r => r[0] + VHL.DT / 2), ys = fit.map(r => Math.log(r[1])), mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+      let sxx = 0, sxy = 0; xs.forEach((x, i) => { sxx += (x - mx) * (x - mx); sxy += (x - mx) * (ys[i] - my); }); if (sxx > 0 && sxy < 0) o.T = -Math.LN2 * sxx / sxy; }
+    o.stop = {}; Object.keys(VHL.SRC).forEach(k => { const r = (d.sh || {})[k] || {}; if (VHL.ABS.every(a => r[a] !== "" && r[a] != null && isFinite(r[a]))) { const net = a => Number(r[a]) - o.bg, n0 = net("none"); o.stop[k] = n0 > 0 ? (["paper", "al", "pb"].find(a => net(a) / n0 < 0.10) || "pb") : null; } });
+    return o; }
+  function vhlGrade(d, ans) { const o = vhlOwn(d), parts = {}, hint = {}, need = [], near = (a, x, rel, abs) => isFinite(a) && Math.abs(a - x) <= Math.max(abs || 0, rel * Math.abs(x));
+    if (o.nbg < 3) need.push("three background counts"); if (!(o.rows >= VHL.MINROWS)) need.push("at least " + VHL.MINROWS + " counts of the barium sample"); Object.keys(VHL.SRC).forEach(k => { if (!o.stop || !(k in o.stop)) need.push("all four counts for the " + VHL.SRC[k].ray + " source"); });
+    if (o.bg != null) { parts.bg = near(ans.bg, o.bg, 0.02, 0.2); if (!parts.bg) hint.bg = "Add your background counts and divide by how many there are."; }
+    if (o.net0 != null) { parts.net0 = near(ans.net0, o.net0, 0.001, 0.6); if (!parts.net0) hint.net0 = near(ans.net0, o.net0 + o.bg, 0.001, 0.6) ? "Subtract your mean background from the count." : "Net count = your first count of the sample − your mean background.";
+      parts.quarter = near(ans.quarter, o.quarter, 0.02, 1); if (!parts.quarter) hint.quarter = near(ans.quarter, o.net0 / 2, 0.02, 1) ? "That is after ONE half-life. After two, half of a half is left." : "After two half-lives one quarter is left: your first net count ÷ 4."; }
+    if (o.T != null) { parts.T = near(ans.T, o.T, 0.12); if (!parts.T) hint.T = near(ans.T, o.T / 60, 0.12) ? "Give the half-life in seconds, as your times are." : "On your graph of net count against time, read how long the net count takes to fall to half."; }
+    Object.keys(VHL.SRC).forEach(k => { if (o.stop && o.stop[k]) parts["s_" + k] = ans["s_" + k] === o.stop[k]; });
+    const keys = ["bg", "net0", "quarter", "T", "s_alpha", "s_beta", "s_gamma"];
+    return { ok: !need.length && keys.every(k => parts[k]), parts, hint, own: o, need }; }
+  const API = { VHL, vhlSetup, vhlMean, vhlPoisson, vhlCount, vhlOwn, vhlGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2709,7 +2766,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -8615,6 +8672,96 @@ return {
     <span><label for="ansV">Stock needed for 250.0 mL of 1.00 µM (mL)</label><br><input id="ansV" style="width:90px" inputmode="decimal"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { const r = reading(); sd.set(r == null ? "-.---" : r.toFixed(3), st.zeroed ? "A  " + VDL.lmax + " nm" : "not zeroed"); },
+};
+};
+
+// ---------- Experiment 66: radioactivity and half-life (shared/vlrad.js, gated by tools/verify_vlrad.js; used unchanged here: this file is
+// the bench, not the science). A Geiger tube on a stand with a shelf, a scaler that counts for 30 s, a generator that gives a fresh
+// barium-137m sample, three sealed sources and three absorbers. The student places, counts and reads the scaler.
+EXPS.rad = function () {
+const CFG0 = { title: "Radioactivity and Half-Life", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_rad") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|rad", S = vhlSetup(SEED), SRC = VHL.SRC, SK = Object.keys(SRC), ABS = VHL.ABS, MAXROWS = 14;
+const blankSh = () => Object.fromEntries(SK.map(k => [k, Object.fromEntries(ABS.map(a => [a, ""]))]));
+const st = { clock: 0, t0: null, on: null, abs: "none", n: 0, last: null, used: true, rec: { bg: ["", "", ""], decay: [], sh: blankSh() }, shown: "0" };
+const STEPS0 = [
+  ["bg", "Background: with nothing on the shelf, count for 30 s three times and record each count."],
+  ["decay", "Half-life: separate a fresh barium-137m sample, put it on the shelf and count it for 30 s again and again, at least eight times, recording every count."],
+  ["sh", "Shielding: count each sealed source with no absorber, then behind paper, aluminium and lead."],
+  ["calc", "Find the mean background, the net counts and the half-life, and decide what stops each kind of radiation."]];
+// ---------- bench
+const stand = new THREE.Group(); stand.position.set(0, TOP, -.04); scene.add(stand); stand.name = "tube";
+box(.18, .012, .16, M.dark, 0, .006, 0, stand); box(.012, .26, .012, M.steel, -.08, .14, -.07, stand); box(.012, .26, .012, M.steel, .08, .14, -.07, stand); box(.18, .01, .12, M.steel, 0, .1, -.01, stand);
+{ const t = cyl(.022, .022, .11, M.steel, 0, .215, 0, stand, 22); t.castShadow = false; cyl(.024, .024, .01, M.amber, 0, .157, 0, stand, 22); box(.18, .012, .05, M.dark, 0, .27, -.07, stand); }
+const disc = cyl(.022, .022, .008, M.steel, 0, .109, 0, stand, 22), slab = box(.08, .008, .08, M.white, 0, .135, 0, stand); disc.visible = slab.visible = false;
+const sc = new THREE.Group(); sc.position.set(.34, TOP, .04); scene.add(sc); sc.name = "counter"; box(.2, .08, .12, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .04, 0, sc); const sd = display(.16, .05, sc, 0, .0805, .01, -Math.PI / 2);
+const BOT = { gen: bottle(-.56, -.26, "gen", [["Ba-137m", 40, true, "#0E2841"], ["generator", 32, true], ["fresh sample", 28, true]], M.red, null, .14) };
+SK.forEach((k, i) => { BOT[k] = bottle(-.4 + .13 * i, -.26, "src_" + k, [[SRC[k].name.split("-")[0], 30, true], [SRC[k].name.split("-")[1] + "  " + SRC[k].sym, 44, true, "#0E2841"], ["sealed", 30, true]], M.amber, M.plastic, .07); });
+const AB = {}; [["paper", M.white, .001], ["al", M.steel, .006], ["pb", M.dark, .03]].forEach(([k, m, h], i) => { const g = new THREE.Group(); g.position.set(.1 + .13 * i, TOP, -.27); scene.add(g); g.name = "abs_" + k; box(.09, h, .09, m, 0, h / 2, 0, g); AB[k] = g; });
+const low = k => k === "bg" ? "background" : k === "sample" ? "the barium-137m sample" : "the " + SRC[k].ray + " source";
+function place() { disc.visible = !!st.on; if (st.on) disc.material = st.on === "sample" ? M.red : M.amber; slab.visible = st.abs !== "none"; if (slab.visible) { slab.material = st.abs === "paper" ? M.white : st.abs === "al" ? M.steel : M.dark; slab.scale.y = st.abs === "paper" ? .2 : st.abs === "al" ? .8 : 2.4; } }
+// ---------- actions
+function elute() { if (!PPE.on) return need(); if (st.rec.decay.length && st.t0 != null && !confirmFresh()) return;
+  handTo(handR, wp(stand, .12), { dur: .5, hold: .9, done: () => { st.t0 = st.clock; st.on = "sample"; st.abs = "none"; st.used = true; st.last = null; place(); log("Passed the eluting solution through the generator into a planchet and put the fresh barium-137m sample on the shelf. Its clock starts now."); toast("Fresh sample on the shelf. Start counting straight away."); } }); }
+function confirmFresh() { if (st.rec.decay.some(r => r[1] !== "")) { toast("A sample is already being followed. Clear its rows in the data table first if you want to start again with a fresh one.", "bad"); return false; } return true; }
+function putSrc(k) { if (!PPE.on) return need(); handTo(handR, wp(stand, .12), { dur: .5, hold: .7, done: () => { st.on = k; st.used = true; place(); log("Put the sealed " + SRC[k].ray + " source (" + SRC[k].name + ") on the shelf with forceps."); } }); }
+function clearShelf() { if (!PPE.on) return need(); st.on = null; st.abs = "none"; st.used = true; place(); log("Cleared the shelf: no source and no absorber under the tube."); }
+function putAbs(k) { if (!PPE.on) return need(); if (!st.on) return toast("Put a source on the shelf first; the absorber goes between it and the tube.", "bad"); st.abs = k; st.used = true; place(); log(k === "none" ? "Took the absorber away." : "Put the " + VHL.ABSN[k].toLowerCase() + " between the source and the tube."); }
+function count() { if (!PPE.on) return need(); const what = st.on == null ? "bg" : st.on === "sample" ? "sample" : { src: st.on, abs: st.abs }, t = st.on === "sample" ? st.clock - st.t0 : 0;
+  handTo(handR, wp(sc, .1), { dur: .3, hold: .4, done: () => { const c = vhlCount(S, what, t, ++st.n); st.clock += VHL.DT; st.last = { c, on: st.on, abs: st.abs, t }; st.used = false; st.shown = String(c); log("Counted for 30 s: " + (st.on == null ? "nothing on the shelf" : low(st.on) + (st.on !== "sample" ? ", " + VHL.ABSN[st.abs].toLowerCase() : ", started " + t + " s after separation")) + "."); read(); } }); }
+function slotOf(L) { if (!L || st.used) return null; if (L.on == null) { const i = st.rec.bg.indexOf(""); return i < 0 ? null : ["bg", i]; } if (L.on === "sample") return st.rec.decay.length >= MAXROWS ? null : ["decay", st.rec.decay.length]; return st.rec.sh[L.on][L.abs] === "" ? ["sh", L.on, L.abs] : null; }
+function read() { const L = st.last, sl = slotOf(L);
+  openReading({ title: "Read the scaler", note: !L ? "The scaler is at zero: nothing has been counted yet." : st.used ? "This count has already been recorded, or the shelf has been changed since. Count again." : !sl ? "The notebook has no empty place for this count. Clear one in the data table if you want to replace it." : "30 s count of " + (L.on == null ? "the background" : low(L.on) + (L.on === "sample" ? ", started " + L.t + " s after separation" : ", " + VHL.ABSN[L.abs].toLowerCase())) + ".", label: "Counts", example: "1482", dec: 0, decMsg: "A count is a whole number.",
+    draw: c => drawDigital(c, (L ? st.shown : "0") + " counts", "Scaler, 30 s preset", L ? "Stopped" : "Reset"),
+    record: L && sl ? v => { if (sl[0] === "bg") st.rec.bg[sl[1]] = String(v); else if (sl[0] === "decay") st.rec.decay.push([L.t, String(v)]); else st.rec.sh[sl[1]][sl[2]] = String(v); st.used = true; marks(); log("Recorded " + v + " counts (student reading)."); drawTable(); } : null }); }
+function marks() { if (st.rec.bg.every(x => x !== "")) mark("bg"); if (st.rec.decay.filter(r => r[1] !== "").length >= VHL.MINROWS) mark("decay"); if (SK.every(k => ABS.every(a => st.rec.sh[k][a] !== ""))) mark("sh"); }
+// ---------- data and calculation (all from the student's own readings)
+function drawTable() { const el = $("#dtw"); if (!el) return;
+  el.innerHTML = `<table class="dt" style="min-width:0"><thead><tr><th scope="col">Background</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th></tr></thead><tbody><tr><th scope="row">Counts in 30 s</th>${st.rec.bg.map((v, i) => `<td><input data-g="bg" data-i="${i}" aria-label="Background count ${i + 1}" value="${v}" inputmode="numeric" style="width:70px"></td>`).join("")}</tr></tbody></table>
+    <table class="dt" style="min-width:0;margin-top:8px"><thead><tr><th scope="col">Barium-137m: start of count (s after separation)</th>${st.rec.decay.map(r => `<th scope="col">${r[0]}</th>`).join("") || `<th scope="col">–</th>`}</tr></thead><tbody><tr><th scope="row">Counts in 30 s</th>${st.rec.decay.map((r, i) => `<td><input data-g="decay" data-i="${i}" aria-label="Sample count starting at ${r[0]} seconds" value="${r[1]}" inputmode="numeric" style="width:62px"></td>`).join("") || "<td>not counted yet</td>"}</tr></tbody></table>
+    ${st.rec.decay.length ? `<button class="btn" id="clr-decay" style="margin-top:6px">Clear the barium rows (to start again with a fresh sample)</button>` : ""}
+    <table class="dt" style="min-width:0;margin-top:8px"><thead><tr><th scope="col">Sealed source</th>${ABS.map(a => `<th scope="col">${VHL.ABSN[a]}</th>`).join("")}</tr></thead><tbody>${SK.map(k => `<tr><th scope="row">${SRC[k].name} (${SRC[k].ray})</th>${ABS.map(a => `<td><input data-g="sh" data-k="${k}" data-a="${a}" aria-label="${SRC[k].ray} source, ${VHL.ABSN[a]}" value="${st.rec.sh[k][a]}" inputmode="numeric" style="width:70px"></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  el.querySelectorAll("input").forEach(i => i.onchange = e => { const d = e.target.dataset, v = num(e.target.value); if (d.g === "bg") st.rec.bg[+d.i] = v; else if (d.g === "decay") st.rec.decay[+d.i][1] = v; else st.rec.sh[d.k][d.a] = v; saved(); marks(); });
+  const b = $("#clr-decay"); if (b) b.onclick = () => { st.rec.decay = []; saved(); drawTable(); }; }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, ans = { bg: val("#ansBg"), net0: val("#ansN0"), quarter: val("#ansQ"), T: val("#ansT") }; SK.forEach(k => ans["s_" + k] = $("#ansS_" + k).value);
+  const g = vhlGrade(st.rec, ans), o = g.own, out = [];
+  const row = (k, name, has, show) => out.push(!has ? "• " + name + ": the counts it needs are not recorded yet." : !isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own counts." : "❌ " + name + " doesn't follow from your own counts (about " + show + "). " + (g.hint[k] || ""));
+  row("bg", "Mean background", o.bg != null, o.bg != null && o.bg.toFixed(1)); row("net0", "First net count", o.net0 != null, o.net0 != null && o.net0.toFixed(1)); row("quarter", "Net count expected after two half-lives", o.quarter != null, o.quarter != null && o.quarter.toFixed(0));
+  row("T", "Half-life", o.T != null, o.T != null && o.T.toFixed(0) + " s by a best-fit line through your points");
+  SK.forEach(k => { const a = ans["s_" + k], has = o.stop && o.stop[k]; out.push(!has ? "• What stops " + SRC[k].ray + " radiation: record all four counts for that source first." : !a ? "• What stops " + SRC[k].ray + " radiation: not chosen yet." : g.parts["s_" + k] ? "✅ Your conclusion about " + SRC[k].ray + " radiation follows from your own counts." : "❌ Your conclusion about " + SRC[k].ray + " radiation does not follow from your own counts. Compare each net count with the net count with no absorber."); });
+  if (g.need.length) out.push("• Still to record: " + g.need.join("; ") + ".");
+  if (g.ok) { out.push("The accepted half-life of barium-137m is 153 s (2.55 min); a best-fit line through your own points gives " + o.T.toFixed(0) + " s, " + Math.abs((o.T - VHL.T12) / VHL.T12 * 100).toFixed(1) + " % " + (o.T >= VHL.T12 ? "high" : "low") + ". Radioactive decay is random, so repeated counts scatter by about the square root of the count: a count of 900 is uncertain by about 30. That scatter, not a mistake, is why your points do not lie exactly on a smooth curve.");
+    out.push("Alpha particles are stopped by a sheet of paper; beta particles pass through paper (about 92 % in this model) and are stopped by a few millimetres of aluminium; gamma rays pass through both, and even 25 mm of lead lets about 19 % through. Shielding reduces gamma radiation; it never stops it completely."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const absAct = k => () => [["Put it between the source and the tube", () => putAbs(k)], ["Information", () => info(VHL.ABSN[k] + ". It lies on the upper shelf, between the source and the window of the tube.")]];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, tube: { p: [0, 1.38, .55], t: [0, 1.15, -.04] }, counter: { p: [.34, 1.3, .5], t: [.34, 1.06, .04] } },
+  ACTIONS: Object.assign({
+    gen: () => [["Separate a fresh sample and put it on the shelf", elute], ["Information", () => info("A caesium-137/barium-137m generator. Caesium-137 (half-life 30 years) stays on the column and keeps producing short-lived barium-137m; a few drops of eluting solution wash the barium out, giving a fresh sample whose activity then falls quickly. The sample emits gamma rays. The amounts are tiny and the sample is harmless within minutes.")]],
+    tube: () => [["Take the absorber away", () => putAbs("none")], ["Clear the shelf (no source)", clearShelf], ["Look closely", () => focus("tube")], ["Information", () => info("A Geiger–Müller tube, window down, over a shelf. Each particle or ray that ionises the gas in the tube gives one count. A source goes on the lower shelf and an absorber, if any, on the shelf above it.")]],
+    counter: () => [["Count for 30 s", count], ["Read the scaler", read], ["Look closely", () => focus("counter")], ["Information", () => info("A scaler with a 30 s preset: it counts the pulses from the tube for 30 s and stops. Each count takes 30 s of lab time, which passes at once here; counts made one after another are back to back.")]] },
+    Object.fromEntries(SK.map(k => ["src_" + k, () => [["Put this source on the shelf (forceps)", () => putSrc(k)], ["Information", () => info(SRC[k].name + ", a sealed " + SRC[k].ray + " source of very low activity. Handle it with forceps and never touch its face.")]]])),
+    Object.fromEntries(["paper", "al", "pb"].map(k => ["abs_" + k, absAct(k)]))),
+  NAMES: Object.assign({ gen: "Barium-137m generator", tube: "Geiger tube and shelf", counter: "Scaler" }, Object.fromEntries(SK.map(k => ["src_" + k, SRC[k].name + " (" + SRC[k].ray + " source)"])), { abs_paper: "Sheet of paper", abs_al: "Aluminium plate, 5 mm", abs_pb: "Lead block, 25 mm" }),
+  PICK: Object.assign({ gen: BOT.gen, tube: stand, counter: sc }, Object.fromEntries(SK.map(k => ["src_" + k, BOT[k]])), { abs_paper: AB.paper, abs_al: AB.al, abs_pb: AB.pb }),
+  NEXT: { bg: "counter", decay: "gen", sh: "src_alpha" },
+  ORDER: ["gen", "src_alpha", "src_beta", "src_gamma", "abs_paper", "abs_al", "abs_pb", "tube", "counter"],
+  WORDS: Object.assign({ gen: "generator barium sample fresh isotope", tube: "geiger tube shelf detector", counter: "scaler counter count timer" }, Object.fromEntries(SK.map(k => ["src_" + k, SRC[k].name.toLowerCase() + " " + SRC[k].ray + " source"])), { abs_paper: "paper absorber shield", abs_al: "aluminium aluminum absorber shield", abs_pb: "lead absorber shield" }),
+  SEARCH_HINT: "scaler, generator, a source, an absorber",
+  sub(k) { if (k === "tube") return st.on == null ? "Shelf empty." : "On the shelf: " + low(st.on) + (st.abs !== "none" ? ", behind " + VHL.ABSN[st.abs].toLowerCase() : "") + "."; if (k === "counter") return st.last ? "Shows " + st.shown + " counts." : "Reset."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["gen", "#c0392b", "Ba-137m generator", "fresh sample"]].concat(SK.map(k => ["src_" + k, "#c98a2b", SRC[k].name, SRC[k].ray + ", sealed"])),
+    equip: [["tube", "#aab4bc", "Geiger tube and shelf", ""], ["counter", "#dfe5ea", "Scaler", "30 s preset"], ["abs_paper", "#ffffff", "Sheet of paper", ""], ["abs_al", "#aab4bc", "Aluminium plate", "5 mm"], ["abs_pb", "#39424a", "Lead block", "25 mm"]],
+    safety: "Goggles and gloves are required. The sources are sealed and of very low activity; they are moved with forceps, never touched on the face and never taken from the bench. Keep time near them short and distance long. No food or drink. The liquid barium sample goes into the labelled waste container. Wash your hands when you finish." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Every count is for 30 s. Count, then read the scaler and record the number yourself; it goes to the place in the tables that matches what was on the shelf. <span class="tag">Simulated</span></p><div id="dtw" style="overflow:auto"></div>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:110px"></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Net count = count − mean background. Plot your net counts of the barium sample against time and read the time taken for the net count to halve. For each sealed source, an absorber “stops” the radiation when the net count behind it is less than one-tenth of the net count with no absorber.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("ansBg", "Mean background (counts per 30 s)")}${inp("ansN0", "First net count of the sample")}${inp("ansQ", "Net count expected after two half-lives")}${inp("ansT", "Half-life (s)")}
+    ${SK.map(k => `<span><label for="ansS_${k}">The least that stops ${SRC[k].ray} radiation</label><br><select id="ansS_${k}"><option value="">Choose…</option><option value="paper">a sheet of paper</option><option value="al">5 mm of aluminium</option><option value="pb">only thick lead, and not completely</option></select></span>`).join("")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { sd.set(st.last ? st.shown : "0", "counts"); },
 };
 };
 
