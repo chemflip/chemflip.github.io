@@ -1503,6 +1503,9 @@ if (typeof module !== "undefined" && module.exports)
      rxn     - classifying chemical reactions (registry gen-9): seven reactions of four types;
      carb    - tests for carbohydrates (registry gob-26): Benedict's, Barfoed's, Seliwanoff's and iodine tests on
                glucose, fructose, lactose, sucrose and starch, and the acid hydrolysis of sucrose;
+     orgprop - properties of hydrocarbons, alcohols and carboxylic acids (registry gob-23): solubility in water,
+               bromine water, hot acidified dichromate and sodium hydrogencarbonate on hexane, cyclohexene, ethanol,
+               2-methyl-2-propanol and acetic acid.
      protein - tests for amino acids and proteins (registry gob-28): biuret, ninhydrin and xanthoproteic tests and
                coagulation by heat on glycine, proline, tyrosine, egg albumin and gelatin.
    DETERMINISTIC, never AI. The model's facts:
@@ -1539,6 +1542,14 @@ if (typeof module !== "undefined" && module.exports)
        tyrosine saturated (2.5 mM); albumin 2 % (45 kDa, 21 free amino groups and 13 aromatic rings per molecule);
        gelatin 1 % (3.4 % of residues with a free amino group, aromatic rings taken as none). The protein group
        counts are the model's own round figures and are never graded.
+     * Organic liquids are added neat (10 drops; hexane 7.6 M, cyclohexene 9.9 M, ethanol 17.1 M, 2-methyl-2-propanol
+       10.5 M, acetic acid 17.4 M, from tabulated densities). Hexane, cyclohexene and its dibromide do not mix with
+       water and form a second, upper layer; the other three mix completely. Bromine adds to the double bond of
+       cyclohexene at once; hot acidified dichromate oxidises ethanol to acetic acid and is reduced to green Cr³⁺
+       (3 C₂H₅OH + 2 Cr₂O₇²⁻ + 16 H⁺ → 3 CH₃COOH + 4 Cr³⁺ + 11 H₂O); a tertiary alcohol, an alkane, an alkene and
+       acetic acid are taken not to react with either reagent in the time of the test (slow substitution of alkanes
+       by bromine in light, and slow oxidation of alkenes by dichromate, are not modelled). Acids release carbon
+       dioxide from hydrogencarbonate.
    Not modelled: rates (a slow precipitate appears at once), co-precipitation, amphoteric hydroxides in excess base,
    and equilibria that stop short of completion. A mixture outside RULES shows no visible change. */
 (function (G) {
@@ -1574,6 +1585,9 @@ if (typeof module !== "undefined" && module.exports)
     cuso4d: { name: "Copper(II) sulfate", f: "CuSO₄", c: "0.050 M", ions: { "Cu2+": 0.050, "SO42-": 0.050 } },
     nin: { name: "Ninhydrin solution", f: "ninhydrin", c: "0.2 %", ions: { "nin": 0.0112 } },
     hno3c: { name: "Nitric acid", f: "HNO₃", h: "conc. HNO₃", c: "16 M", ions: { "H+": 16, "NO3-": 16 } },
+    br2w: { name: "Bromine water", f: "Br₂(aq)", h: "bromine water", c: "0.020 M", ions: { "Br2": 0.020 } },
+    dichro: { name: "Potassium dichromate", f: "K₂Cr₂O₇/H₂SO₄", h: "acidified dichromate", c: "0.10 M", ions: { "Cr2O72-": 0.10, "K+": 0.20, "H+": 6, "SO42-": 3 } },
+    bicarb: { name: "Sodium hydrogencarbonate", f: "NaHCO₃", c: "1.0 M", ions: { "Na+": 1, "HCO3-": 1 } },
     water: { name: "Distilled water", f: "H₂O", c: "", ions: {} },
   };
   /* Solids: display formula, colour word, colour for drawing. */
@@ -1588,8 +1602,8 @@ if (typeof module !== "undefined" && module.exports)
   const CODE = { "white": "pw", "pale yellow": "ppy", "yellow": "py", "brown": "pbr", "blue": "pbl", "blue-green": "pbg", "rust-brown": "prb", "silvery": "ps", "grey": "pg", "red-brown": "prd", "black": "pk", "brick-red": "pbk" };
   const OBS = { none: "No visible change", gas: "Bubbles of gas", pw: "White precipitate", ppy: "Pale yellow precipitate", py: "Yellow precipitate", pbr: "Brown precipitate", pbl: "Blue precipitate", pbg: "Blue-green precipitate", prb: "Rust-brown precipitate",
     dis: "Precipitate dissolves", disgas: "Precipitate dissolves with bubbles", rem: "Precipitate remains", remgas: "Bubbles; precipitate remains" };
-  const LIQ = { "colourless": "lc", "pale blue": "lpb", "deep blue": "ldb", "yellow": "ly", "pale yellow": "lpy", "blood red": "lr", "blue": "lbl", "cherry red": "lch", "blue-black": "lbk", "yellow-brown": "lyb", "violet": "lv", "blue-purple": "lpu" };
-  Object.assign(OBS, { lc: "Colourless liquid", lpb: "Pale blue liquid", ldb: "Deep blue liquid", ly: "Yellow liquid", lpy: "Pale yellow liquid", lr: "Blood-red liquid", pbk: "Brick-red precipitate", lbl: "Blue liquid", lch: "Cherry-red liquid", lbk: "Blue-black liquid", lyb: "Yellow-brown liquid", lv: "Violet liquid", lpu: "Blue-purple liquid" });
+  const LIQ = { "colourless": "lc", "pale blue": "lpb", "deep blue": "ldb", "yellow": "ly", "pale yellow": "lpy", "blood red": "lr", "blue": "lbl", "cherry red": "lch", "blue-black": "lbk", "yellow-brown": "lyb", "violet": "lv", "blue-purple": "lpu", "green": "lgn", "orange": "lor" };
+  Object.assign(OBS, { lc: "Colourless liquid", lpb: "Pale blue liquid", ldb: "Deep blue liquid", ly: "Yellow liquid", lpy: "Pale yellow liquid", lr: "Blood-red liquid", pbk: "Brick-red precipitate", lbl: "Blue liquid", lch: "Cherry-red liquid", lbk: "Blue-black liquid", lyb: "Yellow-brown liquid", lv: "Violet liquid", lpu: "Blue-purple liquid", lgn: "Green liquid", lor: "Orange liquid", l1: "One clear layer", l2: "Two layers", kor: "Orange colour stays", kdc: "Orange colour disappears", kgr: "Orange turns green" });
   /* Reactions, in the order they are tried. "| ksp x": only when the ion product exceeds x. "| min NH3 0.5": only above that concentration. */
   const RULES = [
     "H+ + OH- = H2O", "H+ + NH3 = NH4+", "2H+ + CO32- = CO2(g) + H2O",
@@ -1608,6 +1622,8 @@ if (typeof module !== "undefined" && module.exports)
     "Fe3+ + 3NH3 = Fe(OH)3(s) + 3NH4+", "Cu2+ + 2NH3 = Cu(OH)2(s) + 2NH4+", "Pb2+ + 2NH3 = Pb(OH)2(s) + 2NH4+", "2Ag+ + 2NH3 = Ag2O(s) + 2NH4+",
     "Cu(OH)2(s) + 4NH3 = Cu(NH3)42+ + 2OH- | min NH3 0.5",
     "AgCl(s) + 2NH3 = Ag(NH3)2+ + Cl- | min NH3 0.5", "Ag2CO3(s) + 4NH3 = 2Ag(NH3)2+ + CO32- | min NH3 0.5", "Ag2O(s) + 4NH3 = 2Ag(NH3)2+ + 2OH- | min NH3 0.5", "OH- + NH4+ = NH3 + H2O",
+    /* organic liquids */
+    "chex + Br2 = chexBr2", "3EtOH + 2Cr2O72- + 16H+ = 3HAc + 4Cr3+ + 11H2O | hot", "H+ + HCO3- = CO2(g) + H2O", "HAc + HCO3- = Ac- + CO2(g) + H2O",
     /* carbohydrates */
     "suc + H+ = glc + fru + H+ | min H+ 0.5 | hot", "fru + res = SelRed | min H+ 0.5 | hot",
     "glc + 2CuCit- + 5CO32- = Cu2O(s) + RCOO- + 5HCO3- + 2Cit3- | hot", "fru + 2CuCit- + 5CO32- = Cu2O(s) + RCOO- + 5HCO3- + 2Cit3- | hot", "lac + 2CuCit- + 5CO32- = Cu2O(s) + RCOO- + 5HCO3- + 2Cit3- | hot",
@@ -1651,13 +1667,13 @@ if (typeof module !== "undefined" && module.exports)
   function vmxDecant(t, into) { into.vol = t.vol; into.aq = t.aq; into.hot = t.hot; into.hist = t.hist.concat(["sup"]); into.ev = null; into.s = {}; t.vol = 0; t.aq = {}; t.hist.push("res"); t.ev = null; return into; }
   /* What the tube looks like now, in words and colours. */
   function vmxLook(t) { const now = solids(t);
-    const liq = t.vol <= 0 ? { name: "empty", hex: "#eef6fb" } : conc(t, "starchI") > 0.0005 ? { name: "blue-black", hex: "#1b1f3a" } : conc(t, "SelRed") > 0.0005 ? { name: "cherry red", hex: "#c2263a" } : conc(t, "CuPep2+") > 0.001 ? { name: "violet", hex: "#8a4fc4" }
+    const liq = t.vol <= 0 ? { name: "empty", hex: "#eef6fb" } : conc(t, "Cr3+") > 0.002 ? { name: "green", hex: "#3f8f5a" } : conc(t, "Cr2O72-") > 0.002 ? { name: "orange", hex: "#e07b1a" } : conc(t, "Br2") > 0.0005 ? { name: "orange", hex: "#e6a13a" } : conc(t, "starchI") > 0.0005 ? { name: "blue-black", hex: "#1b1f3a" } : conc(t, "SelRed") > 0.0005 ? { name: "cherry red", hex: "#c2263a" } : conc(t, "CuPep2+") > 0.001 ? { name: "violet", hex: "#8a4fc4" }
       : conc(t, "RuhP") > 0.0003 ? { name: "blue-purple", hex: "#4a3c9c" } : conc(t, "nitro") + conc(t, "NinY") > 0.0003 ? { name: "yellow", hex: "#e8c83a" } : conc(t, "CuCit-") > 0.005 || conc(t, "CuGly2") + conc(t, "CuPro2") + conc(t, "CuTyr2") > 0.002 ? { name: "blue", hex: "#2f7fd6" }
       : conc(t, "I3-") > 0.0005 ? { name: "yellow-brown", hex: "#c9a24a" } : conc(t, "FeSCN2+") > 0.002 ? { name: "blood red", hex: "#a3161a" } : conc(t, "Cu(NH3)42+") > 0.005 ? { name: "deep blue", hex: "#2740b8" } : conc(t, "CrO42-") > 0.005 ? { name: "yellow", hex: "#f1dc4b" }
       : conc(t, "Cu2+") > 0.01 ? { name: "pale blue", hex: "#bfe0f5" } : conc(t, "Fe3+") > 0.01 ? { name: "pale yellow", hex: "#f3ecc0" } : { name: "colourless", hex: "#eef6fb" };
     const sol = now.map(k => ({ sp: k, f: SOLID[k][0], colour: SOLID[k][1], hex: SOLID[k][2], umol: t.s[k] }));
     const words = [...new Set(sol.map(s => s.colour))];
-    const text = t.vol <= 0 ? (sol.length ? "A damp " + words.join(" and ") + " solid, with no liquid over it." : "Empty.") : "A " + liq.name + " liquid" + (sol.length ? " with a " + words.join(" and ") + (now.some(k => ["Mg", "Zn", "Cu", "MnO2", "CaO", "Ca(OH)2"].includes(k)) ? " solid." : " precipitate.") : ", clear, with no precipitate.") + (t.ev && t.ev.gas ? " Bubbles of gas came off after the last addition." : "");
+    const text = t.vol <= 0 ? (sol.length ? "A damp " + words.join(" and ") + " solid, with no liquid over it." : "Empty.") : (/^[aeio]/.test(liq.name) ? "An " : "A ") + liq.name + " liquid" + (sol.length ? " with a " + words.join(" and ") + (now.some(k => ["Mg", "Zn", "Cu", "MnO2", "CaO", "Ca(OH)2"].includes(k)) ? " solid." : " precipitate.") : ", clear, with no precipitate.") + (t.ev && t.ev.gas ? " Bubbles of gas came off after the last addition." : "") + (vmxLayers(t) ? (conc(t, "Br2") > 0.0005 ? " There are two layers: an oily layer floats on the watery one, and the orange colour has moved up into the oily layer." : " There are two layers: a colourless oily layer floats on the watery one.") : "");
     return { liq, sol, text, code: t.ev ? t.ev.code : "none", lcode: LIQ[liq.name] || "lc" }; }
   /* A fresh mixture of two shelf solutions, n drops of each: the truth for the spot plate. */
   function vmxPair(a, b, drops) { const t = vmxTube(); vmxAdd(t, a, (drops || 5) * DROP); const ev = vmxAdd(t, b, (drops || 5) * DROP); return { code: ev.code, solid: solids(t)[0] || null, tube: t }; }
@@ -1770,13 +1786,16 @@ if (typeof module !== "undefined" && module.exports)
   function bioMake(id, D) {
     const setup = seed => { const r = rngOf(id + "|" + seed); return { seed, unk: D.UNK[Math.floor(r() * D.UNK.length) % D.UNK.length] }; };
     const sample = (S, key) => ({ ions: D.CONC[key === "unk" ? S.unk : key], cools: true });
-    const observe = (t, ev) => { const g = D.STAGE[t.hist.filter((x, i) => x !== t.hist[i - 1]).join(",")]; return g ? { [g[0]]: g[1] === "p" ? ev.code : g[1] === "b" ? biuret(t) : vmxLook(t).lcode } : {}; };
+    const observe = (t, ev) => { const g = D.STAGE[t.hist.filter((x, i) => x !== t.hist[i - 1]).join(",")]; return g ? { [g[0]]: typeof g[1] === "function" ? g[1](t, ev) : g[1] === "p" ? ev.code : g[1] === "b" ? biuret(t) : vmxLook(t).lcode } : {}; };
     /* the substance the student's OWN four results for the unknown point to */
     const own = r => D.UNK.find(k => D.MAIN.every(q => r[q] === D.TAB[k][q])) || null;
     const grade = (S, r, ans) => { const need = D.MAIN.filter(q => !r[q]).map(q => D.TESTS.find(x => x[0] === q)[1]), o = own(r), parts = {}; Object.keys(D.KEY).forEach(k => parts[k] = ans[k] === D.KEY[k]); parts.unk = !!o && ans.unk === o;
       return { ok: !need.length && Object.values(parts).every(Boolean), parts, hint: {}, own: o, need, agrees: o === S.unk }; };
     const truth = (S, key) => { const o = {}; Object.keys(D.SEQ).forEach(q => { if (D.only && D.only[q] && D.only[q] !== key) return; const t = vmxTube(); vmxAdd(t, sample(S, key), 0.5); D.SEQ[q].forEach(a => Object.assign(o, observe(t, a === "heat" ? vmxHeat(t) : vmxAdd(t, a, D.DOSE[a][0] * DROP)))); }); return o; };
     return { setup, sample, observe, own, grade, truth }; }
+  /* Two liquid layers: an organic liquid that does not mix with water, once anything watery is in the tube. */
+  function vmxLayers(t) { return t.vol > 0 && t.hist.length > 1 && t.hist.some((h, i) => i > 0 && h !== "heat") && conc(t, "hexane") + conc(t, "chex") + conc(t, "chexBr2") > 0.05; }
+  function vmxOrgSay(t, ev) { return (ev.gas ? "Bubbles of gas. " : "") + vmxLook(t).text.replace(/ Bubbles of gas came off after the last addition\./, "").replace(/\.$/, ""); }
   function biuret(t) { const L = vmxLook(t); return L.lcode === "lv" ? "lv" : t.s["Cu(OH)2"] ? "pbl" : L.lcode; }
   /* What is seen now, in words: the new solid if there is one, else the liquid. */
   function vmxBioSay(t, ev) { if (vmxCarbUnsupported(t)) return "Not shown: this model does not cover the slow acid hydrolysis of lactose or starch";
@@ -1798,10 +1817,18 @@ if (typeof module !== "undefined" && module.exports)
     DOSE: { naoh6: [5], cuso4d: [3], nin: [5], hno3c: [10] },
     TAB: { gly: { bi: "lbl", ni: "lpu", xa: "lc", he: "none" }, pro: { bi: "lbl", ni: "ly", xa: "lc", he: "none" }, tyr: { bi: "pbl", ni: "lpu", xa: "ly", he: "none" }, alb: { bi: "lv", ni: "lpu", xa: "ly", he: "pw" }, gel: { bi: "lv", ni: "lpu", xa: "lc", he: "none" } },
     KEY: { biu: "pep", nin: "amine", pro: "sec", xan: "arom", den: "shape" } };
+  const OP = { SAM: ["hexane", "chex", "EtOH", "tBuOH", "HAc", "unk"], UNK: ["hexane", "chex", "EtOH", "tBuOH", "HAc"], NAME: { hexane: "Hexane", chex: "Cyclohexene", EtOH: "Ethanol", tBuOH: "2-Methyl-2-propanol", HAc: "Acetic acid" },
+    CONC: { hexane: { hexane: 7.6 }, chex: { chex: 9.9 }, EtOH: { EtOH: 17.1 }, tBuOH: { tBuOH: 10.5 }, HAc: { HAc: 17.4 } },
+    TESTS: [["w", "Water"], ["br", "Bromine water"], ["ox", "Acidified dichromate, heated"], ["bic", "Sodium hydrogencarbonate"]], MAIN: ["w", "br", "ox", "bic"],
+    STAGE: { "sample,water": ["w", t => vmxLayers(t) ? "l2" : "l1"], "sample,br2w": ["br", t => conc(t, "Br2") > 0.0005 ? "kor" : "kdc"], "sample,dichro,heat": ["ox", t => conc(t, "Cr3+") > 0.002 ? "kgr" : "kor"], "sample,bicarb": ["bic", (t, ev) => ev.gas ? "gas" : "none"] },
+    SEQ: { w: ["water"], br: ["br2w"], ox: ["dichro", "heat"], bic: ["bicarb"] }, DOSE: { water: [20], br2w: [5], dichro: [5], bicarb: [10] },
+    TAB: { hexane: { w: "l2", br: "kor", ox: "kor", bic: "none" }, chex: { w: "l2", br: "kdc", ox: "kor", bic: "none" }, EtOH: { w: "l1", br: "kor", ox: "kgr", bic: "none" }, tBuOH: { w: "l1", br: "kor", ox: "kor", bic: "none" }, HAc: { w: "l1", br: "kor", ox: "kor", bic: "gas" } },
+    KEY: { sol: "nonpolar", brq: "double", oxq: "oxid", tert: "noh", gasq: "co2" } };
+  const orgp = bioMake("orgprop", OP);
   const carb = bioMake("carb", CB), prot = bioMake("protein", PR);
 
-  const VMX = { DROP, SOL, SOLID, OBS, CODE, RULES, PC, QA, QC, CX, RX, CB, PR };
-  const API = { VMX, vmxTube, vmxAdd, vmxHeat, vmxDecant, vmxReact, vmxLook, vmxPair, vmxPrecipSetup, vmxPrecipOwn, vmxPrecipGrade, vmxPrecipDiffer, vmxQualanSetup, vmxQualanSample, vmxQualanStage, vmxQualanOwn, vmxQualanGrade, vmxQualanTruth, vmxQualcatSetup, vmxQualcatSample, vmxQualcatObserve, vmxQualcatNeed, vmxQualcatOwn, vmxQualcatGrade, vmxQualcatTruth, vmxComplexSetup, vmxComplexSample, vmxComplexObserve, vmxComplexOwn, vmxComplexGrade, vmxComplexTruth, vmxRxnSetup, vmxRxnSee, vmxRxnObserve, vmxRxnTruth, vmxRxnGrade, vmxBioSay, vmxCarbUnsupported, vmxCarb: carb, vmxProt: prot };
+  const VMX = { DROP, SOL, SOLID, OBS, CODE, RULES, PC, QA, QC, CX, RX, CB, PR, OP };
+  const API = { VMX, vmxTube, vmxAdd, vmxHeat, vmxDecant, vmxReact, vmxLook, vmxPair, vmxPrecipSetup, vmxPrecipOwn, vmxPrecipGrade, vmxPrecipDiffer, vmxQualanSetup, vmxQualanSample, vmxQualanStage, vmxQualanOwn, vmxQualanGrade, vmxQualanTruth, vmxQualcatSetup, vmxQualcatSample, vmxQualcatObserve, vmxQualcatNeed, vmxQualcatOwn, vmxQualcatGrade, vmxQualcatTruth, vmxComplexSetup, vmxComplexSample, vmxComplexObserve, vmxComplexOwn, vmxComplexGrade, vmxComplexTruth, vmxRxnSetup, vmxRxnSee, vmxRxnObserve, vmxRxnTruth, vmxRxnGrade, vmxBioSay, vmxCarbUnsupported, vmxCarb: carb, vmxProt: prot, vmxOrgp: orgp, vmxLayers, vmxOrgSay };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -2766,7 +2793,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -7721,9 +7748,9 @@ CF.rxn = { title: "Classifying Chemical Reactions", setup: seed => vmxRxnSetup(s
   intro: "Put the first substance in a clean tube (10 drops of a solution, or one piece or spatula-tip of a solid), then add the second: Mg + HCl; CuSO₄ + Zn; AgNO₃ + NaCl; Na₂CO₃ + HCl; H₂O₂ + MnO₂; HCl + NaOH; CaO + water." };
 /* Colour tests on biological molecules (GOB): one helper, two configurations. */
 function bio(M, D, X) { const nm = k => k === "unk" ? "unknown X" : D.NAME[k].toLowerCase(), asks = Object.keys(D.KEY).concat(["unk"]);
-  return Object.assign({ setup: M.setup, SAMPLES: D.SAM, DOSE: D.DOSE, TESTS: D.TESTS, heat: true, sample: M.sample, observe: M.observe, say: vmxBioSay, na: (k, t) => !!(D.only && D.only[t] && D.only[t] !== k),
+  return Object.assign({ setup: M.setup, SAMPLES: D.SAM, DOSE: D.DOSE, TESTS: D.TESTS, heat: true, sample: M.sample, observe: M.observe, say: X.say || vmxBioSay, na: (k, t) => !!(D.only && D.only[t] && D.only[t] !== k),
     sName: nm, row: k => k === "unk" ? "Unknown X" : D.NAME[k], short: k => k === "unk" ? ["Unknown X", X.unkShort] : [D.NAME[k], X.conc[k]], head: () => "",
-    sLabel: k => k === "unk" ? [["Unknown X", 42, true], [X.unkShort, 28, true, "#0E2841"]] : [[D.NAME[k].split(" ").pop(), 36, true, "#0E2841"], [X.conc[k], 36, true]],
+    sLabel: k => k === "unk" ? [["Unknown X", 42, true], [X.unkShort, 28, true, "#0E2841"]] : X.lab ? [[X.lab[k][0], X.lab[k][0].length > 12 ? 22 : 32, true, "#0E2841"], [X.lab[k][1], X.lab[k][1].length > 8 ? 28 : 40, true], [X.conc[k], 32, true]] : [[D.NAME[k].split(" ").pop(), 36, true, "#0E2841"], [X.conc[k], 36, true]],
     sInfo: k => k === "unk" ? "Unknown X: a solution of one of the five known substances on this bench." : D.NAME[k] + ", " + X.conc[k] + " in water. " + X.about[k],
     knownDone: rec => D.UNK.every(k => D.TESTS.every(t => (D.only && D.only[t[0]] && D.only[t[0]] !== k) || rec[k][t[0]])), unkDone: rec => D.MAIN.every(t => rec.unk[t]),
     ASK: asks, askLabel: a => a === "unk" ? "Unknown X is…" : X.q[a][0], askName: a => a === "unk" ? "the unknown" : X.q[a][1], askOpts: a => a === "unk" ? D.UNK.map(k => [k, D.NAME[k].toLowerCase()]) : X.q[a][2],
@@ -7760,6 +7787,22 @@ CF.protein = bio(vmxProt, VMX.PR, { unkShort: "amino acid or protein", conc: { g
     steps: [["known", "Put each of the five known samples through the biuret test, the ninhydrin test, the concentrated nitric acid test and heating alone, each in a clean tube, and record what you see."], ["unk", "Put unknown X through the same four tests and record the results."], ["calc", "Explain the tests and identify unknown X."]],
     safety: "Goggles and gloves are required. Concentrated nitric acid and 6 M sodium hydroxide cause severe burns; nitric acid is used in the hood. Ninhydrin stains skin. Tubes are heated only in the boiling-water bath and are emptied into the waste container.",
     intro: "A sample always goes into a clean tube first (10 drops). Biuret: 5 drops of 6 M NaOH, then 3 drops of CuSO₄, no heating. Ninhydrin: 5 drops, then the boiling-water bath. Nitric acid: 10 drops of concentrated HNO₃, then the bath. Heat alone: the sample in the bath with nothing added. Choose a tube and use “Stand in the boiling-water bath” to heat it." } });
+CF.orgprop = bio(vmxOrgp, VMX.OP, { unkShort: "one organic liquid", say: vmxOrgSay, conc: { hexane: "neat", chex: "neat", EtOH: "neat", tBuOH: "neat", HAc: "neat" },
+  lab: { hexane: ["Hexane", "C₆H₁₄"], chex: ["Cyclohexene", "C₆H₁₀"], EtOH: ["Ethanol", "C₂H₅OH"], tBuOH: ["2-Methyl-2-propanol", "(CH₃)₃COH"], HAc: ["Acetic acid", "CH₃COOH"] },
+  about: { hexane: "An alkane: only C–C and C–H single bonds. Very flammable.", chex: "An alkene: a ring with one C=C double bond. Flammable, with a sharp smell.", EtOH: "A primary alcohol: the –OH carbon carries two hydrogen atoms. Flammable.", tBuOH: "A tertiary alcohol: the –OH carbon carries no hydrogen atom. Flammable.", HAc: "A carboxylic acid, –COOH. Corrosive, with the smell of vinegar." },
+  q: { sol: ["Hexane does not dissolve in water because it…", "why hexane does not mix with water", [["dense", "is denser than water"], ["nonpolar", "is nonpolar and cannot hydrogen-bond with water"], ["ionic", "is ionic"], ["big", "reacts with water"]], "Water molecules attract each other far more strongly than they attract a hydrocarbon."],
+    brq: ["Bromine water loses its colour at once with a compound that has…", "what the bromine test shows", [["oh", "an –OH group"], ["cooh", "a –COOH group"], ["double", "a C=C double bond"], ["single", "only single bonds"]], "Bromine adds across the double bond, giving a colourless dibromide."],
+    oxq: ["Hot acidified dichromate turned green with ethanol because the ethanol was…", "why dichromate turned green", [["red", "reduced"], ["oxid", "oxidised, while Cr₂O₇²⁻ was reduced to Cr³⁺"], ["neut", "neutralised"], ["hyd", "hydrolysed"]], "Orange Cr₂O₇²⁻ gains electrons and becomes green Cr³⁺; the alcohol loses hydrogen."],
+    tert: ["2-Methyl-2-propanol was not oxidised because…", "why the tertiary alcohol did not react", [["big", "its molecule is too large"], ["insol", "it does not dissolve"], ["noh", "its –OH carbon has no hydrogen atom to lose"], ["acid", "it is an acid"]], "Oxidation of an alcohol removes a hydrogen from the carbon that carries the –OH group."],
+    gasq: ["The gas given off with sodium hydrogencarbonate is…", "the gas from hydrogencarbonate", [["h2", "hydrogen"], ["o2", "oxygen"], ["co2", "carbon dioxide, which shows a carboxylic acid"], ["br2", "bromine"]], "An acid stronger than carbonic acid releases CO₂ from HCO₃⁻."] },
+  reveal: "Hydrocarbons are nonpolar and float on water as a second layer; small alcohols and acids hydrogen-bond with water and mix. Alkenes add bromine: C₆H₁₀ + Br₂ → C₆H₁₀Br₂. Primary alcohols are oxidised by dichromate, tertiary alcohols are not. Carboxylic acids are acidic enough to release carbon dioxide: CH₃COOH + HCO₃⁻ → CH₃COO⁻ + H₂O + CO₂. Alcohols are not.",
+  cfg: { title: "Properties of Hydrocarbons, Alcohols and Carboxylic Acids", first: "hexane", REAGENTS: ["water", "br2w", "dichro", "bicarb"],
+    opt: t => t === "w" ? ["l1", "l2"] : t === "bic" ? ["none", "gas", "pw"] : ["kor", "kdc", "kgr"],
+    rInfo: { water: "Distilled water. Add it, mix and let the tube stand: one layer means the liquids have mixed.", br2w: "Bromine water, 0.020 M, orange. Toxic and corrosive, with a choking vapour: used in the hood.", dichro: "Potassium dichromate, 0.10 M in 3 M sulfuric acid, orange. Toxic, a carcinogen and corrosive: no skin contact. Heated with an alcohol that can be oxidised it turns green.", bicarb: "Sodium hydrogencarbonate, 1.0 M. A weak base; acids release carbon dioxide from it." },
+    calcIntro: "Answer from what you saw. The unknown is judged from your own four results for it.",
+    steps: [["known", "Test each of the five known liquids, each in a clean tube, with water, bromine water, hot acidified dichromate and sodium hydrogencarbonate, and record what you see."], ["unk", "Put unknown X through the same four tests and record the results."], ["calc", "Explain the tests and identify unknown X."]],
+    safety: "Goggles and gloves are required. Hexane, cyclohexene and the alcohols are flammable: there are no flames, and tubes are heated only in the hot-water bath. Bromine water is toxic and is used in the hood; dichromate is toxic and a carcinogen; acetic acid is corrosive. Organic waste and chromium waste go into their own labelled containers, never the drain.",
+    intro: "A sample always goes into a clean tube first (10 drops). Water: 20 drops, mix, let stand. Bromine water: 5 drops. Dichromate: 5 drops, then the hot-water bath. Sodium hydrogencarbonate: 10 drops. Choose a tube and use “Stand in the boiling-water bath” to heat it." } });
 function make(EXP) { return function () {
 const C = CF[EXP], CFG0 = { title: C.title, guide: "guided", steps: {}, extra: [] };
 let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_" + EXP) || "{}")); } catch (e) {}
@@ -7772,7 +7815,7 @@ const STEPS0 = C.steps;
 const rack = new THREE.Group(); rack.position.set(0, TOP, .12); scene.add(rack); rack.name = "rack"; box(.4, .02, .07, M.plastic, 0, .01, 0, rack); box(.4, .008, .07, M.plastic, 0, .075, 0, rack);
 const TUBE = []; for (let i = 0; i < NT; i++) { const g = new THREE.Group(); g.position.set(-.15 + i * .06, .02, 0); rack.add(g); g.name = "tube" + (i + 1); const gl = cyl(.011, .011, .11, M.glass, 0, .055, 0, g, 18, true); gl.castShadow = false; gl.renderOrder = 2;
   const lq = cyl(.0095, .0095, .05, liqMat(0xeef6fb, .55), 0, .03, 0, g, 16), pp = cyl(.0095, .0095, .01, new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: .9 }), 0, .006, 0, g, 16); lq.castShadow = pp.castShadow = false; lq.visible = pp.visible = false; TUBE.push({ g, lq, pp }); }
-const CAP = { hcl3: M.red, zn: M.dark, mno2: M.dark, naoh1: M.blueCap, nacl: M.white, hno3: M.red, hcl: M.red, bano3: M.green, agno3d: M.dark, nh3: M.blueCap, water: M.blueCap, k2cro4: M.amber, kscn: M.white, na2so4: M.green, bened: M.blueCap, barf: M.blueCap, seli: M.red, iod: M.amber, naoh6: M.blueCap, cuso4d: M.blueCap, nin: M.white, hno3c: M.red }, BOT = {};
+const CAP = { hcl3: M.red, zn: M.dark, mno2: M.dark, naoh1: M.blueCap, nacl: M.white, hno3: M.red, hcl: M.red, bano3: M.green, agno3d: M.dark, nh3: M.blueCap, water: M.blueCap, k2cro4: M.amber, kscn: M.white, na2so4: M.green, bened: M.blueCap, barf: M.blueCap, seli: M.red, iod: M.amber, naoh6: M.blueCap, cuso4d: M.blueCap, nin: M.white, hno3c: M.red, br2w: M.amber, dichro: M.amber, bicarb: M.white }, BOT = {};
 const NB = SAM.length + REA.length, BX = NB > 9 ? 1.06 / (NB - 1) : .125; SAM.forEach((k, i) => { BOT["s_" + k] = bottle(-.54 + BX * i, -.3, "s_" + k, C.sLabel(k), k === "unk" ? M.red : M.white, null, .13); });
 REA.forEach((k, i) => { BOT["r_" + k] = bottle(-.54 + BX * (SAM.length + i) + (NB > 9 ? 0 : .04), -.3, "r_" + k, [[SOL[k].name.split(" ").pop() === "ammonia" ? "Ammonia" : SOL[k].name.split(" ")[0], 36, true], [SOL[k].f, 40, true, "#0E2841"]].concat(SOL[k].c ? [[SOL[k].c, 40, true]] : []), CAP[k], k === "agno3d" ? M.amber : null, .13); });
 function place() { TUBE.forEach((T, i) => { const x = st.tubes[i], L = vmxLook(x.t), h = Math.min(.095, x.t.vol * .036); T.g.position.y = i === st.cur ? .045 : .02; T.lq.visible = x.t.vol > 0; if (x.t.vol > 0) { T.lq.scale.y = h / .05; T.lq.position.y = .002 + h / 2; T.lq.material.color.set(L.liq.hex); }
@@ -7834,7 +7877,7 @@ return {
     <button class="btn pri" id="check">Check my conclusions</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 }; }; }
-EXPS.qualan = make("qualan"); EXPS.qualcat = make("qualcat"); EXPS.complex = make("complex"); EXPS.rxn = make("rxn"); EXPS.carb = make("carb"); EXPS.protein = make("protein");
+EXPS.qualan = make("qualan"); EXPS.qualcat = make("qualcat"); EXPS.complex = make("complex"); EXPS.rxn = make("rxn"); EXPS.carb = make("carb"); EXPS.protein = make("protein"); EXPS.orgprop = make("orgprop");
 })();
 
 // ---------- Experiment 50: the activity series of metals (shared/vlact.js, gated by tools/verify_vlact.js; used unchanged here: this file
