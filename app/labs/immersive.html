@@ -1977,6 +1977,57 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Physical and chemical changes on the virtual bench (Part 151 / 173; registry intro-7) ==========
+   Eight small changes, each followed by a test of whether the starting substance is still there:
+     physical: melting wax, dissolving salt, grinding chalk, boiling water
+     chemical: heating sugar, magnesium in acid, mixing copper sulfate and sodium hydroxide, burning magnesium
+   DETERMINISTIC, never AI. The model's facts:
+     * What is seen at each station is fixed text describing the real change; nothing is drawn at random.
+     * A change is physical when no new substance forms (the test gets the starting substance back or shows it
+       unchanged); chemical when a new substance forms (gas from mixing, a solid from two solutions, light and
+       heat with a new solid, a lasting colour change on heating).
+     * Burning magnesium: 2 Mg + O2 -> 2 MgO, molar masses Mg 24.305 and MgO 40.304, so the ash weighs
+       40.304 / 24.305 = 1.658 times the ribbon. It is burned in a covered crucible and taken as complete, with
+       no loss of smoke (a real crucible loses a little; said after the check).
+     * Each student's ribbon is 0.20-0.30 g; balance to 0.0001 g. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const EV = { phys: "No new substance: only its form or state changed", gas: "A gas was given off when two substances were mixed", ppt: "A solid formed when two solutions were mixed", light: "Light and heat were given out and a new solid was left", heatnew: "A lasting colour change on heating left a new solid" };
+  const ST = [
+    { k: "wax", name: "Wax in a test tube", key: "phys", act: "Stand the tube in hot water", test: "Lift the tube out and let it cool",
+      before: "White shavings of candle wax in a test tube.", after: "Stood the tube in a beaker of hot water. The white solid softened, slumped and became a clear, colourless liquid.", tested: "Lifted the tube out. As it cooled the liquid turned cloudy from the outside in and set to the same white, waxy solid as before." },
+    { k: "salt", name: "Salt and water", key: "phys", act: "Stir a spatula of salt into the water", test: "Warm a few drops on a watch glass until dry",
+      before: "A beaker of distilled water and a dish of table salt.", after: "Stirred a spatula of salt into the water. The crystals grew smaller and disappeared, leaving a clear, colourless liquid.", tested: "Warmed a few drops of the liquid on a watch glass until the water had gone. Small white crystals were left, like the salt at the start." },
+    { k: "chalk", name: "Chalk and a mortar", key: "phys", act: "Grind the lump of chalk", test: "Put a drop of dilute acid on the powder and on a whole lump",
+      before: "A lump of white chalk in a mortar, with a pestle.", after: "Ground the lump with the pestle. It broke into pieces and then into a fine white powder.", tested: "Put one drop of dilute acid on the powder and one on an unground lump. Both fizzed in the same way: the powder is still chalk." },
+    { k: "water", name: "Water in a flask", key: "phys", act: "Boil the water", test: "Hold a cold watch glass above the neck",
+      before: "A flask one third full of distilled water on a hot plate.", after: "Heated the flask. Large bubbles formed in the liquid and rose, and the level of the water slowly fell. Nothing could be seen just above the neck.", tested: "Held a cold watch glass above the neck. It misted over and clear, colourless drops ran together on it: liquid water again." },
+    { k: "sugar", name: "Sugar in a test tube", key: "heatnew", act: "Heat the sugar strongly", test: "Let the tube cool and add water",
+      before: "White crystals of table sugar in a dry test tube.", after: "Heated the tube strongly. The sugar melted, turned yellow, then brown, frothed and gave off steam and a smell of burning, and finally left a black solid.", tested: "Let the tube cool: the black solid stayed black and brittle. Added water and shook: it did not dissolve as sugar does." },
+    { k: "mgacid", name: "Magnesium and acid", key: "gas", act: "Drop a strip of magnesium into the acid", test: "Warm a few drops of the liquid on a watch glass until dry",
+      before: "A test tube of dilute hydrochloric acid and a short strip of shiny grey magnesium ribbon.", after: "Dropped the strip into the acid. Streams of colourless bubbles rose from the metal, the tube grew warm, and the strip became thinner and disappeared.", tested: "Warmed a few drops of the liquid on a watch glass until dry. A white solid was left, not a shiny grey metal." },
+    { k: "ppt", name: "Two solutions", key: "ppt", act: "Add the sodium hydroxide solution to the copper sulfate solution", test: "Let the tube stand",
+      before: "A test tube of clear blue copper(II) sulfate solution and a dropper bottle of clear, colourless sodium hydroxide solution.", after: "Added sodium hydroxide solution to the copper sulfate solution. A pale blue, jelly-like solid appeared at once wherever the two liquids met.", tested: "Let the tube stand. The pale blue solid settled to the bottom and the liquid above it was almost colourless: the blue of the solution has gone into the solid." },
+    { k: "mgburn", name: "Magnesium in a crucible", key: "light", act: "Heat the ribbon in the covered crucible", test: null,
+      before: "A crucible with a lid on a clay triangle over a burner, and a coil of magnesium ribbon.", after: "Heated the crucible with the lid slightly open. The ribbon caught and glowed with an intense white light (seen only as a glare under the lid, never looked at directly) and left a white, crumbly powder.", tested: "" }];
+  const VPC = { M_MG: 24.305, M_MGO: 40.304, RATIO: 40.304 / 24.305, ST, EV };
+  function vpcSetup(seed) { const r = rngOf("pc|" + seed); return { seed, mg: rnd(0.20 + 0.10 * r(), 4) }; }
+  function vpcAsh(S) { return S.mg * VPC.RATIO; }
+  /* how a station looks. s = { done, tested } */
+  function vpcLook(k, s) { const x = ST.find(q => q.k === k); s = s || {}; return s.tested && x.tested ? x.tested : s.done ? x.after : x.before; }
+  /* done = { k: { done, tested } }, d = { mg, ash } own weighings, ans = { ev: { k: key }, gain, ratio } */
+  function vpcOwn(d) { return d.mg > 0 && d.ash > 0 ? { gain: d.ash - d.mg, ratio: d.ash / d.mg } : null; }
+  function vpcGrade(done, d, ans) { const need = ST.filter(x => !(done[x.k] || {}).done || (x.test && !(done[x.k] || {}).tested)).map(x => x.name), o = vpcOwn(d), parts = {}, hint = {};
+    if (!(d.mg > 0)) need.push("the mass of the magnesium ribbon"); if (!(d.ash > 0)) need.push("the mass of the white powder");
+    ST.forEach(x => { parts["ev_" + x.k] = ((ans.ev || {})[x.k]) === x.key; });
+    if (o) { parts.gain = isFinite(ans.gain) && Math.abs(ans.gain - o.gain) <= 0.00035; if (!parts.gain) hint.gain = isFinite(ans.gain) && Math.abs(ans.gain + o.gain) <= 0.00035 ? "The powder is heavier than the ribbon: the gain is after − before, a positive number." : "Gain in mass = mass of the white powder − mass of the ribbon.";
+      parts.ratio = isFinite(ans.ratio) && Math.abs(ans.ratio - o.ratio) <= 0.006; if (!parts.ratio) hint.ratio = isFinite(ans.ratio) && Math.abs(ans.ratio - d.mg / d.ash) <= 0.006 ? "That is upside down: divide the mass of the powder by the mass of the ribbon." : "Divide the mass of the white powder by the mass of the ribbon."; }
+    return { ok: !need.length && !!o && Object.values(parts).every(Boolean), parts, hint, own: o, need }; }
+  const API = { VPC, vpcSetup, vpcAsh, vpcLook, vpcOwn, vpcGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2512,7 +2563,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -8043,6 +8094,80 @@ return {
     ${sel("qA", "In A, a solid formed and the mass…", [["same", "stayed the same within the balance's uncertainty"], ["more", "rose, because a solid is heavier than a liquid"], ["less", "fell, because the solutions were used up"]])}
     ${sel("qB", "In B, the mass fell because…", [["destroyed", "matter was destroyed in the reaction"], ["gas", "a gas, which has mass, left the open flask"], ["heat", "the reaction gave out heat"], ["boat", "the boat was lighter the second time"]])}
     ${sel("qC", "In C, with the cap tight, the mass…", [["closed", "did not change, because nothing could leave"], ["lighter", "fell, because gas is weightless"], ["heavier", "rose, because pressure adds mass"]])}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 57: physical and chemical changes (shared/vlpc.js, gated by tools/verify_vlpc.js; used unchanged here: this file is
+// the bench, not the science). Eight stations on one bench, each with a change and a test of what is left, and a balance for the magnesium.
+EXPS.pc = function () {
+const CFG0 = { title: "Physical and Chemical Changes", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_pc") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|pc", S = vpcSetup(SEED), ORD = ["wax", "sugar", "salt", "mgacid", "chalk", "ppt", "water", "mgburn"], X = Object.fromEntries(VPC.ST.map(x => [x.k, x])), NUM = Object.fromEntries(ORD.map((k, i) => [k, i + 1]));
+const st = { on: null, disp: "0.0000", nW: 0, done: Object.fromEntries(ORD.map(k => [k, { done: false, tested: false }])), rec: { mg: "", ash: "" } };
+const STEPS0 = [
+  ["s14", "Stations 1 to 4: make each change, then test what is left."],
+  ["s57", "Stations 5 to 7: make each change, then test what is left."],
+  ["burn", "Station 8: weigh the magnesium ribbon, heat it in the covered crucible, and weigh the white powder."],
+  ["calc", "Decide what each change shows, and calculate the gain in mass at station 8."]];
+// ---------- bench
+const bal = makeBalance(-.42, -.02, "balance");
+const COL = { wax: 0xf4f1e6, sugar: 0xffffff, salt: 0xe8f2f8, mgacid: 0xe8f2f8, chalk: 0xf7f7f2, ppt: 0x3f8fd6, water: 0xe8f2f8, mgburn: 0x9aa3a9 }, AFT = { wax: 0xf4f1e6, sugar: 0x1b1b1b, salt: 0xe8f2f8, mgacid: 0xe8f2f8, chalk: 0xf7f7f2, ppt: 0xa9d4ee, water: 0xe8f2f8, mgburn: 0xffffff };
+const G3 = {}, C3 = {};
+ORD.forEach((k, i) => { const g = new THREE.Group(); g.position.set(-.2 + (i % 4) * .17, TOP, i < 4 ? .14 : -.12); scene.add(g); g.name = "st_" + k; G3[k] = g;
+  const wide = k === "salt" || k === "chalk" || k === "water" || k === "mgburn", r = wide ? .035 : .014, hgt = wide ? .06 : .12;
+  if (k === "water" || k === "mgburn") box(.1, .02, .1, M.dark, 0, .01, 0, g);
+  const y0 = k === "water" || k === "mgburn" ? .02 : 0, gl = cyl(r, k === "chalk" ? r * .7 : r, hgt, k === "chalk" || k === "mgburn" ? M.white : M.glass, 0, y0 + hgt / 2, 0, g, 20, true); gl.castShadow = false; if (k !== "chalk" && k !== "mgburn") gl.renderOrder = 2;
+  C3[k] = cyl(r * .88, r * .7, hgt * .35, liqMat(COL[k], .85), 0, y0 + hgt * .2, 0, g, 16); C3[k].castShadow = false;
+  display(.04, .03, g, 0, .003, .06, -Math.PI / 2).set(String(i + 1)); });
+function place() { ORD.forEach(k => C3[k].material.color.set(st.done[k].done ? AFT[k] : COL[k])); }
+// ---------- actions
+function steps() { if (["wax", "sugar", "salt", "mgacid"].every(k => st.done[k].done && st.done[k].tested)) mark("s14"); if (["chalk", "ppt", "water"].every(k => st.done[k].done && st.done[k].tested)) mark("s57"); if (st.done.mgburn.done && st.rec.mg !== "" && st.rec.ash !== "") mark("burn"); }
+function change(k) { if (!PPE.on) return need(); const s = st.done[k]; if (s.done) return toast("That change has already been made. Now test what is left."); if (k === "mgburn" && st.rec.mg === "") return toast("Weigh the magnesium ribbon and record its mass before heating it.", "bad");
+  handTo(handR, wp(G3[k], .16), { dur: .5, hold: .9, done: () => { s.done = true; if (k === "mgburn") { s.tested = true; if (st.on === "mg") { st.on = null; bal.d.set("0.0000 g"); } } log("Station " + NUM[k] + ". " + X[k].after); toast("Station " + NUM[k] + ": see the lab log for what happened."); place(); steps(); } }); }
+function test(k) { if (!PPE.on) return need(); const s = st.done[k]; if (!s.done) return toast("Make the change first.", "bad"); if (s.tested) return toast("That test has already been done.");
+  handTo(handR, wp(G3[k], .16), { dur: .5, hold: .9, done: () => { s.tested = true; log("Station " + NUM[k] + ", test. " + X[k].tested); toast("Station " + NUM[k] + ": see the lab log for the result of the test."); steps(); } }); }
+function weigh(what) { if (!PPE.on) return need(); if (what === "mg" && st.done.mgburn.done) return toast("The ribbon has already been burned.", "bad"); if (what === "ash" && !st.done.mgburn.done) return toast("Heat the ribbon first.", "bad");
+  handTo(handR, wp(bal.g, .14), { dur: .5, hold: .7, done: () => { st.on = what; st.disp = vpBalance(what === "mg" ? S.mg : vpcAsh(S), SEED, ++st.nW).toFixed(4); bal.d.set(st.disp + " g"); log(what === "mg" ? "Coiled the magnesium ribbon and put it on the tared balance." : "Let the crucible cool and put it on the balance, which had been zeroed with the empty crucible and lid."); focus("balance"); read(); } }); }
+function read() { const k = st.on, nm = k === "mg" ? "Magnesium ribbon" : "White powder in the crucible"; openReading({ title: "Read the balance", note: k ? nm + "." : "The pan is empty.", label: "Mass (g)", example: "0.2512", dec: 4, decMsg: "Record the analytical balance to 0.0001 g.",
+  draw: c => drawDigital(c, (k ? st.disp : "0.0000") + " g", "Analytical balance, 0.0001 g", k ? nm : "Pan empty"),
+  record: k ? v => { st.rec[k] = v.toFixed(4); log("Recorded the mass of the " + nm.toLowerCase() + ": " + v.toFixed(4) + " g (student reading)."); steps(); drawTable(); } : null }); }
+// ---------- data and calculation
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = [["mg", "Station 8: magnesium ribbon"], ["ash", "Station 8: white powder after heating"]].map(([k, nm]) => `<tr><th scope="row" style="text-align:left">${nm}</th><td><input data-k="${k}" aria-label="${nm}, mass in grams" value="${st.rec[k]}" inputmode="decimal" style="width:90px"></td></tr>`).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, d = { mg: st.rec.mg === "" ? NaN : Number(st.rec.mg), ash: st.rec.ash === "" ? NaN : Number(st.rec.ash) };
+  const ans = { ev: Object.fromEntries(ORD.map(k => [k, $("#e_" + k).value])), gain: v("#aGain"), ratio: v("#aRatio") }, g = vpcGrade(st.done, d, ans), out = [];
+  ORD.forEach(k => { const nm = "Station " + NUM[k] + " (" + X[k].name.toLowerCase() + ")"; out.push(!ans.ev[k] ? "• " + nm + ": not chosen yet." : g.parts["ev_" + k] ? "✅ " + nm + ": right." : "❌ " + nm + ": not that. Read again what happened there, and what the test showed, in your lab log."); });
+  if (g.own) { out.push(!isFinite(ans.gain) ? "• Gain in mass: not entered yet." : g.parts.gain ? "✅ The gain in mass follows from your own weighings." : "❌ The gain in mass doesn't follow from your own weighings (about " + g.own.gain.toFixed(4) + " g). " + g.hint.gain);
+    out.push(!isFinite(ans.ratio) ? "• Powder ÷ ribbon: not entered yet." : g.parts.ratio ? "✅ The ratio follows from your own weighings." : "❌ The ratio doesn't follow from your own weighings (about " + g.own.ratio.toFixed(3) + "). " + g.hint.ratio); }
+  if (g.need.length) out.push("• Still to do: " + g.need.join("; ") + ".");
+  if (g.ok) { out.push("In a physical change the substance is still the same substance: the wax, the salt, the chalk and the water could each be got back or shown to be unchanged. In a chemical change a new substance forms: the black solid from sugar, the gas and the white salt from magnesium and acid, the pale blue solid from the two solutions, and the white powder from burning magnesium.");
+    out.push("The white powder is heavier than the ribbon because oxygen from the air has combined with the magnesium: 2 Mg + O₂ → 2 MgO. Each gram of magnesium should give 40.304 ÷ 24.305 = 1.658 g of magnesium oxide; in a real crucible a little escapes as white smoke, so the ratio usually comes out slightly lower."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const acts = k => () => (k === "mgburn" ? [["Weigh the magnesium ribbon", () => weigh("mg")], [X[k].act, () => change(k)], ["Let the crucible cool and weigh the white powder", () => weigh("ash")]] : [[X[k].act, () => change(k)], [X[k].test, () => test(k)]]).concat([["Look closely", () => info("Station " + NUM[k] + ". " + vpcLook(k, st.done[k]))]]);
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.05, -.08] }, balance: { p: [-.42, 1.35, .5], t: [-.42, 1.08, -.02] } },
+  ACTIONS: Object.assign({ balance: () => [["Read the balance", read]] }, Object.fromEntries(ORD.map(k => ["st_" + k, acts(k)]))),
+  NAMES: Object.assign({ balance: "Analytical balance" }, Object.fromEntries(ORD.map(k => ["st_" + k, "Station " + NUM[k] + ": " + X[k].name]))),
+  PICK: Object.assign({ balance: bal.g }, Object.fromEntries(ORD.map(k => ["st_" + k, G3[k]]))),
+  NEXT: { s14: "st_wax", s57: "st_chalk", burn: "st_mgburn" },
+  ORDER: ORD.map(k => "st_" + k).concat(["balance"]),
+  WORDS: Object.assign({ balance: "balance weigh mass" }, Object.fromEntries(ORD.map(k => ["st_" + k, "station " + NUM[k] + " " + X[k].name.toLowerCase()]))),
+  SEARCH_HINT: "station 1 to station 8, balance",
+  sub(k) { if (k === "balance") return st.on ? st.disp + " g." : "Pan empty."; const s = st.done[k.slice(3)]; return !s.done ? "Not started." : s.tested ? "Change made and tested." : "Change made; not tested yet."; },
+  FIELDS: [],
+  inv() { return { chem: ORD.map(k => ["st_" + k, "#" + COL[k].toString(16).padStart(6, "0"), "Station " + NUM[k], X[k].name]), equip: [["balance", "#dfe5ea", "Analytical balance", "0.0001 g"]],
+    safety: "Goggles and gloves are required. Never look straight at burning magnesium: the light can damage the eyes. Dilute hydrochloric acid and sodium hydroxide solution are irritants; copper(II) sulfate is harmful. Hot glass, crucibles and hot plates look the same as cold ones: use tongs. Nothing in the laboratory is ever tasted." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">What happened at each station is written in your lab log as you work. Record the two masses yourself from the balance. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">What was weighed</th><th scope="col">Mass (g)</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { const opts = Object.entries(VPC.EV).map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">For each station choose what the change and its test showed. The first choice means a physical change; the others are kinds of evidence for a chemical change.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${ORD.map(k => `<span><label for="e_${k}">${NUM[k]}. ${X[k].name}</label><br><select id="e_${k}" style="max-width:250px"><option value="">Choose…</option>${opts}</select></span>`).join("")}
+    <span><label for="aGain">8. Gain in mass (g)</label><br><input id="aGain" inputmode="decimal" style="width:90px"></span><span><label for="aRatio">8. Powder ÷ ribbon</label><br><input id="aRatio" inputmode="decimal" style="width:90px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
