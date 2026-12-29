@@ -2506,6 +2506,56 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+// SciFlip Immersive Lab: simple and fractional distillation of a cyclohexane / toluene mixture (prefix vds / VDS).
+// Tabulated: Antoine constants (mmHg, °C) for cyclohexane and toluene, their molar masses and densities at 20 °C, and the boiling
+// points in VDS.BP. Model: ideal solution (Raoult's law), 760 mmHg, batch (Rayleigh) distillation integrated in small steps; the
+// vapour leaving the top is enriched by the Fenske relation with N theoretical plates at total reflux, volumes add ideally, and the
+// thermometer shows the dew point of the vapour passing it. THE MODEL'S OWN NUMBERS (never graded, named after the check):
+// N = 1 for the simple head, 5 for the packed column heated gently, 2 for the column heated strongly (flooded), 1 for the simple head
+// at either heat; a bulb set above the side arm reads 4.0 °C low. Column hold-up, heat losses and superheating are not modelled.
+(function (root) {
+const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+const VDS = { P: 760, V0: 30, STEP: 3, LAST: 24, ROOM: 22.0, HIGH: 4.0,
+  A: { c: [6.84130, 1201.531, 222.647], t: [6.95464, 1344.800, 219.482] }, M: { c: 84.16, t: 92.14 }, RHO: { c: 0.779, t: 0.867 },
+  N: { simple: { gentle: 1, strong: 1 }, frac: { gentle: 5, strong: 2 } }, PCT: [35, 45, 55],
+  BP: { acetone: 56.1, hexane: 68.7, cyclohexane: 80.7, heptane: 98.4, toluene: 110.6, octane: 125.7, xylene: 138.4 },
+  NAME: { acetone: "Acetone", hexane: "Hexane", cyclohexane: "Cyclohexane", heptane: "Heptane", toluene: "Toluene", octane: "Octane", xylene: "p-Xylene" },
+  VOLS: [3, 6, 9, 12, 15, 18, 21, 24] };
+const pv = (k, T) => Math.pow(10, VDS.A[k][0] - VDS.A[k][1] / (T + VDS.A[k][2]));
+function solve(f, lo, hi) { for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; } return (lo + hi) / 2; }
+const vdsBubble = x => solve(T => x * pv("c", T) + (1 - x) * pv("t", T) - VDS.P, 60, 130);       // liquid of mole fraction x boils
+const vdsDew = y => solve(T => 1 - (y * VDS.P / pv("c", T) + (1 - y) * VDS.P / pv("t", T)), 60, 130); // vapour of mole fraction y condenses
+function vdsSetup(seed) { const r = E.vlRng(seed + "|dist"); const pct = VDS.PCT[Math.floor(r() * VDS.PCT.length) % VDS.PCT.length]; return { seed, pct, vc: VDS.V0 * pct / 100 }; }
+const cache = {};
+function vdsCurve(S, mode, heat) { const N = VDS.N[mode][heat], key = S.pct + "|" + N; if (cache[key]) return cache[key];
+  const mv = { c: VDS.M.c / VDS.RHO.c, t: VDS.M.t / VDS.RHO.t }; let nc = S.vc / mv.c, nt = (VDS.V0 - S.vc) / mv.t, v = 0, dc = 0; const dn = 2e-4, pts = [];
+  while (v < VDS.LAST + 0.5 && nc + nt > dn * 2) { const x = nc / (nc + nt), Tb = vdsBubble(x), al = pv("c", Tb) / pv("t", Tb), r = Math.pow(al, N) * x / (1 - x), y = x <= 1e-12 ? 0 : r / (1 + r);
+    pts.push([v, vdsDew(y), dc]); const a = Math.min(dn * y, nc), b = dn - a; nc -= a; nt -= b; v += a * mv.c + b * mv.t; dc += a * mv.c; }
+  return cache[key] = { N, pts }; }
+function at(S, mode, heat, v, j) { const p = vdsCurve(S, mode, heat).pts; let lo = 0, hi = p.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][0] <= v) lo = m; else hi = m; } const f = p[hi][0] === p[lo][0] ? 0 : (v - p[lo][0]) / (p[hi][0] - p[lo][0]); return p[lo][j] + f * (p[hi][j] - p[lo][j]); }
+// what the thermometer shows when v mL have been collected; run = { mode, heat, bulb }
+function vdsHead(S, run, v) { return E.vlRound(at(S, run.mode, run.heat, v, 1) - (run.bulb === "high" ? VDS.HIGH : 0), 1); }
+const vdsLowIn = (S, mode, heat, v) => at(S, mode, heat, v, 2);   // mL of cyclohexane in the first v mL of distillate
+// ---- the student's own table: rec = { s3..s24, f3..f24 } (strings or numbers)
+function series(rec, p) { const a = VDS.VOLS.map(v => { const s = rec[p + v]; return s === "" || s == null ? NaN : Number(s); }); return a.every(isFinite) ? a : null; }
+function jump(a) { let bi = 0, bj = -1; for (let i = 1; i < a.length; i++) { const d = a[i] - a[i - 1]; if (d > bj + 1e-9) { bj = d; bi = i; } } return { rise: bj, vol: (VDS.VOLS[bi] + VDS.VOLS[bi - 1]) / 2 }; }
+function nearest(T) { let b = null; for (const k in VDS.BP) if (b === null || Math.abs(VDS.BP[k] - T) < Math.abs(VDS.BP[b] - T)) b = k; return b; }
+function vdsOwn(rec) { const s = series(rec, "s"), f = series(rec, "f"); if (!s || !f) return null; const js = jump(s), jf = jump(f);
+  return { riseS: s[7] - s[0], riseF: f[7] - f[0], jumpS: js.rise, jump: jf.rise, vol: jf.vol, pct: jf.vol / VDS.V0 * 100, low: nearest(f[0]), high: nearest(f[7]), better: jf.rise > js.rise + 1e-9 ? "frac" : js.rise > jf.rise + 1e-9 ? "simple" : "same" }; }
+function vdsGrade(rec, ans) { const o = vdsOwn(rec), parts = {}, hint = {}; if (!o) return { own: null, parts, hint, ok: false };
+  const near = (k, v, tol, h) => { parts[k] = isFinite(ans[k]) && Math.abs(ans[k] - v) <= tol; if (!parts[k]) hint[k] = h; };
+  near("riseS", o.riseS, 0.15, isFinite(ans.riseS) && Math.abs(ans.riseS - o.riseF) <= 0.15 ? "That is the rise in the fractional run; this box is for the simple run." : "Subtract your simple-run reading at 3 mL from your simple-run reading at 24 mL.");
+  near("jump", o.jump, 0.15, "Look down your fractional-run column for the two neighbouring readings that differ most, and subtract them.");
+  near("vol", o.vol, 0.1, "The jump lies between two volumes 3 mL apart: give the volume halfway between them.");
+  near("pct", o.pct, 0.6, isFinite(ans.pct) && Math.abs(ans.pct - o.vol) <= 0.1 ? "That is the volume in mL. Divide it by the 30.0 mL you distilled and multiply by 100." : "Divide the volume at the jump by the 30.0 mL you distilled and multiply by 100.");
+  parts.low = ans.low === o.low; if (!parts.low) hint.low = "Compare your first fractional-run reading with the table of boiling points and take the closest.";
+  parts.high = ans.high === o.high; if (!parts.high) hint.high = "Compare your last fractional-run reading with the table of boiling points and take the closest.";
+  parts.better = ans.better === o.better; if (!parts.better) hint.better = "The better separation is the run whose temperature stays flat and then jumps most sharply. Compare the largest 3 mL step in each of your two columns.";
+  return { own: o, parts, hint, ok: Object.values(parts).every(Boolean) }; }
+const api = { VDS, vdsSetup, vdsBubble, vdsDew, vdsCurve, vdsHead, vdsLowIn, vdsOwn, vdsGrade };
+if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -3041,7 +3091,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"], ["distil", "Distillation (simple and fractional)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -9587,6 +9637,118 @@ return {
   renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:90px"></span>`, opts = V.KN.map(k => `<option value="${k}">${cap(V.NAME[k])}</option>`).join(""), sel = (id, lab) => `<span><label for="${id}">${lab}</label><br><select id="${id}"><option value="">Choose…</option>${opts}</select></span>`;
     el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">R<sub>f</sub> = distance moved by the spot ÷ distance moved by the solvent front, both from the pencil line.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${["a", "s", "c", "i", "u1", "u2"].map(k => inp("aRf_" + k, "Rf, " + KN[k].toLowerCase().replace(" spot", ""))).join("")}${sel("aD1", "The unknown contains")}${sel("aD2", "and")}${sel("aPol", "The most polar of the four")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 75: simple and fractional distillation (shared/vldist.js, gated by tools/verify_vldist.js; used unchanged here:
+// this file is the bench, not the science). One still that takes a simple head or a packed column, a heating mantle, a condenser with
+// its water tap, a digital thermometer and a graduated receiver. The student distils the same mixture twice and reads the thermometer
+// after every 3 mL.
+EXPS.distil = function () {
+const CFG0 = { title: "Simple and Fractional Distillation", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_distil") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|distil", S = vdsSetup(SEED), V = VDS, VOLS = V.VOLS, MN = { simple: "simple", frac: "fractional" }, PF = { simple: "s", frac: "f" };
+const KEYS = VOLS.map(v => "s" + v).concat(VOLS.map(v => "f" + v));
+const newRun = () => ({ mode: null, charged: false, chips: false, bulb: null, water: false, heat: null, vol: 0, spoiled: "" });
+const st = { run: newRun(), runs: 0, rec: Object.fromEntries(KEYS.map(k => [k, ""])) };
+const STEPS0 = [
+  ["charge", "Pour 30.0 mL of the unknown mixture into the distilling flask and add boiling chips."],
+  ["setup", "Fit the simple distillation head, set the thermometer bulb level with the side arm and turn the condenser water on."],
+  ["simple", "Heat gently and read the thermometer after every 3 mL of distillate, up to 24 mL. Never distil to dryness."],
+  ["again", "Turn the heat off, take the apparatus apart and set it up again with the fractionating column and a fresh 30.0 mL."],
+  ["frac", "Distil gently through the column, again reading the thermometer after every 3 mL up to 24 mL."],
+  ["calc", "Compare the two runs, find where the temperature jumps and identify the two liquids."]];
+// ---------- bench
+const still = new THREE.Group(); still.position.set(-.05, TOP, 0); still.name = "still"; scene.add(still);
+const mantle = cyl(.07, .06, .06, M.dark, 0, .03, 0, still, 28); mantle.name = "mantle"; const glow = cyl(.05, .05, .004, new THREE.MeshStandardMaterial({ color: 0x552211, emissive: 0x000000 }), 0, .061, 0, still, 24);
+const flask = new THREE.Mesh(new THREE.SphereGeometry(.05, 28, 20), M.glass); flask.position.set(0, .1, 0); flask.castShadow = false; flask.renderOrder = 2; still.add(flask);
+const pot = new THREE.Mesh(new THREE.SphereGeometry(.046, 24, 12, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), liqMat(0xe8eef2, .55)); pot.position.set(0, .1, 0); still.add(pot);
+const neck = cyl(.012, .012, .05, M.glass, 0, .17, 0, still, 16, true); neck.castShadow = false;
+const column = cyl(.014, .014, .16, M.glass, 0, .275, 0, still, 18, true), packing = cyl(.011, .011, .15, new THREE.MeshStandardMaterial({ color: 0xb8c2c8, roughness: .9 }), 0, .275, 0, still, 12); column.castShadow = false;
+const head = new THREE.Group(); still.add(head); cyl(.012, .012, .06, M.glass, 0, 0, 0, head, 16, true).castShadow = false; const thermo = cyl(.003, .003, .13, M.steel, 0, .05, 0, head, 8); const tread = display(.05, .024, head, 0, .13, .01, 0); tread.set("--.-", "°C");
+const cond = cyl(.012, .012, .26, M.glass, .13, -.035, 0, head, 16, true); cond.rotation.z = Math.PI / 2 + .35; cond.castShadow = false;
+const recv = new THREE.Group(); recv.position.set(.24, TOP, 0); recv.name = "recv"; scene.add(recv); cyl(.014, .014, .14, M.glass, 0, .07, 0, recv, 18, true).castShadow = false; cyl(.024, .024, .006, M.plastic, 0, .003, 0, recv, 18); const dist = cyl(.0125, .0125, .01, liqMat(0xe8eef2, .6), 0, .01, 0, recv, 14);
+const tap = new THREE.Group(); tap.position.set(.42, TOP, -.2); tap.name = "tap"; scene.add(tap); cyl(.008, .008, .12, M.steel, 0, .06, 0, tap, 12); box(.06, .012, .012, M.blueCap, 0, .125, 0, tap);
+const mix = bottle(-.42, -.24, "mix", [["Unknown", 30, true], ["mixture", 28, true, "#0E2841"], ["two liquids", 20, false]], M.red, null, .14);
+const chips = bottle(-.3, -.24, "chips", [["Boiling", 28, true], ["chips", 28, true, "#0E2841"]], M.dark, null, .07);
+still.scale.setScalar(1.5); recv.scale.setScalar(1.5); recv.position.x = .33;
+function place() { const r = st.run; column.visible = packing.visible = r.mode === "frac"; head.visible = !!r.mode; head.position.set(0, r.mode === "frac" ? .385 : .225, 0); thermo.position.y = r.bulb === "high" ? .075 : .05;
+  pot.visible = r.charged; pot.scale.setScalar(r.charged ? Math.max(.45, 1 - r.vol / 60) : 1); glow.material.emissive.setHex(r.heat === "strong" ? 0xff4411 : r.heat ? 0x992200 : 0);
+  dist.visible = r.vol > 0; dist.scale.y = Math.max(.1, r.vol / 30 * 13); dist.position.y = .008 + dist.scale.y * .005; recv.position.y = TOP; tread.set(r.mode ? now().toFixed(1) : "--.-", "°C"); }
+const heating = () => !!st.run.heat && !st.run.spoiled;
+const now = () => heating() && st.run.vol > 0 ? vdsHead(S, st.run, Math.min(st.run.vol, V.LAST)) : V.ROOM;
+// ---------- actions
+const cold = () => { if (st.run.heat) { toast("Turn the heat off and let the flask cool before changing anything.", "bad"); return false; } return true; };
+function charge() { if (!PPE.on) return need(); if (!cold()) return; if (st.run.charged) return toast("The flask already holds its 30.0 mL.", "bad");
+  handTo(handR, wp(mix, .14), { dur: .4, hold: .4, done: () => handTo(handR, wp(still, .12), { dur: .5, hold: .7, done: () => { st.run.charged = true; log("Measured 30.0 mL of the unknown mixture in a graduated cylinder and poured it through a funnel into the round-bottomed flask."); if (st.run.chips) mark("charge"); place(); } }) }); }
+function addChips() { if (!PPE.on) return need(); if (!cold()) return; if (st.run.chips) return toast("The chips are already in the flask."); st.run.chips = true; log("Dropped two boiling chips into the cold flask."); if (st.run.charged) mark("charge"); }
+function fit(mode) { if (!PPE.on) return need(); if (!cold()) return; if (st.run.vol > 0 || st.run.spoiled) return toast("This run is over. Take the apparatus apart and empty it first.", "bad"); if (mode === "frac" && !st.rec.s24 && st.runs === 0) toast("The plan is the simple distillation first; the column can be fitted, but the simple run will still be needed.");
+  st.run.mode = mode; log(mode === "frac" ? "Clamped the packed fractionating column on the flask and put the distillation head, thermometer and condenser on top of it." : "Put the simple distillation head, thermometer and condenser straight on the flask."); setup(); place(); }
+function bulb(b) { if (!PPE.on) return need(); if (!cold()) return; if (!st.run.mode) return toast("Fit a distillation head first.", "bad"); st.run.bulb = b; log(b === "arm" ? "Slid the thermometer so that the top of its bulb is level with the bottom of the side arm." : "Slid the thermometer up so that its bulb sits above the side arm."); setup(); place(); }
+function water() { if (!PPE.on) return need(); if (st.run.water && st.run.heat) return toast("The condenser water stays on while the flask is hot.", "bad"); st.run.water = !st.run.water; log(st.run.water ? "Turned the condenser water on: in at the lower end, out at the upper end, a gentle steady flow." : "Turned the condenser water off."); setup(); }
+function setup() { const r = st.run; if (r.mode === "simple" && r.bulb === "arm" && r.water) mark("setup"); if (r.mode === "frac" && st.rec.s24 !== "") mark("again"); }
+function heat(h) { if (!PPE.on) return need(); const r = st.run; if (r.spoiled) return toast("This run is spoiled. Turn everything off, take the apparatus apart and start again.", "bad");
+  if (h === null) { if (!r.heat) return toast("The heat is already off."); r.heat = null; log("Turned the heating mantle off and lowered it away from the flask."); return place(); }
+  if (!r.charged) return toast("The flask is empty. An empty flask is never heated.", "bad"); if (!r.mode) return toast("The flask is open. Fit a distillation head first.", "bad"); if (!r.bulb) return toast("The thermometer is not in position yet.", "bad"); if (r.vol >= V.LAST) return toast("Stop here: a distilling flask is never heated to dryness.", "bad");
+  if (r.heat && r.heat !== h && r.vol > 0) return toast("Changing the heating in the middle of a run would make its readings impossible to compare. Finish this run as it is, or start again.", "bad");
+  r.heat = h; log("Raised the mantle and set it to " + (h === "gentle" ? "a gentle heat: about one drop of distillate a second." : "a strong heat: the distillate runs over in a fast stream."));
+  if (!r.chips) { r.spoiled = "The liquid superheated and then boiled over all at once (bumping): unboiled mixture shot up into the condenser. Without boiling chips the run is spoiled."; r.heat = null; }
+  else if (!r.water) { r.spoiled = "With no water in the condenser the hot flammable vapour passed straight through and out into the room. The heat was turned off at once; the run is spoiled."; r.heat = null; }
+  if (r.spoiled) { log(r.spoiled); toast(r.spoiled, "bad"); } place(); }
+function collect() { if (!PPE.on) return need(); const r = st.run; if (!heating()) return toast(r.spoiled ? "This run is spoiled." : "Nothing is distilling: the heat is off.", "bad"); if (r.vol >= V.LAST) return toast("Stop here: a distilling flask is never heated to dryness. Turn the heat off.", "bad");
+  r.vol += V.STEP; log("Kept distilling until the receiver held " + r.vol.toFixed(1) + " mL in all (the lab clock moved on; nothing had to be waited for)."); toast("The receiver holds " + r.vol.toFixed(1) + " mL. Read the thermometer now."); place(); }
+function apart() { if (!cold()) return; const r = st.run; if (!r.mode && !r.charged && !r.chips) return toast("The apparatus is already apart and clean."); log("Let the flask cool, took the apparatus apart, poured the distillate and the residue into the organic waste container and dried the glassware. Used boiling chips went into the solid waste."); st.runs++; st.run = Object.assign(newRun(), { water: false }); place(); }
+function read() { const r = st.run; if (!r.mode) return toast("The thermometer is not fitted yet.", "bad"); const T = now(), key = heating() && r.vol >= V.STEP ? PF[r.mode] + r.vol : null;
+  openReading({ title: "Read the thermometer", note: key ? "Temperature of the vapour at the still head, " + MN[r.mode] + " distillation, with " + r.vol.toFixed(1) + " mL collected." : heating() ? "The liquid is boiling, but nothing has been collected yet. Readings for the table are taken after every 3 mL." : "The apparatus is not being heated.", label: "Temperature (°C)", example: "95.4", dec: 1,
+    draw: c => drawDigital(c, T.toFixed(1), "°C", "Digital thermometer, still head"),
+    record: v => { if (!(v > 0 && v < 200)) { $("#read-msg").textContent = "Enter the temperature shown."; return false; } log("Read the thermometer: " + v.toFixed(1) + " °C" + (key ? " at " + r.vol.toFixed(1) + " mL, " + MN[r.mode] + " run (student reading)." : ".")); if (!key) return;
+      st.rec[key] = v.toFixed(1); if (VOLS.every(q => st.rec[PF[r.mode] + q] !== "")) mark(r.mode === "simple" ? "simple" : "frac"); drawTable(); } }); }
+// ---------- data and calculation
+function drawTable() { const el = $("#dtw"); if (!el) return; const cell = k => `<td><input data-k="${k}" aria-label="${k[0] === "s" ? "Simple" : "Fractional"} run, ${k.slice(1)} mL, temperature in °C" value="${st.rec[k]}" inputmode="decimal" style="width:76px"></td>`;
+  el.innerHTML = `<table class="dt" style="min-width:0"><thead><tr><th scope="col">Distillate collected (mL)</th><th scope="col">Simple run (°C)</th><th scope="col">Fractional run (°C)</th></tr></thead><tbody>${VOLS.map(v => `<tr><th scope="row">${v.toFixed(1)}</th>${cell("s" + v)}${cell("f" + v)}</tr>`).join("")}</tbody></table>`;
+  el.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+const FAULT = { strong: false, high: false };
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, ans = { riseS: val("#aRiseS"), jump: val("#aJump"), vol: val("#aVol"), pct: val("#aPct"), low: $("#aLow").value, high: $("#aHigh").value, better: $("#aBetter").value };
+  const g = vdsGrade(st.rec, ans), o = g.own, out = [];
+  if (!o) out.push("• Fill both columns of the data table first: eight readings for the simple run and eight for the fractional run.");
+  else { const L = { riseS: "Rise in temperature over the simple run", jump: "Largest 3 mL step in the fractional run", vol: "Volume at the middle of that step", pct: "Percent by volume of the lower-boiling liquid", low: "Lower-boiling liquid", high: "Higher-boiling liquid", better: "Run with the better separation" };
+    for (const k in L) { const empty = typeof ans[k] === "number" ? !isFinite(ans[k]) : !ans[k]; out.push(empty ? "• " + L[k] + ": not answered yet." : g.parts[k] ? "✅ " + L[k] + " follows from your own readings." : "❌ " + L[k] + " doesn't follow from your own readings. " + g.hint[k]); } }
+  if (g.ok) { out.push("Your mixture was cyclohexane (boiling point 80.7 °C) and toluene (110.6 °C), " + S.pct + " % cyclohexane by volume, that is " + S.vc.toFixed(1) + " mL in your 30.0 mL.");
+    out.push("In a simple distillation the vapour is only a little richer in cyclohexane than the liquid, so the temperature creeps up the whole time and no fraction is pure. In the column the vapour condenses and re-boils many times on the packing: nearly pure cyclohexane comes over first, then the temperature jumps to toluene.");
+    if (FAULT.strong) out.push("You heated the column strongly. Liquid then floods the packing and the vapour rushes through without coming to equilibrium, which is why your fractional curve has no sharp step.");
+    if (FAULT.high) out.push("In at least one run the thermometer bulb was above the side arm. The vapour does not fully bathe the bulb there, so it read low (by 4.0 °C on this bench).");
+    out.push("The numbers of theoretical plates built into this bench (1 for the simple head, 5 for the column heated gently, 2 when it floods) and the 4.0 °C are the model's own; the boiling points and vapour pressures are tabulated values. A real column also holds back a little liquid, which this bench leaves out."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+const heat0 = heat; const heatT = h => { heat0(h); if (heating()) { if (h === "strong" && st.run.mode === "frac") FAULT.strong = true; if (st.run.bulb === "high") FAULT.high = true; } };
+place();
+const I = t => ["Information", () => info(t)];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.7, 1.2], t: [0, 1.15, -.04] }, still: { p: [-.05, 1.35, .75], t: [-.05, 1.2, 0] }, recv: { p: [.24, 1.2, .5], t: [.24, 1.05, 0] } },
+  ACTIONS: {
+    mix: () => [["Pour 30.0 mL into the distilling flask", charge], I("An unknown mixture of two colourless, flammable liquids that dissolve in each other. Their boiling points are about 30 °C apart.")],
+    chips: () => [["Add two boiling chips to the flask", addChips], I("Small porous chips. They give bubbles a place to start, so the liquid boils smoothly. They are added to a cold liquid only, never to a hot one.")],
+    still: () => [["Fit the simple distillation head", () => fit("simple")], ["Fit the fractionating column and head", () => fit("frac")], ["Set the thermometer bulb level with the side arm", () => bulb("arm")], ["Set the thermometer bulb above the side arm", () => bulb("high")], ["Read the thermometer", read], ["Take the apparatus apart and empty it", apart], ["Look closely", () => focus("still")], I("A round-bottomed flask on a heating mantle, a distillation head with a digital thermometer, and a water-cooled condenser sloping down to the receiver. The packed column, when fitted, stands between the flask and the head. The apparatus is open to the air at the receiver: a closed apparatus must never be heated.")],
+    mantle: () => [["Heat gently", () => heatT("gentle")], ["Heat strongly", () => heatT("strong")], ["Turn the heat off", () => heatT(null)], I("An electric heating mantle: no flame, because the liquids are flammable.")],
+    tap: () => [["Turn the condenser water on or off", water], I("Cooling water for the condenser. It enters at the lower end so that the jacket stays full.")],
+    recv: () => [["Collect the next 3 mL", collect], ["Look closely", () => focus("recv")], I("A graduated cylinder that receives the distillate.")] },
+  NAMES: { mix: "Unknown mixture", chips: "Boiling chips", still: "Distillation apparatus", mantle: "Heating mantle", tap: "Condenser water", recv: "Receiver" },
+  PICK: { mix, chips, still, mantle, tap, recv },
+  NEXT: { charge: "mix", setup: "still", simple: "mantle", again: "still", frac: "mantle" },
+  ORDER: ["mix", "chips", "still", "tap", "mantle", "recv"],
+  WORDS: { mix: "unknown mixture liquid pour", chips: "boiling chips stones", still: "still flask head column thermometer distillation apparatus", mantle: "heating mantle heat", tap: "water condenser tap", recv: "receiver cylinder distillate collect" },
+  SEARCH_HINT: "mixture, chips, apparatus, mantle, water, receiver",
+  sub(k) { const r = st.run; if (k === "still") return (r.mode ? (r.mode === "frac" ? "Column fitted" : "Simple head") : "Apart") + (r.charged ? ", charged" : "") + (r.spoiled ? ", spoiled." : "."); if (k === "mantle") return r.heat ? (r.heat === "gentle" ? "Gentle heat." : "Strong heat.") : "Off."; if (k === "tap") return r.water ? "Running." : "Off."; if (k === "recv") return r.vol.toFixed(1) + " mL."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["mix", "#c0392b", "Unknown mixture", "two liquids"], ["chips", "#39424a", "Boiling chips", ""]],
+    equip: [["still", "#cfe3f2", "Distillation apparatus", "head or column"], ["mantle", "#39424a", "Heating mantle", ""], ["tap", "#2563eb", "Condenser water", ""], ["recv", "#cfe3f2", "Receiver", "graduated"]],
+    safety: "Goggles and gloves are required. Both liquids are flammable and their vapours are harmful: no flames, electric heating only, work in the hood. Add boiling chips before heating, never to hot liquid. Keep the condenser water running whenever the flask is hot. The apparatus must be open to the air at the receiver. Never distil to dryness. Let the glassware cool before taking it apart." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Read the thermometer after every 3 mL and record it yourself. <span class="tag">Simulated</span></p><div id="dtw" style="overflow:auto"></div>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:100px"></span>`, opts = Object.keys(V.BP).map(k => `<option value="${k}">${V.NAME[k]}</option>`).join(""), sel = (id, lab, o) => `<span><label for="${id}">${lab}</label><br><select id="${id}"><option value="">Choose…</option>${o}</select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Boiling points at 1 atm: ${Object.keys(V.BP).map(k => V.NAME[k].toLowerCase() + " " + V.BP[k].toFixed(1) + " °C").join(", ")}.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aRiseS", "Simple run: reading at 24 mL − reading at 3 mL (°C)")}${inp("aJump", "Fractional run: largest rise between neighbouring readings (°C)")}${inp("aVol", "Volume halfway through that rise (mL)")}${inp("aPct", "Lower-boiling liquid in the mixture (% by volume)")}${sel("aLow", "Lower-boiling liquid", opts)}${sel("aHigh", "Higher-boiling liquid", opts)}${sel("aBetter", "Better separation", `<option value="simple">Simple distillation</option><option value="frac">Fractional distillation</option><option value="same">No difference</option>`)}
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
