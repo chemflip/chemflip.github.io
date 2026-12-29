@@ -2268,6 +2268,75 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* ========== Enzyme activity on the virtual bench (Part 151 / 173; registry gob-29) ==========
+   Catalase (a potato extract kept on ice) breaks hydrogen peroxide into water and oxygen: 2 H2O2 -> 2 H2O + O2.
+   A flask clamped in a water bath holds 20.0 mL of buffer and 20.0 mL of hydrogen peroxide solution; the extract is
+   added, the flask is stoppered and the oxygen given off in 30 s is read on a gas syringe. The student changes one
+   thing at a time: temperature, pH, substrate concentration, amount of enzyme, and boiled extract.
+   DETERMINISTIC, never AI. What is tabulated or follows from stoichiometry:
+     * H2O2 34.014 g/mol; one O2 from two H2O2; the oxygen is measured dry at 22 °C and 1 atm, 24.22 L/mol (RT/P).
+     * The amount decomposed in 30 s is the Michaelis-Menten rate law integrated over the 30 s from what is really in
+       the flask, so the substrate used up during the run is accounted for (the volume is an average rate).
+   THE MODEL'S OWN FIGURES (said to be so after the check, never graded as constants):
+     * Km 0.100 mol/L; a fresh extract decomposes 0.040 mmol H2O2 per second per mL at saturation, 37 °C and its best
+       pH (each student's extract is within 10 % of that).
+     * Temperature: the rate rises with activation energy 40 kJ/mol, and the fraction of enzyme still folded is
+       1 / (1 + exp((T - 48 °C) / 3 °C)); the product is normalised to 1 at 37 °C. Unfolding is taken as immediate.
+     * pH: fraction in the active form 1 / (1 + 10^(5.2 - pH) + 10^(pH - 9.4)).
+     * Boiled extract has no activity at all. Each run scatters by about 1 % (fixed by the student's seed and the
+       run's number).
+   Not modelled: the slow uncatalysed decomposition of H2O2, oxygen that stays dissolved, the cooling of the mixture
+   by the cold extract, time-dependent denaturation, inactivation of catalase by its own substrate. The mixture is
+   taken to be at the bath's temperature. A mixture without buffer is unsupported: its pH is not modelled. */
+(function (G) {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const rngOf = E.vlRng, rnd = E.vlRound;
+  const VEZ = { MW: 34.014, VM: 24.22, DT: 30, KM: 0.100, K: 0.040, EA: 40000, TM: 48, TW: 3, PK1: 5.2, PK2: 9.4, VOL: 20,
+    TS: [5, 20, 37, 50, 65], PHS: [3, 5, 7, 9, 11], PCTS: [0.25, 0.5, 1, 2, 4], ENZ: [0.5, 1, 2], STD: { T: 37, pH: 7, pct: 2, enz: 1 },
+    SLOTS: ["std", "T5", "T20", "T50", "T65", "P3", "P5", "P9", "P11", "S0.25", "S0.5", "S1", "S4", "E0.5", "E2", "boil"] };
+  const fold = T => 1 / (1 + Math.exp((T - VEZ.TM) / VEZ.TW));
+  function vezFT(T) { const a = t => Math.exp(-VEZ.EA / 8.314 / (t + 273.15)) * fold(t); return a(T) / a(37); }
+  function vezFpH(pH) { return 1 / (1 + Math.pow(10, VEZ.PK1 - pH) + Math.pow(10, pH - VEZ.PK2)); }
+  function vezSetup(seed) { const r = rngOf("enz|" + seed); return { seed, act: rnd(0.90 + 0.20 * r(), 3) }; }
+  /* mmol of H2O2 decomposed in t seconds. c = { T, pH, pct, enz, boiled, buf, sub }. Returns null when unsupported. */
+  function vezUsed(S, c, t) { const buf = c.buf == null ? VEZ.VOL : c.buf, sub = c.sub == null ? VEZ.VOL : c.sub;
+    if (!(buf > 0) || !(sub > 0) || !(c.enz > 0)) return null;
+    const V = buf + sub + c.enz, n0 = sub * c.pct * 10 / VEZ.MW, k = c.boiled ? 0 : VEZ.K * S.act * c.enz * vezFT(c.T) * vezFpH(c.pH);
+    const f = n => -k * (n / V) / (VEZ.KM + n / V), N = 600, h = (t == null ? VEZ.DT : t) / N; let n = n0;
+    for (let i = 0; i < N; i++) { const a = f(n), b = f(n + h * a / 2), d = f(n + h * b / 2), e = f(n + h * d); n += h * (a + 2 * b + 2 * d + e) / 6; }
+    return n0 - Math.max(0, n); }
+  /* mL of oxygen on the syringe after 30 s; n is the run's number (its scatter). */
+  function vezRun(S, c, n) { const u = vezUsed(S, c); if (u == null) return null; const r = rngOf("enzr|" + S.seed + "|" + n), g = Math.sqrt(-2 * Math.log(Math.max(r(), 1e-12))) * Math.cos(2 * Math.PI * r());
+    return Math.max(0, rnd(u / 2 * VEZ.VM * (1 + 0.01 * Math.max(-2.5, Math.min(2.5, g))), 2)); }
+  /* Which place in the notebook a run belongs to (null: none; it is one of no planned run). */
+  function vezSlot(c) { const s = VEZ.STD, eq = (a, b) => Math.abs(a - b) < 1e-9, sT = eq(c.T, s.T), sP = eq(c.pH, s.pH), sS = eq(c.pct, s.pct), sE = eq(c.enz, s.enz);
+    if (!eq(c.buf == null ? VEZ.VOL : c.buf, VEZ.VOL) || !eq(c.sub == null ? VEZ.VOL : c.sub, VEZ.VOL)) return null;
+    if (c.boiled) return sT && sP && sS && sE ? "boil" : null; if (sT && sP && sS && sE) return "std";
+    const k = !sT && sP && sS && sE ? "T" + c.T : sT && !sP && sS && sE ? "P" + c.pH : sT && sP && !sS && sE ? "S" + c.pct : sT && sP && sS && !sE ? "E" + c.enz : null;
+    return VEZ.SLOTS.includes(k) ? k : null; }
+  /* From the student's OWN readings. rec = { std, T5, ..., boil } (strings or numbers). */
+  function vezOwn(rec) { const v = k => rec[k] !== "" && rec[k] != null && isFinite(rec[k]) ? Number(rec[k]) : null, o = { n: VEZ.SLOTS.filter(k => v(k) != null).length }, std = v("std");
+    const best = (keys, vals) => { const xs = keys.map(v); if (xs.some(x => x == null)) return null; const m = Math.max(...xs); return vals.filter((_, i) => xs[i] >= m - 1e-9); };
+    o.topt = best(["T5", "T20", "std", "T50", "T65"], VEZ.TS); o.phopt = best(["P3", "P5", "std", "P9", "P11"], VEZ.PHS);
+    if (std != null) { o.std = std; o.rate = 2 * std; o.mmol = 2 * std / VEZ.VM; }
+    if (v("E2") != null && v("E0.5") > 0) o.rE = v("E2") / v("E0.5");
+    if (v("S4") != null && std > 0) { o.rS = v("S4") / std; o.sat = o.rS >= 1.8 ? "double" : o.rS >= 1.05 ? "less" : "none"; }
+    if (v("boil") != null && std > 0) o.boil = v("boil") / std * 100;
+    return o; }
+  function vezGrade(rec, ans) { const o = vezOwn(rec), parts = {}, hint = {}, need = [], near = (a, x, rel, abs) => isFinite(a) && Math.abs(a - x) <= Math.max(abs || 0, rel * Math.abs(x));
+    if (o.n < VEZ.SLOTS.length) need.push((VEZ.SLOTS.length - o.n) + " of the " + VEZ.SLOTS.length + " planned runs");
+    if (o.topt) parts.topt = o.topt.includes(Number(ans.topt)); if (o.phopt) parts.phopt = o.phopt.includes(Number(ans.phopt));
+    if (o.rate != null) { parts.rate = near(ans.rate, o.rate, 0.01, 0.05); if (!parts.rate) hint.rate = near(ans.rate, o.std, 0.01, 0.05) ? "That is the volume in 30 s. In one minute, twice as much." : "Average rate = volume of oxygen ÷ time; 30 s is half a minute.";
+      parts.mmol = near(ans.mmol, o.mmol, 0.02, 0.003); if (!parts.mmol) hint.mmol = near(ans.mmol, o.mmol / 2, 0.02, 0.002) ? "That is the oxygen. Each O₂ comes from two H₂O₂." : near(ans.mmol, o.mmol / 1000, 0.02) ? "Give it in millimoles, not moles." : "mmol O₂ = mL of oxygen ÷ 24.2 mL/mmol, then × 2 for H₂O₂."; }
+    if (o.rE != null) { parts.rE = near(ans.rE, o.rE, 0.02, 0.02); if (!parts.rE) hint.rE = near(ans.rE, 1 / o.rE, 0.02, 0.01) ? "Divide the volume with 2.0 mL by the volume with 0.5 mL, not the other way round." : "Ratio = your volume with 2.0 mL of extract ÷ your volume with 0.5 mL."; }
+    if (o.sat) parts.sat = ans.sat === o.sat;
+    if (o.boil != null) { parts.boil = near(ans.boil, o.boil, 0.03, 0.5); if (!parts.boil) hint.boil = "Percent left = your volume with boiled extract ÷ your standard volume × 100."; }
+    const keys = ["topt", "phopt", "rate", "mmol", "rE", "sat", "boil"];
+    return { ok: !need.length && keys.every(k => parts[k]), parts, hint, own: o, need }; }
+  const API = { VEZ, vezFT, vezFpH, vezSetup, vezUsed, vezRun, vezSlot, vezOwn, vezGrade };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2803,7 +2872,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -8841,6 +8910,118 @@ return {
     ${SK.map(k => `<span><label for="ansS_${k}">The least that stops ${SRC[k].ray} radiation</label><br><select id="ansS_${k}"><option value="">Choose…</option><option value="paper">a sheet of paper</option><option value="al">5 mm of aluminium</option><option value="pb">only thick lead, and not completely</option></select></span>`).join("")}
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() { sd.set(st.last ? st.shown : "0", "counts"); },
+};
+};
+
+// ---------- Experiment 69: enzyme activity, catalase (shared/vlenz.js, gated by tools/verify_vlenz.js; used unchanged here: this file
+// is the bench, not the science). A flask clamped in a water bath, joined to a gas syringe; five buffers, five hydrogen peroxide
+// solutions, fresh and boiled extract on ice. The student builds each mixture, adds the extract and reads the syringe at 30 s.
+EXPS.enz = function () {
+const CFG0 = { title: "Enzyme Activity: Catalase", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_enz") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|enz", S = vezSetup(SEED), Z = VEZ;
+const st = { T: 20, fl: { buf: null, pct: null, run: null }, n: 0, rec: Object.fromEntries(Z.SLOTS.map(k => [k, ""])) };
+const STEPS0 = [
+  ["std", "Standard run: 20.0 mL of pH 7 buffer and 20.0 mL of 2 % H₂O₂ in the flask, bath at 37 °C, then 1.0 mL of catalase extract. Read the oxygen on the syringe at 30 s."],
+  ["temp", "Temperature: empty and rinse the flask, then repeat the standard run with the bath at 5, 20, 50 and 65 °C."],
+  ["ph", "pH: back at 37 °C, repeat with the pH 3, 5, 9 and 11 buffers."],
+  ["sub", "Substrate: with pH 7 buffer at 37 °C, repeat with 0.25, 0.5, 1 and 4 % H₂O₂."],
+  ["enz", "Enzyme: repeat the standard mixture with 0.5 mL and with 2.0 mL of extract, then with 1.0 mL of boiled extract."],
+  ["calc", "Find the best temperature and pH of those tested, the rate and the H₂O₂ decomposed in the standard run, and what your results say about enzyme amount, saturation and boiling."]];
+const SLOTNAME = k => k === "std" ? "the standard run" : k === "boil" ? "boiled extract" : k[0] === "T" ? "temperature, " + k.slice(1) + " °C" : k[0] === "P" ? "pH " + k.slice(1) : k[0] === "S" ? "substrate, " + k.slice(1) + " % H₂O₂" : "enzyme, " + k.slice(1) + " mL";
+// ---------- bench
+const bath = new THREE.Group(); bath.position.set(-.04, TOP, -.04); scene.add(bath); bath.name = "bath"; box(.2, .05, .2, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .5 }), 0, .025, 0, bath);
+{ const BP = [[0, 0], [.075, 0], [.077, .003], [.077, .08], [.08, .084]], bm = lathe(BP, M.glass); bm.position.y = .05; bm.castShadow = false; bm.renderOrder = 2; bath.add(bm); const lq = new THREE.Mesh(liquidIn(BP, 900, .002).g, liqMat(0xdcecf7, .4)); lq.position.y = .05; lq.renderOrder = 1; bath.add(lq); }
+const bd = display(.08, .028, bath, 0, .028, .101, 0);
+const flask = new THREE.Group(); flask.position.set(-.04, TOP + .058, -.04); scene.add(flask); flask.name = "flask";
+const FP = [[0, 0], [.04, 0], [.042, .003], [.014, .085], [.014, .112], [.016, .114]]; { const fm = lathe(FP, M.glass); fm.castShadow = false; fm.renderOrder = 3; flask.add(fm); } cyl(.015, .013, .016, M.dark, 0, .118, 0, flask, 16);
+const flLq = new THREE.Mesh(liquidIn(FP, 41, .002).g, liqMat(0xf2f6fa, .5)); flLq.renderOrder = 1; flLq.visible = false; flask.add(flLq);
+box(.2, .006, .006, M.plastic, .1, .13, 0, flask);
+const syr = new THREE.Group(); syr.position.set(.3, TOP, .08); scene.add(syr); syr.name = "syringe"; box(.3, .012, .1, M.dark, 0, .006, 0, syr); box(.012, .19, .012, M.steel, -.13, .1, -.03, syr); box(.012, .19, .012, M.steel, .13, .1, -.03, syr);
+{ const b = cyl(.02, .02, .24, M.glass, 0, .188, 0, syr, 24, true); b.rotation.z = Math.PI / 2; b.castShadow = false; b.renderOrder = 2; }
+const plunger = cyl(.0185, .0185, .014, M.dark, -.11, .188, 0, syr, 20); plunger.rotation.z = Math.PI / 2; const rod = cyl(.004, .004, .2, M.steel, 0, .188, 0, syr, 10); rod.rotation.z = Math.PI / 2;
+const BOT = {};
+Z.PHS.forEach((p, i) => { BOT["buf" + p] = bottle(-.58 + .115 * i, -.28, "buf" + p, [["Buffer", 30, true], ["pH " + p, 46, true, "#0E2841"], ["20.0 mL", 26, true]], M.blueCap, null, .12); });
+Z.PCTS.forEach((p, i) => { BOT["sub" + p] = bottle(.1 + .115 * i, -.28, "sub" + p, [["H₂O₂", 34, true], [p + " %", 46, true, "#0E2841"], ["20.0 mL", 26, true]], M.amber, null, .12); });
+const ice = new THREE.Group(); ice.position.set(-.46, TOP, .08); scene.add(ice); box(.2, .06, .12, M.foam, 0, .03, 0, ice);
+BOT.enz = bottle(-.51, .08, "enz", [["Catalase", 30, true], ["extract", 30, true], ["on ice", 26, true, "#0E2841"]], M.green, null, .1);
+BOT.boil = bottle(-.41, .08, "boil", [["Catalase", 28, true], ["BOILED", 34, true, "#b03a2e"], ["then cooled", 22, true]], M.red, null, .1);
+function place() { const f = st.fl; flLq.visible = f.buf != null || f.pct != null; flLq.scale.y = f.buf != null && f.pct != null ? 1 : .5; const v = f.run ? f.run.vol : 0; plunger.position.x = -.11 + Math.min(v, 50) / 50 * .2; rod.position.x = plunger.position.x + .1; }
+// ---------- actions
+const spent = () => { if (st.fl.run) { toast("The flask holds a mixture that has already reacted. Empty and rinse it first.", "bad"); return true; } return false; };
+function addBuf(p) { if (!PPE.on) return need(); if (spent()) return; if (st.fl.buf != null) return toast("The flask already holds 20.0 mL of pH " + st.fl.buf + " buffer. Empty and rinse it to use another.", "bad");
+  handTo(handR, wp(flask, .13), { dur: .45, hold: .6, done: () => { st.fl.buf = p; place(); log("Dispensed 20.0 mL of pH " + p + " buffer into the flask."); } }); }
+function addSub(p) { if (!PPE.on) return need(); if (spent()) return; if (st.fl.pct != null) return toast("The flask already holds 20.0 mL of " + st.fl.pct + " % hydrogen peroxide. Empty and rinse it to use another.", "bad");
+  handTo(handR, wp(flask, .13), { dur: .45, hold: .6, done: () => { st.fl.pct = p; place(); log("Dispensed 20.0 mL of " + p + " % hydrogen peroxide into the flask."); } }); }
+function addEnz(ml, boiled) { if (!PPE.on) return need(); if (spent()) return;
+  if (st.fl.buf == null || st.fl.pct == null) return toast("Not supported: the flask needs 20.0 mL of buffer and 20.0 mL of hydrogen peroxide before the extract goes in. Without a buffer the pH is not known, and this bench does not model it.", "bad");
+  handTo(handR, wp(flask, .13), { dur: .45, hold: .8, done: () => { const c = { T: st.T, pH: st.fl.buf, pct: st.fl.pct, enz: ml, boiled: !!boiled }; st.fl.run = { c, vol: vezRun(S, c, ++st.n), slot: vezSlot(c), used: false }; place();
+    log("Pipetted " + ml.toFixed(1) + " mL of " + (boiled ? "boiled " : "") + "catalase extract into the flask (pH " + c.pH + " buffer, " + c.pct + " % H₂O₂, bath at " + c.T + " °C), stoppered it and started the stopwatch. The 30 s of the run pass at once here.");
+    toast("Stoppered. 30 s have passed: read the gas syringe."); } }); }
+function empty() { if (!PPE.on) return need(); handTo(handR, wp(flask, .13), { dur: .45, hold: .7, done: () => { st.fl = { buf: null, pct: null, run: null }; place(); log("Emptied the flask into the waste beaker, rinsed it with distilled water, clamped it back in the bath and pushed the syringe back to zero."); } }); }
+function setT(t) { if (!PPE.on) return need(); st.T = t; log("Set the water bath to " + t + " °C and let the bath and the flask in it settle at that temperature."); toast("Bath at " + t + " °C."); }
+function drawSyr(c, v) { const g = c.getContext("2d"), W = c.width, H = c.height, lo = Math.max(0, Math.floor(v) - 1), hi = lo + 4, x = u => 30 + (u - lo) / (hi - lo) * (W - 60), y0 = H * .28, y1 = H * .58;
+  g.fillStyle = "#eef4f7"; g.fillRect(0, 0, W, H); g.fillStyle = "rgba(200,225,245,.55)"; g.fillRect(0, y0, W, y1 - y0); g.strokeStyle = "#8a99a5"; g.lineWidth = 2; g.strokeRect(-4, y0, W + 8, y1 - y0);
+  g.fillStyle = "#2c353c"; g.fillRect(x(v), y0 + 2, 34, y1 - y0 - 4); g.fillStyle = "#8a99a5"; g.fillRect(x(v) + 34, (y0 + y1) / 2 - 5, W, 10);
+  g.fillStyle = "#0b1f33"; g.font = "600 16px Inter, Arial"; g.textAlign = "center";
+  for (let k = Math.round(lo * 5); k <= hi * 5; k++) { const u = k / 5, L = k % 5 === 0; g.fillRect(x(u) - 1, y1, 2, L ? 30 : 16); if (L) g.fillText(String(u), x(u), y1 + 48); }
+  g.textAlign = "left"; g.font = "500 13px Inter, Arial"; g.fillText("mL. Read at the left face of the dark plunger.", 10, H - 8); }
+function read() { const r = st.fl.run, full = r && r.slot && st.rec[r.slot] !== "" && !r.used;
+  openReading({ title: "Read the gas syringe", note: !r ? "No run is in progress: the plunger is at zero." : r.used ? "This reading has already been recorded." : "Oxygen collected 30 s after the extract went in. 0.2 mL marks; estimate to 0.1 mL. " + (!r.slot ? "This mixture is not one of the planned runs, so it has no place in the tables; it is kept in the log only." : full ? "The notebook already has a reading for " + SLOTNAME(r.slot) + ". Clear it in the data table if you want to replace it." : "This reading goes in: " + SLOTNAME(r.slot) + "."),
+    label: "Oxygen (mL)", example: "10.4", dec: 1, decMsg: "Read the syringe to 0.1 mL (e.g. 10.4).", draw: c => drawSyr(c, r ? r.vol : 0),
+    record: r && !r.used && !full ? v => { r.used = true; if (r.slot) { st.rec[r.slot] = v.toFixed(1); marks(); drawTable(); } log("Read " + v.toFixed(1) + " mL of oxygen at 30 s (student reading)" + (r.slot ? "." : "; not one of the planned runs.")); } : null }); }
+function marks() { const has = ks => ks.every(k => st.rec[k] !== ""); if (has(["std"])) mark("std"); if (has(["T5", "T20", "T50", "T65"])) mark("temp"); if (has(["P3", "P5", "P9", "P11"])) mark("ph"); if (has(["S0.25", "S0.5", "S1", "S4"])) mark("sub"); if (has(["E0.5", "E2", "boil"])) mark("enz"); }
+// ---------- data and calculation (all from the student's own readings)
+const TABLES = [["Temperature (pH 7, 2 % H₂O₂, 1.0 mL extract)", [["5 °C", "T5"], ["20 °C", "T20"], ["37 °C", "std"], ["50 °C", "T50"], ["65 °C", "T65"]]], ["pH (37 °C, 2 % H₂O₂, 1.0 mL extract)", [["pH 3", "P3"], ["pH 5", "P5"], ["pH 7", "std"], ["pH 9", "P9"], ["pH 11", "P11"]]],
+  ["Substrate (37 °C, pH 7, 1.0 mL extract)", [["0.25 %", "S0.25"], ["0.5 %", "S0.5"], ["1 %", "S1"], ["2 %", "std"], ["4 %", "S4"]]], ["Enzyme (37 °C, pH 7, 2 % H₂O₂)", [["0.5 mL", "E0.5"], ["1.0 mL", "std"], ["2.0 mL", "E2"], ["1.0 mL, boiled", "boil"]]]];
+function drawTable() { const el = $("#dtw"); if (!el) return;
+  el.innerHTML = TABLES.map(([cap, cols], ti) => `<table class="dt" style="min-width:0;margin-top:${ti ? 8 : 0}px"><thead><tr><th scope="col">${cap}</th>${cols.map(c => `<th scope="col">${c[0]}</th>`).join("")}</tr></thead><tbody><tr><th scope="row">O₂ in 30 s (mL)</th>${cols.map(c => `<td><input data-k="${c[1]}" aria-label="${cap.split(" (")[0]}, ${c[0]}: oxygen in 30 seconds" value="${st.rec[c[1]]}" inputmode="decimal" style="width:62px"></td>`).join("")}</tr></tbody></table>`).join("");
+  el.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); marks(); drawTable(); }); }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, ans = { topt: $("#ansTo").value, phopt: $("#ansPo").value, rate: val("#ansRate"), mmol: val("#ansMmol"), rE: val("#ansRE"), sat: $("#ansSat").value, boil: val("#ansBoil") };
+  const g = vezGrade(st.rec, ans), o = g.own, out = [];
+  const sel = (k, name, has) => out.push(!has ? "• " + name + ": record the runs it needs first." : !ans[k] ? "• " + name + ": not chosen yet." : g.parts[k] ? "✅ " + name + " follows from your own readings." : "❌ " + name + " does not follow from your own readings. Compare the volumes in that table.");
+  const row = (k, name, has, show) => out.push(!has ? "• " + name + ": the readings it needs are not recorded yet." : !isFinite(ans[k]) ? "• " + name + ": not entered yet." : g.parts[k] ? "✅ " + name + " follows from your own readings." : "❌ " + name + " doesn't follow from your own readings (about " + show + "). " + (g.hint[k] || ""));
+  sel("topt", "Best temperature of those tested", o.topt); sel("phopt", "Best pH of those tested", o.phopt);
+  row("rate", "Average rate of the standard run", o.rate != null, o.rate != null && o.rate.toFixed(1) + " mL/min"); row("mmol", "H₂O₂ decomposed in the standard run", o.mmol != null, o.mmol != null && o.mmol.toFixed(3) + " mmol");
+  row("rE", "Ratio for 2.0 mL against 0.5 mL of extract", o.rE != null, o.rE != null && o.rE.toFixed(2)); sel("sat", "Effect of doubling the substrate from 2 % to 4 %", o.sat);
+  row("boil", "Activity left after boiling", o.boil != null, o.boil != null && o.boil.toFixed(1) + " %");
+  if (g.need.length) out.push("• Still to record: " + g.need.join("; ") + ".");
+  if (g.ok) { out.push("Four times the extract gave " + o.rE.toFixed(2) + " times the oxygen: with plenty of substrate the rate follows the amount of enzyme. It falls a little short of 4 because more of the substrate was used up during the faster run, so 30 s gives an average rate slightly below the starting rate.");
+    out.push("Doubling the substrate from 2 % to 4 % raised your volume by only " + ((o.rS - 1) * 100).toFixed(0) + " %: nearly every active site is already occupied (saturation). Extremes of pH and heat change the shape of the protein, so the substrate no longer fits; boiling does this completely and cooling does not undo it.");
+    out.push("What was built into this bench: the rate law is integrated from what was really in the flask. Its numbers are the model's own, not measured constants of potato catalase: Kₘ 0.10 mol/L, activity that peaks near 43 °C (between two of your baths, so “best of those tested” is all your data can say) and near pH 7.3, and no activity at all after boiling. A real extract also loses activity slowly while it stands."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const info1 = t => ["Information", () => info(t)];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.62, 1.12], t: [0, 1.05, -.08] }, flask: { p: [-.04, 1.36, .5], t: [-.04, 1.1, -.04] }, syringe: { p: [.3, 1.36, .62], t: [.3, 1.16, .08] } },
+  ACTIONS: Object.assign({
+    bath: () => Z.TS.map(t => ["Set the bath to " + t + " °C", () => setT(t)]).concat([info1("A thermostat water bath with the reaction flask clamped in it. It can be set to 5 (ice water), 20, 37, 50 or 65 °C; the flask and what is in it are taken to be at the bath's temperature.")]),
+    flask: () => [["Empty and rinse the flask", empty], ["Look closely", () => focus("flask")], info1("A conical flask clamped in the bath and joined by tubing to the gas syringe. Buffer and hydrogen peroxide go in first; the extract goes in last, because the reaction starts the moment enzyme meets substrate.")],
+    syringe: () => [["Read the syringe at 30 s", read], ["Look closely", () => focus("syringe")], info1("A 50 mL gas syringe on a stand. Oxygen from the flask pushes the plunger out; the volume at 30 s measures how fast the enzyme is working. The oxygen is measured at room conditions, 22 °C and 1 atm, where 1 mmol of gas takes up 24.2 mL.")],
+    enz: () => Z.ENZ.map(e => ["Pipette " + e.toFixed(1) + " mL into the flask and stopper it", () => addEnz(e, false)]).concat([info1("Catalase extract: potato blended with cold buffer and filtered, kept on ice so that it keeps its activity. Catalase breaks hydrogen peroxide down to water and oxygen.")]),
+    boil: () => Z.ENZ.map(e => ["Pipette " + e.toFixed(1) + " mL into the flask and stopper it", () => addEnz(e, true)]).concat([info1("The same extract after 10 minutes in boiling water, then cooled on ice.")]) },
+    Object.fromEntries(Z.PHS.map(p => ["buf" + p, () => [["Dispense 20.0 mL into the flask", () => addBuf(p)], info1("Buffer of pH " + p + " with a bottle-top dispenser set to 20.0 mL. A buffer holds the pH of the mixture steady.")]])),
+    Object.fromEntries(Z.PCTS.map(p => ["sub" + p, () => [["Dispense 20.0 mL into the flask", () => addSub(p)], info1("Hydrogen peroxide, " + p + " % (" + p + " g in 100 mL), the substrate, with a bottle-top dispenser set to 20.0 mL. Molar mass 34.01 g/mol.")]]))),
+  NAMES: Object.assign({ bath: "Water bath", flask: "Reaction flask", syringe: "Gas syringe", enz: "Catalase extract (on ice)", boil: "Boiled catalase extract" }, Object.fromEntries(Z.PHS.map(p => ["buf" + p, "Buffer, pH " + p])), Object.fromEntries(Z.PCTS.map(p => ["sub" + p, "Hydrogen peroxide, " + p + " %"]))),
+  PICK: Object.assign({ bath, flask, syringe: syr }, BOT),
+  NEXT: { std: "buf7", temp: "bath", ph: "buf3", sub: "sub0.25", enz: "enz" },
+  ORDER: Z.PHS.map(p => "buf" + p).concat(Z.PCTS.map(p => "sub" + p), ["enz", "boil", "bath", "flask", "syringe"]),
+  WORDS: Object.assign({ bath: "water bath temperature thermostat heat ice", flask: "flask reaction empty rinse", syringe: "gas syringe oxygen volume read", enz: "catalase enzyme extract potato", boil: "boiled catalase enzyme denatured" }, Object.fromEntries(Z.PHS.map(p => ["buf" + p, "buffer ph " + p])), Object.fromEntries(Z.PCTS.map(p => ["sub" + p, "hydrogen peroxide h2o2 substrate " + p]))),
+  SEARCH_HINT: "bath, flask, syringe, a buffer, hydrogen peroxide, extract",
+  sub(k) { const f = st.fl; if (k === "bath") return "Set to " + st.T + " °C."; if (k === "flask") return f.buf == null && f.pct == null ? "Empty and rinsed." : "Holds " + [f.buf != null && "20.0 mL of pH " + f.buf + " buffer", f.pct != null && "20.0 mL of " + f.pct + " % H₂O₂", f.run && f.run.c.enz.toFixed(1) + " mL of " + (f.run.c.boiled ? "boiled " : "") + "extract (reacted)"].filter(Boolean).join(", ") + "."; if (k === "syringe") return f.run ? "Plunger has moved; read it." : "At zero."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: Z.PHS.map(p => ["buf" + p, "#2563EB", "Buffer, pH " + p, "20.0 mL dispenser"]).concat(Z.PCTS.map(p => ["sub" + p, "#c98a2b", "Hydrogen peroxide, " + p + " %", "20.0 mL dispenser"]), [["enz", "#2e9e5b", "Catalase extract", "on ice"], ["boil", "#c0392b", "Boiled extract", "cooled"]]),
+    equip: [["bath", "#dfe5ea", "Water bath", "5-65 °C"], ["flask", "#cfe3f2", "Reaction flask", "in the bath"], ["syringe", "#aab4bc", "Gas syringe", "50 mL"]],
+    safety: "Goggles and gloves are required. Hydrogen peroxide irritates skin and eyes and bleaches clothing: rinse any splash with plenty of water. The 65 °C bath can scald. Never stopper a flask that has no way out for the gas; here the gas goes to the syringe. Used mixtures go into the waste beaker and are washed down the sink with plenty of water." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Each run: buffer, hydrogen peroxide, then extract; read the syringe at 30 s and record the volume yourself. It goes to the place that matches what was in the flask. The standard run appears in all four tables. <span class="tag">Simulated</span></p><div id="dtw" style="overflow:auto"></div>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:110px"></span>`, sel = (id, lab, opts) => `<span><label for="${id}">${lab}</label><br><select id="${id}"><option value="">Choose…</option>${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">2 H₂O₂ → 2 H₂O + O₂. Average rate = volume of oxygen ÷ time. At the syringe's conditions 1 mmol of gas takes up 24.2 mL.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${sel("ansTo", "Temperature with the highest activity", Z.TS.map(t => [t, t + " °C"]))}${sel("ansPo", "pH with the highest activity", Z.PHS.map(p => [p, "pH " + p]))}
+    ${inp("ansRate", "Average rate, standard run (mL O₂ per minute)")}${inp("ansMmol", "H₂O₂ decomposed, standard run (mmol)")}${inp("ansRE", "Volume with 2.0 mL ÷ volume with 0.5 mL")}
+    ${sel("ansSat", "Going from 2 % to 4 % H₂O₂, the oxygen in 30 s", [["double", "about doubled (at least 1.8 times)"], ["less", "rose, but by much less than double"], ["none", "hardly changed (less than 5 %)"]])}${inp("ansBoil", "Activity left after boiling (% of standard)")}
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { bd.set(st.T.toFixed(0), "°C"); },
 };
 };
 
