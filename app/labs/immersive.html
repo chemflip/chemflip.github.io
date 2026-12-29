@@ -2036,6 +2036,47 @@ if (typeof module !== "undefined" && module.exports)
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
+/* Dilution of a dye solution (Immersive Lab "dil", registry intro-17). Prefix vdl / VDL.
+   Science: moles of solute are conserved on dilution, C1·V1 = C2·V2; Beer's law A = ε·b·C for FD&C Blue 1 at 629 nm
+   (ε = 1.30 × 10⁵ L mol⁻¹ cm⁻¹, b = 1.00 cm, the tabulated value already used by the Beer's law lab).
+   Glassware is taken as exact: a 50.00 mL volumetric flask filled to the mark holds 50.00 mL and a volumetric pipette delivers its
+   nominal volume. The model's OWN numbers, never graded and named after the check:
+     FILM   0.015  a pipette that was not rinsed with the solution it draws carries 1.5 % of its volume of what was in it before
+                   (water, or the previous solution);
+     UNMIX  0.40   a flask that was filled to the mark but not inverted is not uniform: liquid taken from it has 40 % of its mean concentration;
+     over          filling in one go from the wash bottle overshoots the mark by 0.6 to 1.2 mL (fixed per flask by the seed).
+   Deterministic: everything follows from the seed and from what the student did. */
+(function () {
+  const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+  const VDL = { eps: 1.30e5, lmax: 629, VF: 50.00, PIP: [5, 10, 25], FILM: 0.015, UNMIX: 0.40, noise: 0.002,
+    plan: [{ k: "A", src: "stock", pip: 5 }, { k: "B", src: "stock", pip: 10 }, { k: "C", src: "stock", pip: 25 }, { k: "D", src: "B", pip: 10 }] };
+  /* Stock 14.0 to 18.0 µM in steps of 0.2 (printed on the bottle); one overshoot per flask. */
+  function vdlSetup(seed) { const r = E.vlRng("dil|" + seed), c0 = E.vlRound(14 + 0.2 * Math.floor(r() * 21), 1), over = {}; for (const p of VDL.plan) over[p.k] = E.vlRound(0.6 + 0.6 * r(), 2); return { seed: String(seed), c0, over }; }
+  /* What a pipette really holds after drawing a solution of concentration c (µM): rinsed with it, exactly c; otherwise a film of `prev` is mixed in. */
+  function vdlDraw(c, rinsed, prev) { return rinsed ? c : (1 - VDL.FILM) * c + VDL.FILM * (prev || 0); }
+  /* Mean concentration in a flask holding `umol` micromoles... amounts are kept as µM·mL so that conc = amt / mL. */
+  function vdlConc(amt, mL) { return mL > 0 ? amt / mL : 0; }
+  /* Liquid taken from a flask: uniform only once it has been inverted. */
+  function vdlSample(conc, mixed) { return mixed ? conc : conc * VDL.UNMIX; }
+  function vdlAbs(seed, conc, n) { const A = VDL.eps * conc * 1e-6, r = E.vlRng("dilA|" + seed + "|" + n); return E.vlRound(A + (r() - 0.5) * 2 * VDL.noise, 3); }
+  /* Label-based concentrations by C1V1 = C2V2 from what was pipetted (nominal volumes): rec = { A: { src, pip }, ... }. A flask whose source
+     has no value yet, or that points back at itself, gets null. */
+  function vdlOwn(c0, rec) { const out = {}, get = (k, depth) => { if (k === "stock") return c0; if (depth > 6 || !rec[k] || !rec[k].src || !(rec[k].pip > 0)) return null; const s = get(rec[k].src, depth + 1); return s == null ? null : s * rec[k].pip / VDL.VF; };
+    for (const k in rec) out[k] = get(k, 0); return out; }
+  /* Grade one entered concentration (µM) against the student's own record, 2 %. Hints name the usual slips. */
+  function vdlGrade(own, ans, srcConc, pip) { if (own == null) return { ok: false, need: true, hint: "Make this flask first." }; if (!isFinite(ans)) return { ok: false, need: true, hint: "Not entered yet." };
+    if (Math.abs(ans - own) / own <= 0.02) return { ok: true, own };
+    let hint = "C₂ = C₁ × V₁ ÷ V₂, with V₂ = 50.00 mL.";
+    if (srcConc && pip && Math.abs(ans - srcConc * VDL.VF / pip) / (srcConc * VDL.VF / pip) <= 0.02) hint = "That is upside down: a diluted solution is less concentrated than its source. Multiply by V₁ ÷ V₂, not V₂ ÷ V₁.";
+    else if (srcConc && pip && Math.abs(ans - srcConc * pip / (VDL.VF + pip)) / own <= 0.02) hint = "The final volume is 50.00 mL in total (the flask is filled to the mark), not 50.00 mL of water added to the pipetted volume.";
+    else if (srcConc && Math.abs(ans - srcConc) / srcConc <= 0.02) hint = "That is the concentration of the solution you pipetted from, before dilution.";
+    return { ok: false, own, hint }; }
+  /* Volume of stock (mL) for V2 mL of concentration c2. */
+  function vdlStockFor(c0, c2, v2) { return c2 * v2 / c0; }
+  const API = { VDL, vdlSetup, vdlDraw, vdlConc, vdlSample, vdlAbs, vdlOwn, vdlGrade, vdlStockFor };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(typeof window !== "undefined" ? window : globalThis, API);
+})();
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -2571,7 +2612,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -8212,6 +8253,134 @@ return {
     <span><label for="aGain">8. Gain in mass (g)</label><br><input id="aGain" inputmode="decimal" style="width:90px"></span><span><label for="aRatio">8. Powder ÷ ribbon</label><br><input id="aRatio" inputmode="decimal" style="width:90px"></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
+};
+};
+
+// ---------- Dilution of a solution (shared/vldil.js, gated by tools/verify_vldil.js; this file is the bench, not the science).
+// A stock bottle of blue dye, three volumetric pipettes, four 50.00 mL volumetric flasks, a wash bottle and a colorimeter with one cuvette.
+// The student pipettes, fills to the mark, mixes and measures. A pipette that was not rinsed with its solution, a flask filled past the
+// mark and a flask that was not inverted are the student's own choices; each really changes what the colorimeter reads.
+EXPS.dil = function () {
+const CFG0 = { title: "Dilution of a Solution", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_dil") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|dil", S = vdlSetup(SEED), KEYS = VDL.plan.map(p => p.k);
+const newFlask = () => ({ amt: 0, mL: 0, filled: false, over: false, mixed: false, rec: null, n: 0 });
+const st = { cur: null, film: { 5: 0, 10: 0, 25: 0 }, for: { 5: null, 10: null, 25: null }, hold: null, F: {}, cuv: null, inside: null, zeroed: false, n: 0, faults: {}, rec: { A: {} } };
+KEYS.forEach(k => { st.F[k] = newFlask(); st.rec.A[k] = ""; st.faults[k] = []; });
+const PN = v => v.toFixed(2) + " mL pipette", FN = k => "flask " + k, SN = k => k === "stock" ? "stock solution" : FN(k);
+const STEPS0 = [
+  ["zero", "Put the blank (distilled water) in the colorimeter and zero it at " + VDL.lmax + " nm."],
+  ["A", "Flask A: pipette 5.00 mL of the stock solution into flask A, add distilled water to the mark, stopper and invert to mix."],
+  ["B", "Flask B: 10.00 mL of the stock solution, diluted to the mark and mixed."],
+  ["C", "Flask C: 25.00 mL of the stock solution, diluted to the mark and mixed."],
+  ["D", "Flask D (a serial dilution): 10.00 mL of flask B, diluted to the mark and mixed."],
+  ["meas", "Fill the cuvette from each flask in turn and record its absorbance."],
+  ["calc", "Calculate the concentration in each flask from C₁V₁ = C₂V₂ and compare the absorbances."]];
+// ---------- bench
+const col = c => { const a = Math.min(.9, c / 10); return new THREE.Color().setRGB(1 - .85 * a, 1 - .62 * a, 1 - .1 * a, THREE.SRGBColorSpace); };
+const stock = bottle(-.52, -.14, "stock", [["Blue 1", 50, true], [S.c0.toFixed(1) + " µM", 50, true, "#0E2841"]], M.blueCap, new THREE.MeshPhysicalMaterial({ color: col(S.c0), transmission: .3, roughness: .2, transparent: true, opacity: .85 }), .11);
+const FP = [[0, 0], [.022, 0], [.03, .012], [.03, .03], [.013, .05], [.0065, .06], [.0065, .112], [.0085, .114]], FG = {}, FL = {};
+KEYS.forEach((k, i) => { const g = new THREE.Group(); g.position.set(-.3 + i * .13, TOP, -.14); scene.add(g); g.name = "fl_" + k; const gm = lathe(FP, M.glass); gm.castShadow = false; gm.renderOrder = 2; g.add(gm);
+  cyl(.0068, .0068, .0012, M.dark, 0, .09, 0, g); const mat = liqMat(0xffffff, .6);
+  const body = cyl(.028, .021, .034, mat, 0, .019, 0, g), cone = cyl(.0058, .027, .02, mat, 0, .046, 0, g), neck = cyl(.0052, .0052, .034, mat, 0, .073, 0, g), extra = cyl(.0052, .0052, .009, mat, 0, .0945, 0, g);
+  const stop = cyl(.008, .0062, .012, M.dark, 0, .118, 0, g);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.03, .022), new THREE.MeshBasicMaterial({ map: label([[k, 90, true, "#0E2841"]], .03, .022, "#fff") })); lb.position.set(0, .02, .0305); g.add(lb);
+  FG[k] = g; FL[k] = { mat, body, cone, neck, extra, stop }; });
+function paint() { KEYS.forEach(k => { const f = st.F[k], L = FL[k], c = vdlConc(f.amt, f.mL); L.mat.color.copy(f.mL > 0 ? col(f.filled && !f.mixed ? c * .5 : f.filled ? c : c * 4) : new THREE.Color(0xffffff)); L.mat.opacity = f.mL > 0 ? .7 : 0;
+  L.body.visible = f.mL > 0; L.body.scale.y = f.filled ? 1 : Math.max(.2, Math.min(1, f.mL / 30)); L.body.position.y = .002 + .017 * L.body.scale.y; L.cone.visible = L.neck.visible = f.filled; L.extra.visible = f.over; L.stop.visible = f.mixed; }); drawTable(); }
+const stand = new THREE.Group(); stand.position.set(.02, TOP, .16); scene.add(stand); box(.3, .012, .09, M.white, 0, .006, 0, stand);
+const PG = {}; VDL.PIP.forEach((v, i) => { const g = new THREE.Group(); scene.add(g); g.name = "pip" + v; const r = .0035 + i * .0012;
+  cyl(.0022, .0022, .26, M.glass, 0, 0, 0, g).castShadow = false; cyl(r + .003, r + .003, .05, M.glass, 0, .01, 0, g).castShadow = false; cyl(.0024, .0024, .002, M.dark, 0, .07, 0, g);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.05, .014), new THREE.MeshBasicMaterial({ map: label([[v + " mL", 80, true, "#0E2841"]], .05, .014, "#fff") })); lb.position.set(0, -.07, .012); g.add(lb); PG[v] = g; });
+function placePips() { VDL.PIP.forEach((v, i) => { const g = PG[v]; if (st.cur === v) { g.position.set(.22, TOP + .16, .24); g.rotation.set(0, 0, .12); } else { g.position.set(.02, TOP + .022, .13 + i * .03); g.rotation.set(0, 0, Math.PI / 2); } }); }
+const spec = new THREE.Group(); spec.position.set(.44, TOP, -.1); scene.add(spec); spec.name = "spec";
+box(.24, .1, .2, new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: .45 }), 0, .05, 0, spec); box(.06, .01, .05, M.dark, .06, .105, -.03, spec); const sd = display(.12, .034, spec, -.04, .1015, .06, -Math.PI / 2);
+const mkCuv = (x, name, text) => { const g = new THREE.Group(); g.position.set(x, TOP + .012, .12); scene.add(g); g.name = name; box(.03, .012, .03, M.white, 0, -.006, 0, g); box(.0125, .045, .0125, M.glass, 0, .0225, 0, g).castShadow = false; const m = liqMat(0xffffff, .3), lq = box(.0105, .034, .0105, m, 0, .018, 0, g);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(.04, .012), new THREE.MeshBasicMaterial({ map: label([[text, 80, true]], .04, .012, "#fff") })); lb.position.set(0, -.006, .0155); g.add(lb); return { g, m, lq, home: g.position.clone() }; };
+const blank = mkCuv(.36, "blank", "Blank"), cuv = mkCuv(.44, "cuv", "Sample");
+function placeCuvs() { [["blank", blank], ["cuv", cuv]].forEach(([k, o]) => { if (st.inside === k) o.g.position.set(.44 + .06, TOP + .1, -.1 - .03); else o.g.position.copy(o.home); });
+  cuv.lq.visible = !!st.cuv; if (st.cuv) { cuv.m.color.copy(col(st.cuv.conc)); cuv.m.opacity = .35 + .5 * Math.min(.9, st.cuv.conc / 10); } }
+// ---------- state
+const concOf = k => k === "stock" ? S.c0 : vdlConc(st.F[k].amt, st.F[k].mL);
+function reading() { if (!st.inside || !st.zeroed) return null; if (st.inside === "blank") return 0; return st.cuv ? vdlAbs(SEED, st.cuv.conc, st.cuv.n) : null; }
+function fault(k, text) { if (k && st.faults[k] && !st.faults[k].includes(text)) st.faults[k].push(text); }
+// ---------- actions
+function pick(v) { if (!PPE.on) return need(); if (st.hold) return toast("The pipette in your hand is full. Deliver it first.", "bad"); if (st.cur === v) return toast("You are already holding the " + PN(v) + ".");
+  handTo(handR, wp(PG[v], .03), { dur: .35, hold: .3, done: () => { st.cur = v; placePips(); log("Picked up the " + PN(v) + " and fitted the pipette filler."); } }); }
+function srcOk(k) { if (k === "stock") return true; const f = st.F[k]; if (!f.filled) { toast("Flask " + k + " has not been diluted to the mark yet.", "bad"); return false; } return true; }
+function rinseWith(k) { if (!PPE.on) return need(); if (!st.cur) return toast("Pick up a pipette first.", "bad"); if (st.hold) return toast("The pipette is full. Deliver it first.", "bad"); if (!srcOk(k)) return;
+  const f = k === "stock" ? null : st.F[k], c = vdlSample(concOf(k), !f || f.mixed);
+  handTo(handR, wp(k === "stock" ? stock : FG[k], .16), { dur: .45, hold: .7, done: () => { st.for[st.cur] = k; st.film[st.cur] = c; log("Rinsed the " + PN(st.cur) + " with a little of the " + SN(k) + " and let it drain into the waste beaker."); toast("Pipette rinsed with the " + SN(k) + "."); } }); }
+function draw(k) { if (!PPE.on) return need(); if (!st.cur) return toast("Pick up a pipette first.", "bad"); if (st.hold) return toast("The pipette is already full.", "bad"); if (!srcOk(k)) return;
+  const f = k === "stock" ? null : st.F[k], c = vdlSample(concOf(k), !f || f.mixed), rinsed = st.for[st.cur] === k;
+  handTo(handR, wp(k === "stock" ? stock : FG[k], .16), { dur: .45, hold: .7, done: () => { st.hold = { src: k, conc: vdlDraw(c, rinsed, st.film[st.cur]), rinsed, unmixed: !!f && !f.mixed }; st.for[st.cur] = k; st.film[st.cur] = c;
+    log("Drew the " + SN(k) + " into the " + PN(st.cur) + " and set the meniscus on the mark" + (rinsed ? "" : " (the pipette had not been rinsed with this solution)") + "."); toast(PN(st.cur) + " filled to the mark."); } }); }
+function deliver(k) { if (!PPE.on) return need(); if (!st.hold) return toast("The pipette is empty. Draw up a solution first.", "bad"); const f = st.F[k]; if (f.filled) return toast("Flask " + k + " is already filled to the mark. Empty and rinse it to start again.", "bad"); if (st.hold.src === k) return toast("That is the flask you drew it from.", "bad");
+  handTo(handR, wp(FG[k], .16), { dur: .45, hold: .8, done: () => { const h = st.hold, v = st.cur; f.amt += h.conc * v; f.mL += v; f.n++; f.rec = f.n === 1 ? { src: h.src, pip: v } : null; if (!h.rinsed) fault(k, "the pipette was not rinsed with the " + SN(h.src) + " first, so a film of what was in it before went in with the sample"); if (h.unmixed) fault(k, "flask " + h.src + " had not been mixed when you pipetted from it"); st.hold = null; paint();
+    log("Let the " + PN(v) + " drain into flask " + k + " and touched the tip to the glass (" + v.toFixed(2) + " mL of the " + SN(h.src) + ")."); } }); }
+function fill(k, fast) { if (!PPE.on) return need(); const f = st.F[k]; if (f.filled) return toast("Flask " + k + " is already filled."); if (!(f.mL > 0)) return toast("Pipette the solution into flask " + k + " first.", "bad");
+  handTo(handL, wp(wash, .12), { dur: .4, hold: .8, done: () => { f.mL = VDL.VF + (fast ? S.over[k] : 0); f.filled = true; f.over = !!fast; if (fast) fault(k, "it was filled in one go and the meniscus ended " + S.over[k].toFixed(2) + " mL above the mark, so the volume was more than 50.00 mL"); paint();
+    log(fast ? "Filled flask " + k + " from the wash bottle in one go. The meniscus is above the mark." : "Added distilled water to flask " + k + " to just below the mark, then drop by drop until the bottom of the meniscus sat on the mark."); toast(fast ? "The meniscus is above the mark." : "Flask " + k + " is filled to the mark.", fast ? "bad" : undefined); } }); }
+function mix(k) { if (!PPE.on) return need(); const f = st.F[k]; if (!f.filled) return toast("Fill flask " + k + " to the mark first.", "bad"); if (f.mixed) return toast("Flask " + k + " is already mixed.");
+  handTo(handR, wp(FG[k], .13), { dur: .4, hold: .9, done: () => { f.mixed = true; paint(); log("Stoppered flask " + k + " and inverted it ten times."); const p = VDL.plan.find(q => q.k === k); if (f.rec && f.rec.src === p.src && f.rec.pip === p.pip) mark(k); else toast("Mixed. Note: flask " + k + " was not made by the recipe in the steps; your own record is used for the calculation."); } }); }
+function empty(k) { if (!PPE.on) return need(); if (st.hold && st.hold.src === k) return toast("Deliver the pipette first.", "bad"); st.F[k] = newFlask(); st.faults[k] = []; VDL.PIP.forEach(v => { if (st.for[v] === k) st.for[v] = null; }); if (st.cuv && st.cuv.k === k) st.cuv = null; paint(); placeCuvs(); log("Poured flask " + k + " into the waste beaker and rinsed it three times with distilled water."); toast("Flask " + k + " is empty and clean."); }
+function fillCuv(k) { if (!PPE.on) return need(); const f = st.F[k]; if (!f.filled) return toast("Dilute flask " + k + " to the mark first.", "bad"); if (st.inside === "cuv") return toast("Take the cuvette out of the colorimeter first.", "bad");
+  handTo(handR, wp(FG[k], .14), { dur: .45, hold: .8, done: () => { st.cuv = { k, conc: vdlSample(concOf(k), f.mixed), n: ++st.n }; if (!f.mixed) fault(k, "the flask had not been inverted when the cuvette was filled, so the sample was not uniform"); placeCuvs(); log("Rinsed the cuvette twice with the solution from flask " + k + ", filled it and wiped its clear sides."); toast("Cuvette filled from flask " + k + "."); } }); }
+function insert(w) { if (!PPE.on) return need(); if (w === "cuv" && !st.cuv) return toast("The cuvette is empty. Fill it from a flask first.", "bad"); handTo(handR, wp(spec, .14), { dur: .4, hold: .4, done: () => { st.inside = w; if (st.cuv) st.cuv.n = ++st.n; placeCuvs(); log("Put the " + (w === "blank" ? "blank" : "cuvette (flask " + st.cuv.k + ")") + " in the colorimeter and closed the lid."); } }); }
+function takeOut() { if (!st.inside) return toast("The sample holder is empty."); st.inside = null; placeCuvs(); log("Took the cuvette out."); }
+function zero() { if (!PPE.on) return need(); if (st.inside !== "blank") return toast("Put the blank in the colorimeter first.", "bad"); st.zeroed = true; mark("zero"); log("Zeroed the colorimeter with the blank at " + VDL.lmax + " nm."); toast("Zeroed: the blank reads 0.000."); }
+function readA() { if (!st.inside) return toast("Put a cuvette in first.", "bad"); if (!st.zeroed) return toast("Zero the colorimeter with the blank first.", "bad"); const k = st.inside === "cuv" ? st.cuv.k : null;
+  openReading({ title: "Read the colorimeter", note: "Record the absorbance to three decimal places." + (k ? " This reading is filed for flask " + k + "." : " The blank is your zero; it is not filed."), label: "Absorbance", example: "0.416", dec: 3, decMsg: "Record absorbance to three decimal places (e.g. 0.416).",
+    draw: c => drawDigital(c, reading().toFixed(3), "Colorimeter · λ " + VDL.lmax + " nm", "In the holder: " + (k ? "flask " + k : "blank")),
+    record: v => { if (!k) { toast("The blank is not filed."); return; } st.rec.A[k] = v.toFixed(3); if (KEYS.every(q => st.rec.A[q] !== "")) mark("meas"); log("Recorded A = " + v.toFixed(3) + " for flask " + k + " (student reading)."); drawTable(); } }); }
+// ---------- data and calculation
+const recOf = () => { const r = {}; KEYS.forEach(k => { if (st.F[k].rec && st.F[k].filled) r[k] = st.F[k].rec; }); return r; };
+function drawTable() { const tb = $("#dt tbody"); if (!tb) return;
+  tb.innerHTML = KEYS.map(k => { const f = st.F[k], r = f.rec; return `<tr><th scope="row">${k}</th><td>${f.n > 1 ? "more than one portion" : r ? r.pip.toFixed(2) + " mL of " + (r.src === "stock" ? "stock" : "flask " + r.src) : "not made yet"}</td><td>${f.filled ? (f.mixed ? "to the mark, mixed" : "filled, not mixed") : "–"}</td><td><input data-a="${k}" aria-label="Absorbance of flask ${k}" value="${st.rec.A[k]}" inputmode="decimal"></td></tr>`; }).join("");
+  tb.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec.A[e.target.dataset.a] = num(e.target.value); saved(); }); }
+function check() { const out = [], own = vdlOwn(S.c0, recOf()); let all = true; const val = id => { const s = String($(id).value).trim(); return s === "" ? NaN : Number(num(s)); };
+  KEYS.forEach(k => { const r = st.F[k].rec, src = r ? (r.src === "stock" ? S.c0 : own[r.src]) : null, g = vdlGrade(own[k] == null ? null : own[k], val("#ans" + k), src, r && r.pip); if (!g.ok) all = false;
+    out.push((g.ok ? "✅ " : g.need ? "• " : "❌ ") + "Flask " + k + ": " + (g.ok ? "follows from C₁V₁ = C₂V₂ for what you pipetted." : (st.F[k].n > 1 ? "More than one portion was pipetted into this flask; empty it and make it again. " : "") + g.hint)); });
+  const aA = Number(st.rec.A.A), aC = Number(st.rec.A.C), r = val("#ansR");
+  if (st.rec.A.A === "" || st.rec.A.C === "" || !(aA > 0)) { all = false; out.push("• Ratio of absorbances: record the absorbance of flasks A and C first."); }
+  else if (!isFinite(r)) { all = false; out.push("• Ratio of absorbances: not entered yet."); }
+  else { const o = aC / aA, ok = Math.abs(r - o) / o <= 0.03; if (!ok) all = false; out.push(ok ? "✅ The ratio follows from your own two absorbances." : "❌ The ratio doesn't follow from your own readings (about " + o.toFixed(2) + "). " + (Math.abs(r - aA / aC) / (aA / aC) <= 0.03 ? "That is upside down: divide the absorbance of C by that of A." : "Divide the absorbance of flask C by the absorbance of flask A.")); }
+  const v = val("#ansV"), vo = vdlStockFor(S.c0, 1.00, 250.0);
+  if (!isFinite(v)) { all = false; out.push("• Volume of stock for 250.0 mL of 1.00 µM: not entered yet."); } else { const ok = Math.abs(v - vo) / vo <= 0.02; if (!ok) all = false; out.push(ok ? "✅ The volume of stock is right." : "❌ The volume of stock: V₁ = C₂ × V₂ ÷ C₁, with C₁ the concentration on the stock bottle."); }
+  if (all) { mark("calc"); const o = aC / aA, exp = own.C / own.A, fl = KEYS.filter(k => st.faults[k].length);
+    out.push("By C₁V₁ = C₂V₂ the absorbance of C should be " + exp.toFixed(2) + " times that of A, because absorbance is proportional to concentration. Your readings give " + o.toFixed(2) + (Math.abs(o - exp) / exp <= 0.03 ? ", which agrees." : ", which does not agree."));
+    if (fl.length) out.push("What happened at the bench: " + fl.map(k => "flask " + k + ": " + st.faults[k].join("; ")).join(". ") + ". In this model an unrinsed pipette carries 1.5 % of its volume of what was in it before, and liquid from an unmixed flask has 40 % of the flask's concentration; both figures are the model's own."); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+paint(); placePips(); placeCuvs();
+const A = { stock: () => [["Rinse the pipette with this solution", () => rinseWith("stock")], ["Draw up to the mark", () => draw("stock")], ["Information", () => info("FD&C Blue 1 (Brilliant Blue FCF), " + S.c0.toFixed(1) + " µM in water. A food dye; at this concentration it is not hazardous, but it stains.")]],
+  spec: () => [["Read the absorbance", readA], ["Zero with the blank", zero], ["Take the cuvette out", takeOut], ["Look closely", () => focus("spec")]],
+  blank: () => [["Put the blank in the colorimeter", () => insert("blank")]], cuv: () => [["Put the cuvette in the colorimeter", () => insert("cuv")], ["Take it out", takeOut]],
+  waste: () => [["Information", () => info("Rinsings and leftover dye solution go in the waste beaker. The dye is a food colouring and is washed down the drain with water at the end.")]] };
+const NAMES = { stock: "Stock solution, Blue 1", spec: "Colorimeter", blank: "Blank cuvette", cuv: "Sample cuvette", waste: "Waste beaker" }, PICK = { stock, spec, blank: blank.g, cuv: cuv.g }, WORDS = { stock: "stock blue dye bottle", spec: "colorimeter spectrophotometer absorbance zero", blank: "blank water cuvette", cuv: "cuvette sample" };
+VDL.PIP.forEach(v => { A["pip" + v] = () => [["Pick up this pipette", () => pick(v)]]; NAMES["pip" + v] = "Volumetric pipette, " + v.toFixed(2) + " mL"; PICK["pip" + v] = PG[v]; WORDS["pip" + v] = "pipette " + v + " ml volumetric"; });
+KEYS.forEach(k => { A["fl_" + k] = () => [["Deliver the pipette into this flask", () => deliver(k)], ["Add water to the mark, the last drops one by one", () => fill(k, false)], ["Fill from the wash bottle in one go", () => fill(k, true)], ["Stopper and invert ten times", () => mix(k)], ["Rinse the pipette with this solution", () => rinseWith(k)], ["Draw up to the mark", () => draw(k)], ["Fill the cuvette from this flask", () => fillCuv(k)], ["Empty and rinse this flask", () => empty(k)]];
+  NAMES["fl_" + k] = "Volumetric flask " + k + ", 50.00 mL"; PICK["fl_" + k] = FG[k]; WORDS["fl_" + k] = "volumetric flask " + k.toLowerCase() + " 50 ml"; });
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st, concOf, reading },
+  FOCI: { bench: { p: [0, 1.5, 1.0], t: [0, .98, -.02] }, spec: { p: [.44, 1.3, .45], t: [.44, 1.02, -.1] } },
+  ACTIONS: A, NAMES, PICK, NEXT: { zero: "blank", A: "pip5", B: "pip10", C: "pip25", D: "pip10", meas: "fl_A" },
+  ORDER: ["stock", "pip5", "pip10", "pip25"].concat(KEYS.map(k => "fl_" + k), ["blank", "cuv", "spec"]),
+  WORDS, SEARCH_HINT: "pipette, flask, colorimeter",
+  sub(k) { if (k.startsWith("pip")) { const v = +k.slice(3); return st.cur !== v ? "On the stand." : st.hold ? "In your hand, filled with the " + SN(st.hold.src) + "." : "In your hand, empty."; }
+    if (k.startsWith("fl_")) { const f = st.F[k.slice(3)]; return !(f.mL > 0) ? "Empty and clean." : !f.filled ? "Holds " + f.mL.toFixed(2) + " mL, not yet diluted." : (f.over ? "Meniscus above the mark" : "Filled to the mark") + (f.mixed ? ", mixed." : ", not mixed."); }
+    if (k === "spec") return !st.zeroed ? "Not zeroed." : st.inside ? "Shows " + (reading() == null ? "-.---" : reading().toFixed(3)) + "." : "Zeroed. Holder empty."; if (k === "cuv") return st.cuv ? "Filled from flask " + st.cuv.k + "." : "Empty."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["stock", "#3a78d8", "Blue 1 stock solution", S.c0.toFixed(1) + " µM"]],
+    equip: VDL.PIP.map(v => ["pip" + v, "#cfe6ff", "Volumetric pipette", v.toFixed(2) + " mL"]).concat(KEYS.map(k => ["fl_" + k, "#eef6fb", "Volumetric flask " + k, "50.00 mL"]), [["blank", "#ffffff", "Blank cuvette", "distilled water"], ["cuv", "#ffffff", "Sample cuvette", "1.00 cm"], ["spec", "#dfe5ea", "Colorimeter", VDL.lmax + " nm, 0.001 A"], ["waste", "#f0c419", "Waste beaker", ""]]),
+    safety: "Goggles are required. The dye is a food colouring but stains skin and clothing. Never pipette by mouth: use the pipette filler. Volumetric glassware breaks easily at the neck; hold a flask by the neck and the base when you invert it." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Stock solution: ${S.c0.toFixed(1)} µM Blue 1 (from the label). All flasks are 50.00 mL. Read every absorbance yourself. <span class="tag">Simulated</span></p>
+    <table class="dt" id="dt" style="min-width:0"><thead><tr><th scope="col">Flask</th><th scope="col">Pipetted</th><th scope="col">Diluted</th><th scope="col">Absorbance at ${VDL.lmax} nm</th></tr></thead><tbody></tbody></table>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Diluting does not change the amount of dye: C₁ × V₁ = C₂ × V₂, so C₂ = C₁ × V₁ ÷ V₂. For flask D, C₁ is the concentration you calculated for the flask you pipetted from.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${KEYS.map(k => `<span><label for="ans${k}">Flask ${k} (µM)</label><br><input id="ans${k}" style="width:90px" inputmode="decimal"></span>`).join("")}
+    <span><label for="ansR">Absorbance of C ÷ absorbance of A</label><br><input id="ansR" style="width:90px" inputmode="decimal"></span>
+    <span><label for="ansV">Stock needed for 250.0 mL of 1.00 µM (mL)</label><br><input id="ansV" style="width:90px" inputmode="decimal"></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() { const r = reading(); sd.set(r == null ? "-.---" : r.toFixed(3), st.zeroed ? "A  " + VDL.lmax + " nm" : "not zeroed"); },
 };
 };
 
