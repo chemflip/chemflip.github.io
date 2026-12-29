@@ -2622,6 +2622,47 @@ const api = { VXT, vxtSetup, vxtFunnel, vxtAdd, vxtShake, vxtSettle, vxtLower, v
 if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
+// SciFlip Immersive Lab: micro boiling point of an unknown liquid (prefix vbo / VBO).
+// TABULATED: Antoine constants (mmHg, °C) of six liquids and the normal boiling points in VBO.TABLE. The boiling point at the room's
+// pressure is where the Antoine vapour pressure equals that pressure. What the inverted capillary shows follows from the bath
+// temperature, the highest temperature this sample has reached and that boiling point: occasional bubbles of expanding air below it, a
+// rapid stream above it, and, on cooling after a rapid stream, liquid drawn into the capillary at the boiling point.
+// THE MODEL'S OWN NUMBERS (never graded): air bubbles start 15 °C below the boiling point, the stream counts as rapid 1 °C above it, the
+// 0.5 mL sample has boiled away 25 °C above it. Superheating, thermometer lag and stem correction are not modelled.
+(function (root) {
+const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+const VBO = { ROOM: 22, AIR: 15, RAPID: 1, DRY: 25, SY: 0.00012,
+  A: { acetone: [7.02447, 1161.0, 224.0], hexane: [6.87601, 1171.17, 224.408], ethylacetate: [7.09808, 1238.71, 217.0], heptane: [6.89385, 1264.37, 216.636], toluene: [6.95464, 1344.8, 219.482], butanol: [7.4768, 1362.39, 178.77] },
+  TABLE: { acetone: 56.1, methanol: 64.7, hexane: 68.7, ethylacetate: 77.1, propanol: 82.3, heptane: 98.4, toluene: 110.6, butanol: 117.7 },
+  NAME: { acetone: "Acetone", methanol: "Methanol", hexane: "Hexane", ethylacetate: "Ethyl acetate", propanol: "2-Propanol", heptane: "Heptane", toluene: "Toluene", butanol: "1-Butanol" } };
+const pv = (k, T) => Math.pow(10, VBO.A[k][0] - VBO.A[k][1] / (T + VBO.A[k][2]));
+function vboBoil(k, P) { let lo = 20, hi = 200; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (pv(k, m) > P) hi = m; else lo = m; } return (lo + hi) / 2; }
+function vboSetup(seed) { const r = E.vlRng(seed + "|bp"), ks = Object.keys(VBO.A), liq = ks[Math.floor(r() * ks.length) % ks.length], P = E.vlRound(722 + r() * 26, 1); return { seed, liq, P, bp: vboBoil(liq, P) }; }
+const vboSample = () => ({ T: VBO.ROOM, max: VBO.ROOM, entered: null, dry: false, last: "still" });
+// move the bath by dT (positive = heating) and say what the capillary shows
+function vboStep(S, run, dT) { const b = S.bp; run.T = E.vlRound(Math.max(VBO.ROOM, run.T + dT), 1); if (run.T > run.max) run.max = run.T; if (run.max >= b + VBO.DRY) run.dry = true;
+  let o; if (run.dry) o = "dry";
+  else if (run.entered !== null) o = "in";
+  else if (dT > 0 || run.T >= run.max) o = run.T >= b + VBO.RAPID ? "rapid" : run.T >= b ? "steady" : run.T >= b - VBO.AIR ? "air" : "still";
+  else if (run.max < b + VBO.RAPID) o = "creep";
+  else if (run.T > b) o = "slowing";
+  else { run.entered = run.T; o = "enter"; }
+  run.last = o; return o; }
+const N = s => s === "" || s == null ? NaN : Number(s);
+function nearest(T) { let b = null; for (const k in VBO.TABLE) if (b === null || Math.abs(VBO.TABLE[k] - T) < Math.abs(VBO.TABLE[b] - T)) b = k; return b; }
+function vboOwn(rec) { const p = N(rec.p), t1 = N(rec.t1), t2 = N(rec.t2); if (![p, t1, t2].every(isFinite)) return null; const mean = (t1 + t2) / 2, corr = VBO.SY * (760 - p) * (273.15 + mean); return { p, mean, corr, bpc: mean + corr, id: nearest(mean + corr), spread: Math.abs(t1 - t2) }; }
+function vboGrade(rec, ans) { const o = vboOwn(rec), parts = {}, hint = {}; if (!o) return { own: null, parts, hint, ok: false };
+  const near = (k, tol, h) => { parts[k] = isFinite(ans[k]) && Math.abs(ans[k] - o[k]) <= tol; if (!parts[k]) hint[k] = h; };
+  near("mean", 0.06, "Add your two boiling points and divide by 2.");
+  near("corr", 0.06, isFinite(ans.corr) && Math.abs(ans.corr + o.corr) <= 0.06 ? "The room's pressure is below 760 mmHg, so the liquid boiled at a lower temperature than normal: the correction is added, a positive number." : "Correction = 0.00012 × (760 − your pressure) × (273.15 + your mean boiling point).");
+  near("bpc", 0.11, "Add the correction to your mean boiling point.");
+  parts.id = ans.id === o.id; if (!parts.id) hint.id = "Compare your corrected boiling point with the table and take the closest.";
+  parts.low = ans.low === "lower"; if (!parts.low) hint.low = "A liquid boils when its vapour pressure reaches the pressure around it. Is a lower pressure reached at a higher or a lower temperature?";
+  return { own: o, parts, hint, ok: Object.values(parts).every(Boolean) }; }
+const api = { VBO, vboSetup, vboBoil, vboSample, vboStep, vboOwn, vboGrade };
+if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -3157,7 +3198,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"], ["distil", "Distillation (simple and fractional)"], ["llext", "Liquid-liquid extraction (caffeine)"], ["abext", "Acid-base extraction"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"], ["distil", "Distillation (simple and fractional)"], ["llext", "Liquid-liquid extraction (caffeine)"], ["abext", "Acid-base extraction"], ["bp", "Boiling point (unknown liquid)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -9976,6 +10017,91 @@ return {
 }; }
 EXPS.llext = () => make(false); EXPS.abext = () => make(true);
 })();
+
+// ---------- Experiment 78: micro boiling point of an unknown liquid (shared/vlbp.js, gated by tools/verify_vlbp.js; used unchanged
+// here: this file is the bench, not the science). A small tube with an inverted capillary in an oil bath on a hot plate, a digital
+// thermometer and a barometer. The student heats, watches the capillary, cools slowly and reads the thermometer.
+EXPS.bp = function () {
+const CFG0 = { title: "Boiling Point of an Unknown Liquid", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_bp") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|bp", S = vboSetup(SEED), V = VBO;
+const st = { run: null, trial: 0, bath: V.ROOM, rec: { p: "", t1: "", t2: "" }, fault: {} };
+const STEPS0 = [
+  ["baro", "Read the barometer."],
+  ["setup", "Put 0.5 mL of the unknown in a small tube with an inverted capillary and clamp it in the oil bath."],
+  ["heat", "Heat the bath until a rapid, continuous stream of bubbles leaves the capillary."],
+  ["cool", "Stop heating and let the bath cool slowly. Read the thermometer at the moment the bubbles stop and liquid is drawn into the capillary."],
+  ["repeat", "Repeat with a fresh sample and a fresh capillary."],
+  ["calc", "Correct your mean boiling point to 760 mmHg and identify the liquid."]];
+const TXT = { still: "Nothing is happening in the capillary.", air: "Now and then a bubble leaves the open end of the capillary: the air inside is expanding.", steady: "A steady chain of bubbles is leaving the capillary.", rapid: "A rapid, continuous stream of bubbles is pouring out of the capillary.",
+  slowing: "The stream of bubbles is slowing down.", enter: "The bubbles have just stopped, and liquid is being drawn up into the capillary.", in: "The capillary is full of liquid. This sample has given its reading.", creep: "No stream of bubbles was ever seen. The liquid is creeping slowly up the capillary as the air inside shrinks: there is no sharp moment to read.", dry: "The tube is dry: the small sample has boiled away." };
+// ---------- bench
+const plate = new THREE.Group(); plate.position.set(0, TOP, 0); plate.name = "plate"; scene.add(plate); box(.2, .05, .2, M.white, 0, .025, 0, plate); cyl(.08, .08, .006, M.dark, 0, .053, 0, plate, 28);
+const bath = new THREE.Group(); bath.position.set(0, TOP + .056, 0); bath.name = "tube"; scene.add(bath); { const b = cyl(.055, .052, .09, M.glass, 0, .045, 0, bath, 28, true); b.castShadow = false; b.renderOrder = 2; cyl(.052, .05, .06, liqMat(0xe8d48a, .45), 0, .032, 0, bath, 24).castShadow = false; }
+const tube = cyl(.006, .006, .09, M.glass, 0, .06, 0, bath, 12, true), sample = cyl(.005, .005, .02, liqMat(0xe9eef2, .7), 0, .026, 0, bath, 10), capl = cyl(.0015, .0015, .04, M.white, .001, .04, 0, bath, 6); tube.castShadow = false;
+const stand = cyl(.005, .005, .4, M.steel, -.09, TOP + .2, -.06, scene, 10); box(.1, .006, .01, M.steel, -.045, TOP + .2, -.06, scene);
+const thermo = new THREE.Group(); thermo.position.set(.02, TOP + .056, 0); thermo.name = "thermo"; scene.add(thermo); cyl(.002, .002, .16, M.steel, 0, .1, 0, thermo, 8); const tdisp = display(.06, .028, thermo, 0, .2, 0, 0); tdisp.set(V.ROOM.toFixed(1), "°C");
+const baro = new THREE.Group(); baro.position.set(-.4, TOP, -.25); baro.name = "baro"; scene.add(baro); box(.12, .16, .03, M.dark, 0, .08, 0, baro); const bdisp = display(.1, .04, baro, 0, .1, .016, 0); bdisp.set(S.P.toFixed(1), "mmHg");
+const unk = bottle(.36, -.24, "unk", [["Unknown", 30, true], ["liquid", 30, true, "#0E2841"]], M.red, null, .1);
+function place() { const r = st.run; tube.visible = capl.visible = !!r; sample.visible = !!r && !r.dry; tdisp.set(st.bath.toFixed(1), "°C"); }
+// ---------- actions
+function setup() { if (!PPE.on) return need(); if (st.run && st.run.entered === null && !st.run.dry && st.run.max === V.ROOM && st.bath === V.ROOM) return toast("A fresh sample is already in the bath.");
+  handTo(handR, wp(unk, .1), { dur: .4, hold: .4, done: () => handTo(handR, wp(bath, .1), { dur: .5, hold: .7, done: () => { st.trial++; st.run = Object.assign(vboSample(), { T: st.bath, max: st.bath }); mark("setup"); if (st.trial >= 2 && st.rec.t1 !== "") st.second = true;
+    log("Put about 0.5 mL of the unknown into a small tube, dropped in a fresh capillary with its sealed end up, fastened the tube to the thermometer and clamped both in the oil bath (sample " + st.trial + "). The bath is at " + st.bath.toFixed(1) + " °C."); place(); if (st.bath > V.ROOM) say(vboStep(S, st.run, 0)); } }) }); }
+function say(o) { toast(st.bath.toFixed(1) + " °C. " + TXT[o]); if (o === "rapid") mark("heat"); if (o === "dry") st.fault.dry = true; if (o === "creep") st.fault.creep = true; }
+function step(dT) { if (!PPE.on) return need(); if (dT > 0 && st.bath + dT > 180) return toast("The oil bath is not taken above 180 °C.", "bad"); st.bath = vlRound(Math.max(V.ROOM, st.bath + dT), 1);
+  log(dT > 0 ? "Heated the bath, stirring, to " + st.bath.toFixed(1) + " °C." : "Heat off; the bath cooled, with stirring, to " + st.bath.toFixed(1) + " °C (the lab clock moved on)."); if (st.run) { const o = vboStep(S, st.run, dT); log(TXT[o]); say(o); } else toast(st.bath.toFixed(1) + " °C. There is no sample in the bath."); place(); }
+function watch() { if (!st.run) return toast("There is no sample in the bath.", "bad"); toast(TXT[st.run.last]); focus("tube"); }
+function read() { const key = st.run && st.run.last === "enter" ? (st.trial <= 1 ? "t1" : "t2") : null, shown = st.bath.toFixed(1);
+  openReading({ title: "Read the thermometer", note: key ? "Liquid has just been drawn into the capillary: this is the boiling point of sample " + st.trial + "." : "Bath temperature. It is not a boiling-point reading: that is taken at the moment the bubbles stop and liquid enters the capillary.", label: "Temperature (°C)", example: "98.4", dec: 1, draw: c => drawDigital(c, shown, "°C", "Digital thermometer in the bath"),
+    record: v => { log("Read the thermometer: " + v.toFixed(1) + " °C" + (key ? ", boiling point of sample " + st.trial + " (student reading)." : ".")); if (!key) return; st.rec[key] = v.toFixed(1); mark("cool"); if (st.rec.t1 !== "" && st.rec.t2 !== "") mark("repeat"); drawTable(); } }); }
+function readBaro() { const shown = S.P.toFixed(1); openReading({ title: "Read the barometer", note: "Pressure of the air in the laboratory today.", label: "Pressure (mmHg)", example: "742.5", dec: 1, draw: c => drawDigital(c, shown, "mmHg", "Laboratory barometer"), record: v => { st.rec.p = v.toFixed(1); mark("baro"); log("Read the barometer: " + v.toFixed(1) + " mmHg (student reading)."); drawTable(); } }); }
+// ---------- data and calculation
+const KN = { p: "Room pressure (mmHg)", t1: "Boiling point, sample 1 (°C)", t2: "Boiling point, sample 2 (°C)" };
+function drawTable() { const el = $("#dtw"); if (!el) return; el.innerHTML = `<table class="dt" style="min-width:0"><thead><tr><th scope="col">Reading</th><th scope="col">Value</th></tr></thead><tbody>${Object.keys(KN).map(k => `<tr><th scope="row" style="text-align:left">${KN[k]}</th><td><input data-k="${k}" aria-label="${KN[k]}" value="${st.rec[k]}" inputmode="decimal" style="width:90px"></td></tr>`).join("")}</tbody></table>`;
+  el.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+function check() { const val = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s)); }, ans = { mean: val("#aMean"), corr: val("#aCorr"), bpc: val("#aBpc"), id: $("#aId").value, low: $("#aLow").value };
+  const g = vboGrade(st.rec, ans), out = [], L = { mean: "Mean observed boiling point", corr: "Correction to 760 mmHg", bpc: "Corrected boiling point", id: "The unknown liquid", low: "At a lower pressure a liquid boils" };
+  if (!g.own) out.push("• Record the pressure and both boiling points in the data table first.");
+  else for (const k in L) { const empty = typeof ans[k] === "number" ? !isFinite(ans[k]) : !ans[k]; out.push(empty ? "• " + L[k] + ": not answered yet." : g.parts[k] ? "✅ " + L[k] + (k === "low" ? ": correct." : " follows from your own readings.") : "❌ " + L[k] + (k === "low" ? ": " : " doesn't follow from your own readings. ") + g.hint[k]); }
+  if (g.ok) { out.push("Your unknown was " + V.NAME[S.liq].toLowerCase() + ", normal boiling point " + V.TABLE[S.liq].toFixed(1) + " °C. At today's " + S.P.toFixed(1) + " mmHg it boils at " + S.bp.toFixed(1) + " °C.");
+    if (g.own.id !== S.liq) out.push("Your corrected value points to a different liquid in the table. Your arithmetic is right; look at how the two readings were taken.");
+    if (g.own.spread > 1) out.push("Your two readings differ by more than 1 °C. Cooling in small steps near the boiling point gives readings that agree.");
+    out.push("While the stream of bubbles is rapid, the capillary holds only vapour. As the bath cools, the vapour pressure falls; at the moment it equals the pressure of the room, the liquid is pushed back in. That temperature is the boiling point at the room's pressure.");
+    if (st.fault.creep) out.push("One sample was cooled before a rapid stream had driven the air out of its capillary, so there was no sharp moment to read.");
+    if (st.fault.dry) out.push("One sample was heated so far above its boiling point that it boiled away.");
+    out.push("The correction rule, 0.00012 × (760 − P) × (273.15 + T), is an approximation for liquids that do not hydrogen-bond; for alcohols it over-corrects slightly. The vapour pressures on this bench come from tabulated Antoine constants. Superheating and thermometer lag are not modelled."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const I = t => ["Information", () => info(t)];
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.0], t: [0, 1.1, -.04] }, tube: { p: [0, 1.25, .45], t: [0, 1.06, 0] } },
+  ACTIONS: {
+    unk: () => [["Set up a fresh sample and capillary in the bath", setup], I("An unknown colourless liquid, flammable. It is one of the liquids in the table of boiling points.")],
+    plate: () => [["Heat: raise the bath by 5 °C", () => step(5)], ["Heat: raise the bath by 1 °C", () => step(1)], ["Heat off: let the bath cool by 1 °C", () => step(-1)], ["Heat off: let the bath cool by 0.2 °C", () => step(-.2)], I("A hot plate with a stirrer under a bath of silicone oil. No flame: the liquids are flammable.")],
+    tube: () => [["Watch the capillary", watch], ["Look closely", () => focus("tube")], I("A small tube holding the sample, with a capillary inside it, sealed end up and open end under the liquid. Tube and thermometer sit side by side in the oil.")],
+    thermo: () => [["Read the thermometer", read], I("A digital thermometer reading to 0.1 °C, its tip beside the sample.")],
+    baro: () => [["Read the barometer", readBaro], I("The laboratory barometer. A boiling point is only meaningful together with the pressure at which it was measured.")] },
+  NAMES: { unk: "Unknown liquid", plate: "Hot plate", tube: "Sample tube and capillary", thermo: "Thermometer", baro: "Barometer" },
+  PICK: { unk, plate, tube: bath, thermo, baro },
+  NEXT: { baro: "baro", setup: "unk", heat: "plate", cool: "plate", repeat: "unk" },
+  ORDER: ["baro", "unk", "plate", "tube", "thermo"],
+  WORDS: { unk: "unknown liquid sample capillary", plate: "hot plate heat cool bath oil", tube: "tube capillary bubbles watch", thermo: "thermometer temperature read", baro: "barometer pressure" },
+  SEARCH_HINT: "barometer, unknown, hot plate, capillary, thermometer",
+  sub(k) { if (k === "plate") return "Bath " + st.bath.toFixed(1) + " °C."; if (k === "tube") return st.run ? "Sample " + st.trial + (st.run.dry ? ", dry." : st.run.entered !== null ? ", read." : ".") : "No sample."; return ""; },
+  FIELDS: [],
+  inv() { return { chem: [["unk", "#c0392b", "Unknown liquid", "flammable"]], equip: [["plate", "#e5e7eb", "Hot plate", "oil bath"], ["tube", "#cfe3f2", "Sample tube", "with capillary"], ["thermo", "#39424a", "Thermometer", "0.1 °C"], ["baro", "#39424a", "Barometer", "mmHg"]],
+    safety: "Goggles and gloves are required; work in the hood. The liquid is flammable: electric heating only. Hot oil burns: do not touch the bath, and never let water drip into it. Used capillaries are glass and go into the sharps container. Let the bath cool before it is moved." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Record each reading yourself. <span class="tag">Simulated</span></p><div id="dtw" style="overflow:auto"></div>`; drawTable(); },
+  renderCalc(el) { const inp = (id, lab) => `<span><label for="${id}">${lab}</label><br><input id="${id}" inputmode="decimal" style="width:100px"></span>`;
+    el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Normal boiling points (760 mmHg): ${Object.keys(V.TABLE).map(k => V.NAME[k].toLowerCase() + " " + V.TABLE[k].toFixed(1) + " °C").join(", ")}.<br>Correction ≈ 0.00012 × (760 − P) × (273.15 + T), in °C.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aMean", "Mean observed boiling point (°C)")}${inp("aCorr", "Correction (°C)")}${inp("aBpc", "Boiling point corrected to 760 mmHg (°C)")}<span><label for="aId">The unknown is</label><br><select id="aId"><option value="">Choose…</option>${Object.keys(V.TABLE).map(k => `<option value="${k}">${V.NAME[k]}</option>`).join("")}</select></span>
+    <span><label for="aLow">At a lower pressure a liquid boils</label><br><select id="aLow"><option value="">Choose…</option><option value="higher">at a higher temperature</option><option value="lower">at a lower temperature</option><option value="same">at the same temperature</option></select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
 
 const X = EXPS[EXP]();
 CFG = X.CFG;
