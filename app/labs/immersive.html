@@ -2663,6 +2663,46 @@ const api = { VBO, vboSetup, vboBoil, vboSample, vboStep, vboOwn, vboGrade };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
+// SciFlip Immersive Lab: polarimetry - specific rotation, an unknown sugar and enantiomeric excess (prefix vpo / VPO).
+// Biot's law: observed rotation = [α] × l (dm) × c (g/mL), summed over everything in the tube. TABULATED specific rotations at 20 °C,
+// sodium D line: sucrose +66.5, D-glucose +52.7 and D-fructose −92.4 (at equilibrium in water), maltose +130.4, (S)-(+)-carvone +61 and
+// its mirror image −61. The carvone value is the tabulated one for the neat liquid and is TAKEN here for its ethanol solution (a
+// simplification the lab states). THE MODEL'S OWN NUMBERS (never graded): the instrument's zero offset (0.05-0.25°, either sign, fixed
+// per room), reading noise of 0.01°, and 3 % of the previous liquid left in a tube that is filled without rinsing. Temperature and
+// wavelength dependence, concentration dependence of [α] and mutarotation in progress are not modelled.
+(function (root) {
+const E = typeof vlRng === "function" ? { vlRng, vlRound } : require("./vlabengine.js");
+const VPO = { SR: { sucrose: 66.5, glucose: 52.7, fructose: -92.4, maltose: 130.4, carvS: 61, carvR: -61 }, C: 0.100, CARRY: 0.03,
+  NAME: { sucrose: "Sucrose", glucose: "D-Glucose", fructose: "D-Fructose", maltose: "Maltose" }, SUGARS: ["glucose", "fructose", "maltose"], EE: [40, 60, 80] };
+function vpoSetup(seed) { const r = E.vlRng(seed + "|pol"), sugar = VPO.SUGARS[Math.floor(r() * 3) % 3], ee = VPO.EE[Math.floor(r() * 3) % 3], sign = r() < .5 ? 1 : -1, off = E.vlRound((0.05 + r() * 0.2) * (r() < .5 ? 1 : -1), 2);
+  const major = (100 + ee) / 200 * VPO.C, minor = VPO.C - major; return { seed, sugar, ee, sign, off,
+    LIQ: { water: {}, sucrose: { sucrose: VPO.C }, unk: { [sugar]: VPO.C }, pure: { carvS: VPO.C }, mix: sign > 0 ? { carvS: major, carvR: minor } : { carvS: minor, carvR: major } } }; }
+const vpoTube = len => ({ len, what: null, c: {}, carried: false });
+// fill a tube with liquid k; rinse false leaves CARRY of what was in it
+function vpoFill(S, tube, k, rinse) { const prev = tube.what === null || rinse ? {} : tube.c, f = tube.what === null || rinse ? 0 : VPO.CARRY, c = {}; for (const s in S.LIQ[k]) c[s] = (c[s] || 0) + (1 - f) * S.LIQ[k][s]; for (const s in prev) c[s] = (c[s] || 0) + f * prev[s];
+  tube.carried = f > 0 && tube.what !== k; tube.c = c; tube.what = k; return tube; }
+const vpoTrue = tube => Object.keys(tube.c).reduce((a, s) => a + VPO.SR[s] * tube.len * tube.c[s], 0);
+function vpoRead(S, tube, n) { const r = E.vlRng(S.seed + "|read|" + n); return E.vlRound(vpoTrue(tube) + S.off + (r() - .5) * 0.02, 2); }
+const N = s => s === "" || s == null ? NaN : Number(s);
+function nearest(a) { let b = null; for (const k in VPO.NAME) if (b === null || Math.abs(VPO.SR[k] - a) < Math.abs(VPO.SR[b] - a)) b = k; return b; }
+function vpoOwn(rec) { const v = {}; for (const k of ["b", "s1", "s2", "u", "p", "m"]) { v[k] = N(rec[k]); if (!isFinite(v[k])) return null; }
+  const a1 = v.s1 - v.b, a2 = v.s2 - v.b, au = v.u - v.b, ap = v.p - v.b, am = v.m - v.b, ee = Math.abs(am) / Math.abs(ap) * 100;
+  return { a1, sr: a1 / (1 * VPO.C), ratio: a2 / a1, sru: au / VPO.C, id: nearest(au / VPO.C), ee, major: am * ap > 0 ? "plus" : "minus", pct: (100 + ee) / 2 }; }
+function vpoGrade(rec, ans) { const o = vpoOwn(rec), parts = {}, hint = {}; if (!o) return { own: null, parts, hint, ok: false };
+  const near = (k, tol, h) => { parts[k] = isFinite(ans[k]) && Math.abs(ans[k] - o[k]) <= tol; if (!parts[k]) hint[k] = h; };
+  near("a1", 0.015, "Subtract your blank reading from your reading for sucrose in the 1 dm tube.");
+  near("sr", 0.3, isFinite(ans.sr) && Math.abs(ans.sr - o.a1 / 10) <= 0.3 ? "The concentration must be in g/mL: 10.0 g per 100 mL is 0.100 g/mL." : "[α] = corrected rotation ÷ (length in dm × concentration in g/mL), with 1.00 dm and 0.100 g/mL.");
+  near("ratio", 0.02, "Divide your corrected rotation in the 2 dm tube by your corrected rotation in the 1 dm tube.");
+  near("sru", 0.3, "Subtract the blank from the unknown's reading, then divide by 1.00 dm × 0.100 g/mL.");
+  parts.id = ans.id === o.id; if (!parts.id) hint.id = "Compare the specific rotation you found, sign included, with the table and take the closest.";
+  near("ee", 0.6, "Enantiomeric excess = corrected rotation of the mixture ÷ corrected rotation of the pure enantiomer × 100, without its sign.");
+  parts.major = ans.major === o.major; if (!parts.major) hint.major = "The mixture turns the light the same way as the enantiomer that is in excess. Compare the sign of its corrected rotation with that of the pure (+) sample.";
+  near("pct", 0.4, "Percent of the major enantiomer = (100 + ee) ÷ 2.");
+  return { own: o, parts, hint, ok: Object.values(parts).every(Boolean) }; }
+const api = { VPO, vpoSetup, vpoTube, vpoFill, vpoTrue, vpoRead, vpoOwn, vpoGrade };
+if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
 /* ----- SciFlip Virtual Laboratory: OPEN BENCH engine (Part 151, Dr. Mo 2026-12-10: "pick glassware, run the experiment, add chemicals";
    the guided bench stays as a pre-lab, the open bench is for online courses without an in-person lab).
    Students take glassware from the shelf and chemicals from the stockroom, measure them with real tools (each with its real tolerance), mix,
@@ -3198,7 +3238,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const $ = s => document.querySelector(s);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ------------------------------------------------------------ which experiment (five pilots on one engine, Part 173 §32)
-const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"], ["distil", "Distillation (simple and fractional)"], ["llext", "Liquid-liquid extraction (caffeine)"], ["abext", "Acid-base extraction"], ["bp", "Boiling point (unknown liquid)"]];
+const EXP_LIST = [["titration", "Acid–base titration"], ["density", "Density of an unknown metal"], ["solution", "Preparing a standard solution"], ["calorimetry", "Coffee-cup calorimetry"], ["spectro", "Beer's law (spectrophotometry)"], ["specheat", "Specific heat of a metal"], ["boyle", "Boyle's law"], ["gaylussac", "Gay-Lussac's law and absolute zero"], ["charles", "Charles's law and absolute zero"], ["hydrate", "Formula of a hydrate"], ["mgo", "Empirical formula of magnesium oxide"], ["limiting", "Limiting reactant and percent yield"], ["butane", "Molar mass of butane"], ["rgas", "Determining the gas constant"], ["meltpt", "Melting point and mixed melting point (organic)"], ["kinetics", "Kinetics: fading of crystal violet"], ["fpd", "Molar mass by freezing-point depression"], ["galv", "Galvanic cells and the Nernst equation"], ["hess", "Hess's law: three heats of reaction"], ["eqk", "Equilibrium constant: iron(III) thiocyanate"], ["ksp", "Solubility product of calcium hydroxide"], ["lec", "Le Châtelier's principle"], ["iod", "The iodine clock: rate law and activation energy"], ["salt", "pH of salt solutions (hydrolysis)"], ["poly", "Titration curve of a polyprotic acid"], ["ant", "Antacid analysis (back-titration)"], ["elec", "Copper electroplating (Faraday's law)"], ["dyes", "Absorption spectra and a two-dye mixture"], ["vitc", "Vitamin C by iodine titration"], ["h2o2", "Hydrogen peroxide by permanganate titration"], ["hard", "Water hardness by EDTA titration"], ["bpe", "Boiling-point elevation and the van't Hoff factor"], ["dumas", "Molar mass of a volatile liquid (Dumas)"], ["gas", "Decomposition of hydrogen peroxide (gas collection)"], ["solub", "Solubility curve of KNO₃"], ["borax", "Thermodynamics of borax (ΔH°, ΔS°, ΔG°)"], ["graham", "Graham's law of effusion"], ["emis", "Emission spectra and flame tests"], ["imf", "Viscosity and surface tension"], ["calib", "Calibration of volumetric glassware"], ["grav", "Gravimetric chloride"], ["cond", "Electrical conductivity"], ["osm", "Osmotic pressure (osmosis)"], ["precip", "Solubility rules and net ionic equations"], ["qualan", "Qualitative analysis of anions"], ["qualcat", "Selective precipitation and analysis of cations"], ["complex", "Complex-ion formation"], ["carb", "Tests for carbohydrates"], ["protein", "Tests for amino acids and proteins"], ["aspirin", "Synthesis of aspirin"], ["soap", "Saponification: making soap"], ["orgprop", "Properties of organic compounds"], ["ester", "Esters: making banana oil"], ["rxn", "Classifying chemical reactions"], ["act", "The activity series of metals"], ["alum", "Synthesis of alum"], ["cucyc", "The copper cycle"], ["rust", "Corrosion of iron"], ["chrom", "Paper chromatography"], ["sep", "Separation of a mixture"], ["cons", "Conservation of mass"], ["pc", "Physical and chemical changes"], ["vin", "Acetic acid in vinegar"], ["ph", "Acids, bases and pH"], ["dil", "Dilution of a solution"], ["buffer", "Buffers"], ["rad", "Radioactivity and half-life"], ["enz", "Enzyme activity (catalase)"], ["dna", "Extraction of DNA"], ["benzh", "Reduction of benzophenone"], ["benzil", "Oxidation of benzoin to benzil"], ["recry", "Recrystallisation of benzoic acid"], ["tlc", "Thin-layer chromatography (analgesics)"], ["distil", "Distillation (simple and fractional)"], ["llext", "Liquid-liquid extraction (caffeine)"], ["abext", "Acid-base extraction"], ["bp", "Boiling point (unknown liquid)"], ["pol", "Polarimetry (specific rotation, ee)"]];
 let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || localStorage.getItem("cfImmExp"); } catch (e) {}
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
@@ -10098,6 +10138,80 @@ return {
     el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">Normal boiling points (760 mmHg): ${Object.keys(V.TABLE).map(k => V.NAME[k].toLowerCase() + " " + V.TABLE[k].toFixed(1) + " °C").join(", ")}.<br>Correction ≈ 0.00012 × (760 − P) × (273.15 + T), in °C.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${inp("aMean", "Mean observed boiling point (°C)")}${inp("aCorr", "Correction (°C)")}${inp("aBpc", "Boiling point corrected to 760 mmHg (°C)")}<span><label for="aId">The unknown is</label><br><select id="aId"><option value="">Choose…</option>${Object.keys(V.TABLE).map(k => `<option value="${k}">${V.NAME[k]}</option>`).join("")}</select></span>
     <span><label for="aLow">At a lower pressure a liquid boils</label><br><select id="aLow"><option value="">Choose…</option><option value="higher">at a higher temperature</option><option value="lower">at a lower temperature</option><option value="same">at the same temperature</option></select></span>
+    <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
+  frame() {},
+};
+};
+
+// ---------- Experiment 79: polarimetry (shared/vlpol.js, gated by tools/verify_vlpol.js; used unchanged here: this file is the bench,
+// not the science). A polarimeter, a 1 dm and a 2 dm tube and five liquids. The student fills, reads and records.
+EXPS.pol = function () {
+const CFG0 = { title: "Polarimetry", guide: "guided", steps: {}, extra: [] };
+let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_pol") || "{}")); } catch (e) {}
+const SEED = SEEDBASE + "|pol", S = vpoSetup(SEED), V = VPO;
+const LIQ = { water: ["Distilled water", "the blank"], sucrose: ["Sucrose solution", "10.0 g per 100 mL in water"], unk: ["Unknown sugar", "10.0 g per 100 mL in water"], pure: ["(+)-Carvone", "pure enantiomer, 10.0 g per 100 mL in ethanol"], mix: ["Carvone mixture", "both enantiomers, 10.0 g per 100 mL in ethanol"] };
+const KEYS = ["b", "s1", "s2", "u", "p", "m"], KN = { b: "Blank (water), 1 dm tube", s1: "Sucrose, 1 dm tube", s2: "Sucrose, 2 dm tube", u: "Unknown sugar, 1 dm tube", p: "(+)-Carvone, 1 dm tube", m: "Carvone mixture, 1 dm tube" };
+const st = { T: { 1: vpoTube(1), 2: vpoTube(2) }, n: 0, rec: Object.fromEntries(KEYS.map(k => [k, ""])), fault: {} };
+const STEPS0 = [
+  ["blank", "Fill the 1 dm tube with distilled water and read the polarimeter: this is the blank."],
+  ["sucrose", "Read the sucrose solution in the 1 dm tube and in the 2 dm tube. Rinse a tube with the new liquid before filling it."],
+  ["unk", "Read the unknown sugar solution in the 1 dm tube."],
+  ["carv", "Read the pure (+)-carvone solution and the carvone mixture in the 1 dm tube."],
+  ["calc", "Calculate the specific rotations, identify the sugar and find the enantiomeric excess of the mixture."]];
+// ---------- bench
+const pm = new THREE.Group(); pm.position.set(0, TOP, -.02); pm.name = "polarimeter"; scene.add(pm); box(.5, .05, .14, M.dark, 0, .025, 0, pm); box(.34, .07, .1, M.white, 0, .085, 0, pm); cyl(.03, .03, .08, M.dark, .21, .085, 0, pm, 18).rotation.z = Math.PI / 2; cyl(.035, .035, .06, M.steel, -.2, .085, 0, pm, 18).rotation.z = Math.PI / 2;
+const disp = display(.14, .045, pm, 0, .15, .03, -.3); disp.set("--.--", "°");
+const tubes = {}; [[1, -.2, .1], [2, .1, .2]].forEach(([n, x, len]) => { const g = new THREE.Group(); g.position.set(x, TOP + .02, .2); g.name = "tube" + n; scene.add(g); const b = cyl(.012, .012, len, M.glass, 0, 0, 0, g, 16); b.rotation.z = Math.PI / 2; b.castShadow = false; const q = cyl(.01, .01, len - .01, liqMat(0xe9eef2, .6), 0, 0, 0, g, 12); q.rotation.z = Math.PI / 2; g.userData.q = q; cyl(.014, .014, .012, M.dark, -len / 2, 0, 0, g, 14).rotation.z = Math.PI / 2; cyl(.014, .014, .012, M.dark, len / 2, 0, 0, g, 14).rotation.z = Math.PI / 2; tubes[n] = g; });
+const B = {}; Object.keys(LIQ).forEach((k, i) => { B[k] = bottle(-.44 + .22 * i, -.27, k, [[LIQ[k][0].split(" ")[0], 28, true], [(LIQ[k][0].split(" ").slice(1).join(" ") || "water").slice(0, 10), 24, true, "#0E2841"]], k === "water" ? M.white : k === "sucrose" || k === "unk" ? M.blueCap : M.amber, null, .12); });
+function place() { for (const n of [1, 2]) tubes[n].userData.q.visible = st.T[n].what !== null; }
+// ---------- actions
+function fill(k, n, rinse) { if (!PPE.on) return need(); const tb = st.T[n]; handTo(handR, wp(B[k], .12), { dur: .4, hold: .4, done: () => handTo(handR, wp(tubes[n], .08), { dur: .5, hold: .7, done: () => { vpoFill(S, tb, k, rinse); if (tb.carried) st.fault.carry = true;
+  log((rinse ? "Rinsed the " + n + " dm tube twice with small portions of " + LIQ[k][0].toLowerCase() + ", then filled it" : "Emptied the " + n + " dm tube and filled it straight away with " + LIQ[k][0].toLowerCase() + ", without rinsing") + ", closed it with no air bubble in the light path and wiped the end windows."); place(); } }) }); }
+function read(n) { if (!PPE.on) return need(); const tb = st.T[n]; if (tb.what === null) return toast("The " + n + " dm tube is empty.", "bad");
+  const key = tb.what === "water" ? (n === 1 ? "b" : null) : tb.what === "sucrose" ? "s" + n : n === 1 ? { unk: "u", pure: "p", mix: "m" }[tb.what] : null, v = vpoRead(S, tb, ++st.n), shown = (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  handTo(handR, wp(pm, .12), { dur: .5, hold: .6, done: () => { disp.set(shown, "°"); openReading({ title: "Read the polarimeter", note: "In the light path: " + LIQ[tb.what][0].toLowerCase() + " (" + LIQ[tb.what][1] + "), " + n + " dm tube. A minus sign means rotation to the left." + (key ? "" : " This combination is not in the data table; the reading goes to the lab log."), label: "Observed rotation (°), with its sign", example: "-3.54",
+    draw: c => drawDigital(c, shown, "°", "Digital polarimeter, sodium D line, 20 °C"), record: (x, raw) => { if (!/\.\d{2}$/.test(String(raw))) { $("#read-msg").textContent = "Record it to 2 decimal places."; return false; } log("Read the polarimeter: " + x.toFixed(2) + "° for " + LIQ[tb.what][0].toLowerCase() + ", " + n + " dm tube (student reading)."); if (!key) return;
+      st.rec[key] = x.toFixed(2); const r = st.rec; if (r.b !== "") mark("blank"); if (r.s1 !== "" && r.s2 !== "") mark("sucrose"); if (r.u !== "") mark("unk"); if (r.p !== "" && r.m !== "") mark("carv"); drawTable(); } }); } }); }
+// ---------- data and calculation
+function drawTable() { const el = $("#dtw"); if (!el) return; el.innerHTML = `<table class="dt" style="min-width:0"><thead><tr><th scope="col">In the light path</th><th scope="col">Observed rotation (°)</th></tr></thead><tbody>${KEYS.map(k => `<tr><th scope="row" style="text-align:left">${KN[k]}</th><td><input data-k="${k}" aria-label="${KN[k]}, observed rotation in degrees" value="${st.rec[k]}" inputmode="decimal" style="width:90px"></td></tr>`).join("")}</tbody></table>`;
+  el.querySelectorAll("input").forEach(i => i.onchange = e => { st.rec[e.target.dataset.k] = num(e.target.value); saved(); }); }
+const FIELD = [["a1", "Sucrose, 1 dm: rotation corrected for the blank (°)"], ["sr", "Specific rotation of sucrose"], ["ratio", "Corrected rotation in 2 dm ÷ in 1 dm"], ["sru", "Specific rotation of the unknown sugar"], ["ee", "Enantiomeric excess of the mixture (%)"], ["pct", "Major enantiomer in the mixture (%)"]];
+function check() { const ans = {}; FIELD.forEach(([k]) => { const s = $("#a_" + k).value.trim().replace("−", "-"); ans[k] = s === "" ? NaN : Number(num(s)); }); ans.id = $("#a_id").value; ans.major = $("#a_major").value;
+  const g = vpoGrade(st.rec, ans), out = [];
+  if (!g.own) out.push("• Complete the six readings in the data table first.");
+  else { FIELD.forEach(([k, lab]) => out.push(!isFinite(ans[k]) ? "• " + lab + ": not entered yet." : g.parts[k] ? "✅ " + lab + " follows from your own readings." : "❌ " + lab + " doesn't follow from your own readings. " + g.hint[k]));
+    out.push(!ans.id ? "• The unknown sugar: not chosen yet." : g.parts.id ? "✅ The sugar you named follows from your own specific rotation." : "❌ The unknown sugar: " + g.hint.id);
+    out.push(!ans.major ? "• Enantiomer in excess: not chosen yet." : g.parts.major ? "✅ The enantiomer in excess follows from your own readings." : "❌ Enantiomer in excess: " + g.hint.major); }
+  if (g.ok) { out.push("Your unknown sugar was " + V.NAME[S.sugar].toLowerCase() + " (tabulated specific rotation " + (V.SR[S.sugar] > 0 ? "+" : "−") + Math.abs(V.SR[S.sugar]).toFixed(1) + "). The carvone mixture was made with an enantiomeric excess of " + S.ee + " % of the (" + (S.sign > 0 ? "+" : "−") + ") enantiomer, that is " + (100 + S.ee) / 2 + " % of it and " + (100 - S.ee) / 2 + " % of its mirror image.");
+    out.push("Doubling the path length doubled the rotation: the observed angle depends on how many molecules the light passes, which is why it is divided by length and concentration to give a property of the compound itself.");
+    out.push("This polarimeter reads " + (S.off > 0 ? "+" : "−") + Math.abs(S.off).toFixed(2) + "° with nothing optically active in it. That is why the blank is read and subtracted.");
+    if (st.fault.carry) out.push("At least once a tube was filled without rinsing. About 3 % of the liquid that was in it before stayed behind, diluting the new solution and adding its own rotation.");
+    out.push("The specific rotations are tabulated values (20 °C, sodium D line); the carvone value is the one tabulated for the pure liquid, taken here for its ethanol solution. The zero offset, the 0.01° of reading noise and the 3 % carry-over are the model's own. Changes with temperature, wavelength and concentration are left out."); mark("calc"); }
+  $("#calc-msg").innerHTML = out.join("<br>"); }
+place();
+const I = t => ["Information", () => info(t)];
+const A = { polarimeter: () => [["Put the 1 dm tube in and read", () => read(1)], ["Put the 2 dm tube in and read", () => read(2)], I("A digital polarimeter: plane-polarised sodium light passes through the tube, and the instrument shows the angle by which its plane has been turned. Plus is to the right (clockwise, seen looking toward the lamp), minus to the left.")],
+  tube1: () => [I("A polarimeter tube 1.00 dm (10.0 cm) long with glass end windows.")], tube2: () => [I("A polarimeter tube 2.00 dm (20.0 cm) long with glass end windows.")] };
+Object.keys(LIQ).forEach(k => A[k] = () => [["Rinse the 1 dm tube with it and fill it", () => fill(k, 1, true)], ["Fill the 1 dm tube without rinsing", () => fill(k, 1, false)], ["Rinse the 2 dm tube with it and fill it", () => fill(k, 2, true)], I(LIQ[k][0] + ": " + LIQ[k][1] + "." + (k === "pure" || k === "mix" ? " Flammable solvent." : ""))]);
+const PICK = { polarimeter: pm, tube1: tubes[1], tube2: tubes[2] }; Object.keys(LIQ).forEach(k => PICK[k] = B[k]);
+const NAMES = { polarimeter: "Polarimeter", tube1: "Tube, 1 dm", tube2: "Tube, 2 dm" }; Object.keys(LIQ).forEach(k => NAMES[k] = LIQ[k][0]);
+return {
+  CFG, CFG0, STEPS0, st, lab: { S, st },
+  FOCI: { bench: { p: [0, 1.6, 1.1], t: [0, 1.06, -.04] }, polarimeter: { p: [0, 1.3, .6], t: [0, 1.08, -.02] } },
+  ACTIONS: A, NAMES, PICK,
+  NEXT: { blank: "water", sucrose: "sucrose", unk: "unk", carv: "pure" },
+  ORDER: ["water", "sucrose", "unk", "pure", "mix", "tube1", "tube2", "polarimeter"],
+  WORDS: Object.fromEntries(Object.keys(NAMES).map(k => [k, NAMES[k].toLowerCase() + (k === "polarimeter" ? " read rotation angle" : " fill rinse")])),
+  SEARCH_HINT: "water, sucrose, unknown, carvone, tube, polarimeter",
+  sub(k) { const n = k === "tube1" ? 1 : k === "tube2" ? 2 : 0; return n ? (st.T[n].what ? LIQ[st.T[n].what][0] + "." : "Empty.") : ""; },
+  FIELDS: [],
+  inv() { return { chem: Object.keys(LIQ).map(k => [k, k === "water" ? "#e5e7eb" : k === "sucrose" || k === "unk" ? "#2563eb" : "#d4a017", LIQ[k][0], k === "water" ? "blank" : "10.0 g/100 mL"]), equip: [["polarimeter", "#39424a", "Polarimeter", "sodium D"], ["tube1", "#cfe3f2", "Tube", "1 dm"], ["tube2", "#cfe3f2", "Tube", "2 dm"]],
+    safety: "Goggles and gloves are required. The carvone solutions are in ethanol, which is flammable: no flames. Polarimeter tubes are glass with fragile end windows: hold them over the bench and never force the caps. Wipe up spills at once; sugar solutions leave sticky windows that spoil readings." }; },
+  renderData(el) { el.innerHTML = `<p style="margin:0 0 8px;font-size:13.5px">Read the polarimeter and record each angle yourself, with its sign. <span class="tag">Simulated</span></p><div id="dtw" style="overflow:auto"></div>`; drawTable(); },
+  renderCalc(el) { el.innerHTML = `<p style="margin:0 0 6px;font-size:13.5px">[α] = α ÷ (l × c), with l in dm and c in g/mL; every solution holds 10.0 g per 100 mL. Tabulated specific rotations: ${Object.keys(V.NAME).map(k => V.NAME[k].toLowerCase() + " " + (V.SR[k] > 0 ? "+" : "−") + Math.abs(V.SR[k]).toFixed(1)).join(", ")}.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">${FIELD.map(([k, lab]) => `<span><label for="a_${k}">${lab}</label><br><input id="a_${k}" inputmode="decimal" style="width:100px"></span>`).join("")}
+    <span><label for="a_id">The unknown sugar is</label><br><select id="a_id"><option value="">Choose…</option>${Object.keys(V.NAME).map(k => `<option value="${k}">${V.NAME[k]}</option>`).join("")}</select></span>
+    <span><label for="a_major">The enantiomer in excess is</label><br><select id="a_major"><option value="">Choose…</option><option value="plus">(+)-carvone</option><option value="minus">(−)-carvone</option></select></span>
     <button class="btn pri" id="check">Check my results</button></div><div id="calc-msg" style="margin-top:8px"></div>`; $("#check").onclick = check; },
   frame() {},
 };
