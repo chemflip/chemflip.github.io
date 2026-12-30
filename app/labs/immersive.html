@@ -13402,6 +13402,26 @@ return {
 }; }
 Object.keys(SPECCF).forEach(k => { EXPS[k] = makeSpec(k); });
 
+// ------------------------------------------------------------ assigned labs (Dr. Mo 2026-12-29): what the server needs to work the grade out itself
+// Every call of a model's set-up and grading function is noted (name and arguments, nothing else). When the lab was opened from an assignment
+// (?asg=1) the student sends the calls of their LAST check to SciFlip, and the server runs the same functions again with its own seed.
+// The page never sends a score, and a score is never taken from the page.
+const REC = { setups: [], cur: null, last: null, checks: 0 };
+function __REC(name, fn) { if (typeof fn !== "function" || fn.__rec) return fn; const isG = /Grade/.test(name);
+  const w = function () { const r = fn.apply(this, arguments); try { const args = JSON.parse(JSON.stringify(Array.from(arguments))); if (isG) { if (REC.cur && REC.cur.length < 60) REC.cur.push({ fn: name, args }); } else if (REC.setups.length < 40) REC.setups.push({ fn: name, args, out: JSON.stringify(r) }); } catch (e) {} return r; };
+  w.__rec = 1; return w; }
+for (const k of Object.keys(window)) { try { if (/^v[a-zA-Z0-9]*(Grade|Setup|Sample)/.test(k) && typeof window[k] === "function") window[k] = __REC(k, window[k]); } catch (e) {} }
+document.addEventListener("click", e => { if (e.target && e.target.id === "check") { REC.cur = []; REC.last = REC.cur; REC.checks++;
+  if (ASG) setTimeout(() => { try { if (REC.last && REC.last.length) parent.postMessage({ type: "sf-ilab-check", exp: EXP, payload: recPayload() }, location.origin); } catch (x) {} }, 80); } }, true);   // the app keeps the last check, so an attempt that runs out of time is graded on it
+function recPayload() { const ref = a => { const j = JSON.stringify(a); const i = a && typeof a === "object" ? REC.setups.findIndex(s => s.out === j) : -1; return i >= 0 ? { $setup: i } : a; };
+  const body = { v: 1, exp: EXP, setups: REC.setups.map(s => ({ fn: s.fn, args: s.args })), calls: (REC.last || []).map(c => ({ fn: c.fn, args: c.args.map(ref) })), checks: REC.checks, steps: [...done] };
+  return JSON.parse(JSON.stringify(body).split(JSON.stringify(SEEDBASE).slice(1, -1)).join("\u00a7SEED\u00a7")); }
+const ASG = new URLSearchParams(location.search).get("asg") === "1";
+if (ASG) { const b = document.createElement("button"); b.className = "btn sm pri"; b.id = "asg-submit"; b.textContent = "Submit for grading"; $("#tg-tall").before(b); let sure = 0, sent = false;
+  b.onclick = () => { if (sent) return; if (!REC.last || !REC.last.length) { toast("Press Check my results in the Calculations tab first. What you submit is your last check.", "bad"); return; }
+    if (!sure) { sure = 1; b.textContent = "Submit now (this ends the attempt)"; toast("Your last check is what will be graded. Press again to submit."); setTimeout(() => { if (!sent) { sure = 0; b.textContent = "Submit for grading"; } }, 8000); return; }
+    sent = true; b.disabled = true; b.textContent = "Submitting…"; parent.postMessage({ type: "sf-ilab-submit", exp: EXP, payload: recPayload() }, location.origin); };
+  window.addEventListener("message", e => { if (e.origin !== location.origin || !e.data || e.data.type !== "sf-ilab-result") return; if (e.data.ok) { b.textContent = "Submitted"; toast(e.data.text || "Submitted."); } else { sent = false; sure = 0; b.disabled = false; b.textContent = "Submit for grading"; toast(e.data.text || "It could not be submitted. Try again.", "bad"); } }); }
 const X = EXPS[EXP]();
 CFG = X.CFG;
 STEPS0 = [["ppe", "Put on goggles and gloves (safety station)."]].concat(X.STEPS0);
