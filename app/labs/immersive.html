@@ -408,8 +408,16 @@ function vkArrhenius(seed, tempList, opts) {
   return { runs, points: got, Ea: fit ? -fit.slope * 8.314462618 : null, r2: fit ? fit.r2 : null, fit };
 }
 
+/** The reported k_obs against the value the run was generated from (assigned labs: SciFlip's server runs this again).
+ *  how "run": the run still on the bench (its bath sits a little off the dial); "saved": the last saved run's dial settings. */
+function vkGrade(how, seed, temp, oh, trial, v) {
+  const t = how === "run" ? vkRun(seed + "|oh" + oh + "|T" + temp, { tempC: temp, ohM: oh, trial }).truth.kobs : vkRate(temp, oh).kobs;
+  if (!(typeof v === "number" && isFinite(v) && v > 0)) return { ok: false, parts: {}, need: ["k"], off: null, truth: t };
+  const off = Math.abs(v - t) / t; return { ok: off <= 0.10, parts: { k: off <= 0.10 }, need: [], off, truth: t };
+}
+
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { VK, vkRate, vkRun, vkFit, vkFromRun, vkOrder, vkArrhenius };
+  module.exports = { VK, vkRate, vkRun, vkFit, vkFromRun, vkOrder, vkArrhenius, vkGrade };
 
 /* ========== Freezing-point depression on the virtual bench (Part 151 / 173; registry gen-39, gen-40) ==========
    Molar mass of an unknown non-electrolyte from the freezing point of its solution in water.
@@ -842,7 +850,50 @@ if (typeof module !== "undefined" && module.exports)
   function vzEndpoints(pts, gap) { const sl = []; for (let i = 1; i < pts.length; i++) { const dv = pts[i][0] - pts[i - 1][0]; if (dv > 1e-9) sl.push({ v: (pts[i][0] + pts[i - 1][0]) / 2, s: (pts[i][1] - pts[i - 1][1]) / dv, w: dv }); }
     if (!sl.length) return []; const first = sl.reduce((p, q) => q.s > p.s ? q : p), rest = sl.filter(q => Math.abs(q.v - first.v) >= (gap || 5)); if (!rest.length) return [first];
     const second = rest.reduce((p, q) => q.s > p.s ? q : p); return [first, second].sort((p, q) => p.v - q.v); }
-  const API = { VZ_SYS, VZ_SUB, VZ_KW: KW, vzNew, vzAdd, vzMix, vzSol, vzPH, vzMeter, vzKa, vzKb, vzClass, vzBuffer, vzInterp, vzEndpoints };
+  /* ---- Set-up and grading of the three pH-meter labs (salt hydrolysis "salt", household pH "ph", buffers "buffer") and of the
+     polyprotic titration ("poly"). They are here, not in the bench files, so that an ASSIGNED lab can be graded again by SciFlip's
+     server with the same code (cf/ilab.ts). Each grade returns { ok, parts: { name: true|false }, need: [names not entered yet] }.
+     Everything is graded from the student's own record; nothing here is a stored answer except the two concept choices. */
+  const LAB_C = 0.100, LAB_V = 0.020;
+  function vzLabSetup(seed, mode, unknowns) { const rs = E.vlRng(mode + "|" + seed), UNK = String(unknowns || "").split(",").map(x => x.trim()).filter(x => VZ_SUB[x]), unk = UNK[Math.floor(rs() * UNK.length)] || "NaAc";
+    return { mode, unk, offset: E.vlRound((rs() < .5 ? -1 : 1) * (0.2 + 0.2 * rs()), 2), slope: E.vlRound(0.93 + 0.04 * rs(), 3) }; }
+  // [key, substance, mol/L] for salt and ph; [key, null, { a: acetic acid, b: sodium acetate } or null] for buffer
+  function vzLabList(mode, unk) { return mode === "buffer" ? [["wA", null, null], ["wB", null, null], ["b1A", null, { a: .100, b: .100 }], ["b1B", null, { a: .100, b: .100 }], ["b2A", null, { a: .0100, b: .0100 }], ["b2B", null, { a: .0100, b: .0100 }], ["b3", null, { a: .0500, b: .100 }]]
+    : mode === "ph" ? [["water", null, 0], ["lemon", "H3Cit", 0.30], ["vinegar", "HAc", 0.83], ["soda", "H2CO3", 0.050], ["bsoda", "NaHCO3", 0.10], ["ammonia", "NH3", 0.50], ["unk", unk, 0.0010]]
+    : [["water", null, 0], ["NaCl", "NaCl", LAB_C], ["NH4Cl", "NH4Cl", LAB_C], ["NaAc", "NaAc", LAB_C], ["Na2CO3", "Na2CO3", LAB_C], ["NaHCO3", "NaHCO3", LAB_C], ["unk", unk, LAB_C]]; }
+  function vzLabFresh(mode, unk, k) { const l = vzLabList(mode, unk).find(q => q[0] === k); if (!l) return Object.assign(vzNew(), { V: LAB_V });
+    if (mode === "buffer") return l[2] ? vzAdd(vzAdd(vzNew(), "HAc", l[2].a * LAB_V, LAB_V), "NaAc", l[2].b * LAB_V, 0) : Object.assign(vzNew(), { V: LAB_V });
+    return l[1] ? vzSol(l[1], l[2] || LAB_C, LAB_V) : Object.assign(vzNew(), { V: LAB_V }); }
+  const gNum = x => x === "" || x == null ? NaN : Number(x), gFin = x => typeof x === "number" && isFinite(x);
+  const gDone = (parts, need) => ({ ok: !need.length && Object.values(parts).every(x => x === true), parts, need });
+  function gClasses(S, rec, parts) { const R = rec || {}, ph = R.ph || {}, cls = R.cls || {};
+    vzLabList(S.mode, S.unk).forEach(l => { const k = l[0]; parts["c_" + k] = !!cls[k] && ph[k] !== "" && ph[k] != null && cls[k] === vzClass(vzPH(vzLabFresh(S.mode, S.unk, k))); }); }
+  function vzGradeSalt(S, rec, ans) { const parts = {}, need = [], own = {}, A = ans || {}, ph = (rec || {}).ph || {}; gClasses(S, rec, parts);
+    [["ka", "NH4Cl", vzKa], ["kb", "NaAc", vzKb]].forEach(([n, k, fn]) => { const p = gNum(ph[k]); if (!isFinite(p) || !gFin(A[n])) { need.push(n); return; } const o = own[n] = fn(p, LAB_C); parts[n] = o > 0 && Math.abs(A[n] - o) / o <= 0.06; });
+    if (!A.id) need.push("id"); else parts.id = A.id === S.unk;
+    return Object.assign(gDone(parts, need), { own }); }
+  function vzGradeHouse(S, rec, ans) { const parts = {}, need = [], own = {}, A = ans || {}, ph = (rec || {}).ph || {}; gClasses(S, rec, parts);
+    [["h", "vinegar", p => Math.pow(10, -p)], ["oh", "ammonia", p => Math.pow(10, p - 14)]].forEach(([n, k, fn]) => { const p = gNum(ph[k]); if (!isFinite(p) || !gFin(A[n])) { need.push(n); return; } const o = own[n] = fn(p); parts[n] = Math.abs(A[n] - o) / o <= 0.06; });
+    const pl = gNum(ph.lemon), pv = gNum(ph.vinegar); if (!isFinite(pl) || !isFinite(pv) || !gFin(A.r)) need.push("r"); else { const o = own.r = Math.pow(10, pv - pl); parts.r = Math.abs(A.r - o) / o <= 0.08; }
+    return Object.assign(gDone(parts, need), { own }); }
+  function vzGradeBuf(rec, ans) { const parts = {}, need = [], A = ans || {}, ph = (rec || {}).ph || {}, ph2 = (rec || {}).ph2 || {}, p1 = gNum(ph.b1A);
+    if (!isFinite(p1) || !gFin(A.pk)) need.push("pk"); else parts.pk = Math.abs(A.pk - p1) <= 0.03;
+    if (!gFin(A.pk) || !gFin(A.pred)) need.push("pred"); else parts.pred = Math.abs(A.pred - (A.pk + Math.log10(2))) <= 0.03;
+    [["dw", "wA"], ["db", "b1A"]].forEach(([n, k]) => { const a = gNum(ph[k]), b = gNum(ph2[k]); if (!isFinite(a) || !isFinite(b) || !gFin(A[n])) { need.push(n); return; } parts[n] = Math.abs(Math.abs(A[n]) - Math.abs(a - b)) <= 0.03; });
+    if (!A.cap) need.push("cap"); else parts.cap = A.cap === "b1";
+    return gDone(parts, need); }
+  function vzPolySetup(seed) { const rp = E.vlRng("poly|" + seed); return { c: E.vlRound(0.060 + 0.030 * rp(), 4), naoh: 0.1000, aliq: E.vlRound(25 * (1 + (rp() - .5) * 0.0024), 3) }; }
+  function vzGradePoly(S, pts, ans) { const A = ans || {}, P = (Array.isArray(pts) ? pts : []).filter(p => Array.isArray(p) && gFin(p[0]) && gFin(p[1])), ep = vzEndpoints(P, 5).filter(e => e.s > 0.8);
+    if (ep.length < 2) return { ok: false, parts: {}, need: ["v1", "v2", "c", "p1", "p2"], curve: false };
+    const parts = {}, need = [], tol = e => Math.max(0.15, e.w), own = { v1: ep[0].v, v2: ep[1].v, w1: ep[0].w, w2: ep[1].w };
+    if (!gFin(A.v1)) need.push("v1"); else parts.v1 = Math.abs(A.v1 - own.v1) <= tol(ep[0]);
+    if (!gFin(A.v2)) need.push("v2"); else parts.v2 = Math.abs(A.v2 - own.v2) <= tol(ep[1]);
+    own.c = gFin(A.v1) ? S.naoh * A.v1 / 25.00 : NaN; if (!gFin(A.c) || !isFinite(own.c)) need.push("c"); else parts.c = Math.abs(A.c - own.c) / own.c <= 0.02;
+    own.p1 = vzInterp(P, own.v1 / 2); own.p2 = vzInterp(P, (own.v1 + own.v2) / 2);
+    if (!gFin(A.p1)) need.push("p1"); else parts.p1 = Math.abs(A.p1 - own.p1) <= 0.1;
+    if (!gFin(A.p2)) need.push("p2"); else parts.p2 = Math.abs(A.p2 - own.p2) <= 0.1;
+    return Object.assign(gDone(parts, need), { own, curve: true }); }
+  const API = { VZ_SYS, VZ_SUB, VZ_KW: KW, vzNew, vzAdd, vzMix, vzSol, vzPH, vzMeter, vzKa, vzKb, vzClass, vzBuffer, vzInterp, vzEndpoints, vzLabSetup, vzLabList, vzLabFresh, vzGradeSalt, vzGradeHouse, vzGradeBuf, vzPolySetup, vzGradePoly };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else Object.assign(G, API);
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -6379,7 +6430,7 @@ return {
       const t = truth || (st.runs.length ? vkRate(st.runs[st.runs.length - 1].temp, st.runs[st.runs.length - 1].oh).kobs : null);
       if (!Number.isFinite(v) || v <= 0) { $("#ck").textContent = "Type your k_obs as a positive number, for example 5.8e-3."; return; }
       if (!t) { $("#ck").textContent = "Finish a run first."; return; }
-      const off = Math.abs(v - t) / t;
+      const lr = st.runs[st.runs.length - 1], g = st.runs.length ? vkGrade("saved", SEED, lr.temp, lr.oh, 0, v) : vkGrade("run", SEED, st.temp, st.oh, st.trial, v), off = g.off;   // the model grades it (the server runs the same call for an assigned lab)
       $("#ck").textContent = off <= 0.10 ? "Within 10 % of the value this run was generated from — that is a good fit."
         : off <= 0.25 ? "Within 25 %. Check whether your first or last readings are the ones pulling the line."
         : "That is more than 25 % away. Check that you took the natural log, and that your times are in seconds.";
@@ -7287,14 +7338,13 @@ const PH = MODE === true, BUF = MODE === "buf";
 const CFG0 = BUF ? { title: "Buffers", guide: "guided", unknowns: "", steps: {}, extra: [] } : PH ? { title: "Acids, Bases and pH", guide: "guided", unknowns: "HCl,NaCl,NaOH", steps: {}, extra: [] } : { title: "pH of Salt Solutions: Hydrolysis", guide: "guided", unknowns: "NH4Cl,NaAc,NaF,KNO3", steps: {}, extra: [] };
 let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem(BUF ? "cfImmCfg_buffer" : PH ? "cfImmCfg_ph" : "cfImmCfg_salt") || "{}")); } catch (e) {}
 const SEED = SEEDBASE + (BUF ? "|buffer" : PH ? "|ph" : "|salt"), rs = vlRng((BUF ? "buffer|" : PH ? "ph|" : "salt|") + SEED), C = 0.100, VB = 0.020, CARRY = 0.05 / 20;
-const UNK = String(CFG.unknowns).split(",").map(x => x.trim()).filter(x => VZ_SUB[x]), unk = UNK[Math.floor(rs() * UNK.length)] || "NaAc";
-const S = { unk, offset: vlRound((rs() < .5 ? -1 : 1) * (0.2 + 0.2 * rs()), 2), slope: vlRound(0.93 + 0.04 * rs(), 3) };
+const MKEY = BUF ? "buffer" : PH ? "ph" : "salt", S = vzLabSetup(SEED, MKEY, String(CFG.unknowns)), unk = S.unk, UNK = String(CFG.unknowns).split(",").map(x => x.trim()).filter(x => VZ_SUB[x]);   // the set-up and the grading live in the model, so the server can run them again for an assigned lab
 // household mode: [key, substance, label, mol/L]; the unknown is 0.0010 M of a strong acid, a salt or a strong base
 // buffers mode: [key, null, label, { a: mol/L acetic acid, b: mol/L sodium acetate }, reagent added to this beaker]
 const LIST = BUF ? [["wA", null, "Water A", null, "HCl"], ["wB", null, "Water B", null, "NaOH"], ["b1A", null, "Buffer 1 A", { a: .100, b: .100 }, "HCl"], ["b1B", null, "Buffer 1 B", { a: .100, b: .100 }, "NaOH"],
   ["b2A", null, "Buffer 2 A", { a: .0100, b: .0100 }, "HCl"], ["b2B", null, "Buffer 2 B", { a: .0100, b: .0100 }, "NaOH"], ["b3", null, "Buffer 3", { a: .0500, b: .100 }, null]] : PH ? [["water", null, "Distilled water"], ["lemon", "H3Cit", "Lemon juice", 0.30], ["vinegar", "HAc", "White vinegar", 0.83], ["soda", "H2CO3", "Soda water", 0.050], ["bsoda", "NaHCO3", "Baking soda solution", 0.10], ["ammonia", "NH3", "Ammonia cleaner", 0.50], ["unk", unk, "Unknown X", 0.0010]]
   : [["water", null, "Distilled water"], ["NaCl", "NaCl", "NaCl"], ["NH4Cl", "NH4Cl", "NH₄Cl"], ["NaAc", "NaAc", "NaCH₃COO"], ["Na2CO3", "Na2CO3", "Na₂CO₃"], ["NaHCO3", "NaHCO3", "NaHCO₃"], ["unk", unk, "Unknown X"]];
-const fresh = k => { const l = LIST.find(q => q[0] === k), sub = l[1]; if (BUF) return l[3] ? vzAdd(vzAdd(vzNew(), "HAc", l[3].a * VB, VB), "NaAc", l[3].b * VB, 0) : Object.assign(vzNew(), { V: VB }); return sub ? vzSol(sub, l[3] || C, VB) : Object.assign(vzNew(), { V: VB }); };
+const fresh = k => vzLabFresh(MKEY, unk, k);
 const CALB = { buf7: vzBuffer("H3PO4", 0.05, 0.05, 7), buf4: vzBuffer("HAc", 0.1, 0.05, 4) };
 const st = { cal7: false, cal4: false, at: null, wet: null, wetName: "", B: {}, n: 0, add: {}, rec: { ph: {}, cls: {}, ph2: {} } }; LIST.forEach(l => { st.B[l[0]] = fresh(l[0]); st.add[l[0]] = { HCl: 0, NaOH: 0 }; st.rec.ph2[l[0]] = ""; st.rec.ph[l[0]] = ""; st.rec.cls[l[0]] = ""; });
 const NAME = k => k === "buf7" ? "pH 7.00 buffer" : k === "buf4" ? "pH 4.00 buffer" : LIST.find(l => l[0] === k)[2] + (PH || BUF ? "" : k === "water" ? "" : k === "unk" ? " (0.100 M)" : " 0.100 M");
@@ -7355,39 +7405,41 @@ function drawTableBuf(tb) { const R = st.rec; tb.innerHTML = LIST.map(l => { con
   tb.querySelectorAll("input").forEach(i => i.onchange = e => { const d = e.target.dataset; if (d.p) { R.ph[d.p] = num(e.target.value); (st.recB || (st.recB = {}))[d.p] = R.ph[d.p]; } else R.ph2[d.q] = num(e.target.value); saved(); }); }
 function checkBuf() { const R = st.rec, out = []; let all = true; const nv = (o, k) => o[k] === "" || o[k] == null ? NaN : Number(o[k]), val = id => { const t = String($(id).value).trim(); return t === "" ? NaN : Number(num(t).replace(/[−–]/g, "-")); };
   const line = (ok, need, okText, badText) => { if (!ok) all = false; out.push((ok ? "✅ " : need ? "• " : "❌ ") + (ok ? okText : badText)); };
-  const p1 = nv(R.ph, "b1A"), pk = val("#ansPk"); if (!isFinite(p1)) line(false, true, "", "pKa: record the pH of buffer 1 A before anything is added first."); else if (!isFinite(pk)) line(false, true, "", "pKa: not entered yet."); else line(Math.abs(pk - p1) <= 0.03, false, "pKa follows from your own reading: with equal concentrations of acid and conjugate base, pH = pKa. The table value is 4.76.", "pKa: buffer 1 has equal concentrations of acetic acid and acetate, so log(1) = 0 and pKa equals the pH you read for it (" + p1.toFixed(2) + ").");
+  const P = vzGradeBuf(R, { pk: val("#ansPk"), pred: val("#ansB3"), dw: val("#ansDw"), db: val("#ansDb"), cap: $("#capsel").value }).parts;
+  const p1 = nv(R.ph, "b1A"), pk = val("#ansPk"); if (!isFinite(p1)) line(false, true, "", "pKa: record the pH of buffer 1 A before anything is added first."); else if (!isFinite(pk)) line(false, true, "", "pKa: not entered yet."); else line(P.pk === true, false, "pKa follows from your own reading: with equal concentrations of acid and conjugate base, pH = pKa. The table value is 4.76.", "pKa: buffer 1 has equal concentrations of acetic acid and acetate, so log(1) = 0 and pKa equals the pH you read for it (" + p1.toFixed(2) + ").");
   const pr = val("#ansB3"); if (!isFinite(pk)) line(false, true, "", "Predicted pH of buffer 3: enter pKa first."); else if (!isFinite(pr)) line(false, true, "", "Predicted pH of buffer 3: not entered yet."); else { const own = pk + Math.log10(2), m = nv(R.ph, "b3");
-    line(Math.abs(pr - own) <= 0.03, false, "The prediction follows from your pKa: " + pk.toFixed(2) + " + log(0.100 ÷ 0.0500)." + (isFinite(m) ? " You measured " + m.toFixed(2) + (Math.abs(m - pr) <= 0.05 ? ", which agrees." : ", which does not agree with it.") : ""), Math.abs(pr - (pk - Math.log10(2))) <= 0.03 ? "Predicted pH of buffer 3: the ratio is upside down. It is base over acid: 0.100 M acetate ÷ 0.0500 M acetic acid = 2." : "Predicted pH of buffer 3: pH = pKa + log([acetate] ÷ [acetic acid]) = your pKa + log(0.100 ÷ 0.0500)."); }
+    line(P.pred === true, false, "The prediction follows from your pKa: " + pk.toFixed(2) + " + log(0.100 ÷ 0.0500)." + (isFinite(m) ? " You measured " + m.toFixed(2) + (Math.abs(m - pr) <= 0.05 ? ", which agrees." : ", which does not agree with it.") : ""), Math.abs(pr - (pk - Math.log10(2))) <= 0.03 ? "Predicted pH of buffer 3: the ratio is upside down. It is base over acid: 0.100 M acetate ÷ 0.0500 M acetic acid = 2." : "Predicted pH of buffer 3: pH = pKa + log([acetate] ÷ [acetic acid]) = your pKa + log(0.100 ÷ 0.0500)."); }
   for (const [id, k, nm] of [["#ansDw", "wA", "water"], ["#ansDb", "b1A", "buffer 1"]]) { const a = nv(R.ph, k), b = nv(R.ph2, k), v = val(id); if (!isFinite(a) || !isFinite(b)) { line(false, true, "", "Change in pH of " + nm + " with HCl: record its pH before and after first."); continue; } if (!isFinite(v)) { line(false, true, "", "Change in pH of " + nm + " with HCl: not entered yet."); continue; }
-    const own = a - b; line(Math.abs(Math.abs(v) - Math.abs(own)) <= 0.03, false, "The change for " + nm + " follows from your two readings.", "Change in pH of " + nm + " with HCl: subtract the pH after from the pH before (" + a.toFixed(2) + " − " + b.toFixed(2) + ")."); }
-  const cap = $("#capsel").value; if (!cap) line(false, true, "", "Largest buffer capacity: not chosen yet."); else line(cap === "b1", false, "Buffer 1 has the largest capacity: it holds ten times as much acid and conjugate base as buffer 2, so the same added acid changes their ratio least.", cap === "b2" ? "Largest buffer capacity: buffer 2 has the same ratio as buffer 1 but one tenth of the amounts. Compare how far each moved." : "Largest buffer capacity: water has no weak acid or conjugate base to react with what is added. Compare how far each moved.");
+    const own = a - b; line(P[id === "#ansDw" ? "dw" : "db"] === true, false, "The change for " + nm + " follows from your two readings.", "Change in pH of " + nm + " with HCl: subtract the pH after from the pH before (" + a.toFixed(2) + " − " + b.toFixed(2) + ")."); }
+  const cap = $("#capsel").value; if (!cap) line(false, true, "", "Largest buffer capacity: not chosen yet."); else line(P.cap === true, false, "Buffer 1 has the largest capacity: it holds ten times as much acid and conjugate base as buffer 2, so the same added acid changes their ratio least.", cap === "b2" ? "Largest buffer capacity: buffer 2 has the same ratio as buffer 1 but one tenth of the amounts. Compare how far each moved." : "Largest buffer capacity: water has no weak acid or conjugate base to react with what is added. Compare how far each moved.");
   if (all) { mark("calc"); const d2 = nv(R.ph, "b2A") - nv(R.ph2, "b2A"); out.push("Buffer 1 and buffer 2 start at the same pH because the ratio of acetate to acetic acid is the same; they differ in how much acid or base they can absorb" + (isFinite(d2) ? " (your buffer 2 moved " + Math.abs(d2).toFixed(2) + " pH units with the same acid)." : ".") + " This model uses concentrations for activities, so the readings sit at pKa 4.76; a real 0.1 M acetate buffer reads a little lower."); }
   $("#calc-msg").innerHTML = out.join("<br>"); }
 function drawTable() { const tb = $("#dt tbody"); if (!tb) return; if (BUF) return drawTableBuf(tb); const R = st.rec;
   tb.innerHTML = LIST.map(l => `<tr><th scope="row" style="text-align:left;font-weight:400">${NAME(l[0])}</th><td><input data-p="${l[0]}" aria-label="pH of ${NAME(l[0])}" value="${R.ph[l[0]]}" inputmode="decimal"></td><td><select data-c="${l[0]}" aria-label="Class of ${NAME(l[0])}">${CLS.map(([v, t]) => `<option value="${v}"${R.cls[l[0]] === v ? " selected" : ""}>${t}</option>`).join("")}</select></td></tr>`).join("");
   tb.querySelectorAll("input,select").forEach(i => i.onchange = e => { const d = e.target.dataset; if (d.p) R.ph[d.p] = num(e.target.value); else R.cls[d.c] = e.target.value; saved(); }); }
 function sci(s) { if (String(s).trim() === "") return NaN; return Number(num(s).replace(/\s/g, "").replace(/[×x]10\^?/i, "e").replace(/[−–]/g, "-")); }
-function checkPH(R, nv, out) { let all = true; const rows = [["#ansH", "vinegar", p => Math.pow(10, -p), "[H₃O⁺] of the vinegar", "[H₃O⁺] = 10 to the power −pH."], ["#ansOH", "ammonia", p => Math.pow(10, p - 14), "[OH⁻] of the ammonia cleaner", "[OH⁻] = 1.0 × 10⁻¹⁴ ÷ [H₃O⁺], or 10 to the power −(14.00 − pH)."]];
+function checkPH(R, nv, out, P) { let all = true; const rows = [["#ansH", "vinegar", p => Math.pow(10, -p), "[H₃O⁺] of the vinegar", "[H₃O⁺] = 10 to the power −pH."], ["#ansOH", "ammonia", p => Math.pow(10, p - 14), "[OH⁻] of the ammonia cleaner", "[OH⁻] = 1.0 × 10⁻¹⁴ ÷ [H₃O⁺], or 10 to the power −(14.00 − pH)."]];
   for (const [id, k, fn, nm, how] of rows) { const a = sci($(id).value), p = nv(k);
     if (!isFinite(p)) { all = false; out.push("• " + nm + ": record the pH of the " + NAME(k).toLowerCase() + " first."); continue; } if (!isFinite(a)) { all = false; out.push("• " + nm + ": not entered yet."); continue; }
-    const own = fn(p), ok = Math.abs(a - own) / own <= 0.06; if (!ok) all = false;
+    const own = fn(p), ok = P[id === "#ansH" ? "h" : "oh"] === true; if (!ok) all = false;
     out.push(ok ? "✅ " + nm + " follows from your own pH." : "❌ " + nm + " doesn't follow from your own pH (about " + own.toExponential(2) + " M). " + (id === "#ansOH" && Math.abs(a - Math.pow(10, -p)) / Math.pow(10, -p) <= 0.06 ? "That is [H₃O⁺]. " : "") + how); }
   const pl = nv("lemon"), pv = nv("vinegar"), a = sci($("#ansR").value);
   if (!isFinite(pl) || !isFinite(pv)) { all = false; out.push("• Lemon juice compared with vinegar: record both pH values first."); }
   else if (!isFinite(a)) { all = false; out.push("• Lemon juice compared with vinegar: not entered yet."); }
-  else { const own = Math.pow(10, pv - pl), ok = Math.abs(a - own) / own <= 0.08; if (!ok) all = false;
+  else { const own = Math.pow(10, pv - pl), ok = P.r === true; if (!ok) all = false;
     out.push(ok ? "✅ The ratio follows from your own two pH values." : "❌ The ratio doesn't follow from your own pH values (about " + own.toPrecision(2) + "). " + (Math.abs(a - (pv - pl)) <= 0.03 ? "That is the difference in pH. Each pH unit is a factor of 10 in [H₃O⁺]: the ratio is 10 to the power of that difference." : Math.abs(a - 1 / own) / (1 / own) <= 0.08 ? "That is upside down: the lower pH has the larger [H₃O⁺]." : "Divide [H₃O⁺] of the lemon juice by [H₃O⁺] of the vinegar.")); }
   if (all) out.push("Unknown X was 0.0010 M " + VZ_SUB[S.unk].name + (S.unk === "HCl" ? ", a strong acid: completely ionised, so [H₃O⁺] = 0.0010 M and the pH is 3.00." : S.unk === "NaOH" ? ", a strong base: completely ionised, so [OH⁻] = 0.0010 M and the pH is 11.00." : ", a salt of a strong acid and a strong base: its solution is neutral.") + " Vinegar is hundreds of times more concentrated than that strong acid would be, yet no more acidic: acetic acid is a weak acid and only a small fraction of it is ionised.");
   return all; }
 function check() { if (BUF) return checkBuf(); const R = st.rec, out = []; let all = true; const nv = k => R.ph[k] === "" ? NaN : Number(R.ph[k]);
+  const P = (PH ? vzGradeHouse(S, R, { h: sci($("#ansH").value), oh: sci($("#ansOH").value), r: sci($("#ansR").value) }) : vzGradeSalt(S, R, { ka: sci($("#ansKa").value), kb: sci($("#ansKb").value), id: $("#idsel").value })).parts;
   const wrong = LIST.filter(l => R.cls[l[0]] && R.cls[l[0]] !== vzClass(vzPH(fresh(l[0])))), unset = LIST.filter(l => !R.cls[l[0]] || R.ph[l[0]] === ""), odd = LIST.filter(l => R.cls[l[0]] && isFinite(nv(l[0])) && vzClass(nv(l[0])) !== vzClass(vzPH(fresh(l[0]))));
   const nRight = LIST.length - wrong.length - LIST.filter(l => !R.cls[l[0]]).length; if (wrong.length || unset.length) all = false;
   out.push((wrong.length || unset.length ? "❌ " : "✅ ") + nRight + " of " + LIST.length + " solutions are classified correctly." + (unset.length ? " Still needs a pH or a class: " + unset.map(l => NAME(l[0])).join("; ") + "." : "") + (wrong.length ? " Think again about: " + wrong.map(l => NAME(l[0])).join("; ") + "." : ""));
   if (odd.length) out.push("Your own reading for " + odd.map(l => NAME(l[0])).join("; ") + " is not what a clean sample of that solution gives. Was the electrode rinsed before it went in? You can take a fresh sample and measure again.");
-  if (PH) { if (!checkPH(R, nv, out)) all = false; if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); return; }
+  if (PH) { if (!checkPH(R, nv, out, P)) all = false; if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); return; }
   for (const [id, k, fn, nm, acc] of [["#ansKa", "NH4Cl", vzKa, "Ka of NH₄⁺", Math.pow(10, -9.25)], ["#ansKb", "NaAc", vzKb, "Kb of CH₃COO⁻", 1e-14 / Math.pow(10, -4.756)]]) { const a = sci($(id).value), p = nv(k);
     if (!isFinite(p)) { all = false; out.push("• " + nm + ": record the pH of the " + NAME(k) + " first."); continue; } if (!isFinite(a)) { all = false; out.push("• " + nm + ": not entered yet."); continue; }
-    const own = fn(p, C), ok = own > 0 && Math.abs(a - own) / own <= 0.06; if (!ok) all = false;
+    const own = fn(p, C), ok = P[id === "#ansKa" ? "ka" : "kb"] === true; if (!ok) all = false;
     out.push((ok ? "✅ " : "❌ ") + nm + (ok ? " follows from your own pH. Compared with the table value " + acc.toExponential(2) + ", yours is off by " + (Math.abs(own - acc) / acc * 100).toFixed(0) + "% — graded separately." : " doesn't follow from your own pH" + (own > 0 ? " (about " + own.toExponential(2) + " from your reading)." : " (that reading is on the wrong side of 7 for this salt).")));
   }
   const id = $("#idsel").value; if (!id) { all = false; out.push("• Unknown X: not identified yet."); } else out.push(id === S.unk ? "✅ Unknown X is identified correctly." : "❌ Unknown X: that salt at 0.100 M would not give the pH you should be reading. Compare with the expected behaviour of each candidate."); if (id && id !== S.unk) all = false;
@@ -7437,7 +7489,7 @@ EXPS.salt = makeSalt(false); EXPS.ph = makeSalt(true); EXPS.buffer = makeSalt("b
 EXPS.poly = function () {
 const CFG0 = { title: "Titration Curve of a Polyprotic Acid", guide: "guided", steps: {}, extra: [] };
 let CFG = CFG0; try { CFG = Object.assign({}, CFG0, JSON.parse(localStorage.getItem("cfImmCfg_poly") || "{}")); } catch (e) {}
-const SEED = SEEDBASE + "|poly", rp = vlRng("poly|" + SEED), S = { c: vlRound(0.060 + 0.030 * rp(), 4), naoh: 0.1000, aliq: vlRound(25 * (1 + (rp() - .5) * 0.0024), 3) };
+const SEED = SEEDBASE + "|poly", S = vzPolySetup(SEED);   // set-up and grading live in the model (shared/vlacid.js), so the server can run them again for an assigned lab
 const st = { bur: null, flask: null, probe: false, v: 0, pts: [], n: 0 };
 const STEPS0 = [
   ["fill", "Rinse and fill the burette with the 0.1000 M NaOH."],
@@ -7482,14 +7534,14 @@ function drawData() { const tb = $("#dt tbody"); if (tb) tb.innerHTML = st.pts.m
   if (st.pts.length > 1) { g.strokeStyle = "#ffb547"; g.lineWidth = 2; g.beginPath(); st.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.lineWidth = 1; } g.fillStyle = "#ffd28a"; st.pts.forEach(p => { g.beginPath(); g.arc(X(p[0]), Y(p[1]), 2, 0, 7); g.fill(); }); }
 function check() { const out = [], v = id => { const s = $(id).value.trim(); return s === "" ? NaN : Number(num(s).replace(/[−–]/g, "-")); }, a = { v1: v("#ansV1"), v2: v("#ansV2"), c: v("#ansC"), p1: v("#ansP1"), p2: v("#ansP2") };
   const ep = vzEndpoints(st.pts, 5).filter(e => e.s > 0.8); if (ep.length < 2) { $("#calc-msg").textContent = "Your curve does not yet show two steep rises. Titrate through both end points and a few millilitres beyond the second."; return; }
-  const tol = e => Math.max(0.15, e.w), own = { v1: ep[0].v, v2: ep[1].v }; let all = true;
+  const P = vzGradePoly(S, st.pts, a).parts, own = { v1: ep[0].v, v2: ep[1].v }; let all = true;
   const row = (name, ok, good, bad) => { if (!ok) all = false; out.push((ok ? "✅ " : "❌ ") + name + (ok ? good : bad)); }, has = x => isFinite(x);
-  if (!has(a.v1)) { all = false; out.push("• First end point: not entered yet."); } else row("First end point", Math.abs(a.v1 - own.v1) <= tol(ep[0]), " matches the steepest part of your curve (your additions there were " + ep[0].w.toFixed(2) + " mL apart).", " is not where your curve rises fastest (about " + own.v1.toFixed(2) + " mL).");
-  if (!has(a.v2)) { all = false; out.push("• Second end point: not entered yet."); } else row("Second end point", Math.abs(a.v2 - own.v2) <= tol(ep[1]), " matches the steepest part of your curve. It is " + (own.v2 / own.v1).toFixed(2) + " times the first; exactly 2 is expected.", " is not where your curve rises fastest the second time (about " + own.v2.toFixed(2) + " mL).");
-  const cOwn = has(a.v1) ? S.naoh * a.v1 / 25.00 : NaN; if (!has(a.c)) { all = false; out.push("• Concentration: not entered yet."); } else if (!has(cOwn)) { all = false; out.push("• Concentration: enter the first end point too."); } else row("Concentration of H₃PO₄", Math.abs(a.c - cOwn) / cOwn <= 0.02, " follows from your first end point. Compared with the true " + S.c.toFixed(4) + " M, yours is off by " + (Math.abs(cOwn - S.c) / S.c * 100).toFixed(1) + "% — graded separately.", " doesn't follow from your first end point (about " + cOwn.toFixed(4) + " M).");
+  if (!has(a.v1)) { all = false; out.push("• First end point: not entered yet."); } else row("First end point", P.v1 === true, " matches the steepest part of your curve (your additions there were " + ep[0].w.toFixed(2) + " mL apart).", " is not where your curve rises fastest (about " + own.v1.toFixed(2) + " mL).");
+  if (!has(a.v2)) { all = false; out.push("• Second end point: not entered yet."); } else row("Second end point", P.v2 === true, " matches the steepest part of your curve. It is " + (own.v2 / own.v1).toFixed(2) + " times the first; exactly 2 is expected.", " is not where your curve rises fastest the second time (about " + own.v2.toFixed(2) + " mL).");
+  const cOwn = has(a.v1) ? S.naoh * a.v1 / 25.00 : NaN; if (!has(a.c)) { all = false; out.push("• Concentration: not entered yet."); } else if (!has(cOwn)) { all = false; out.push("• Concentration: enter the first end point too."); } else row("Concentration of H₃PO₄", P.c === true, " follows from your first end point. Compared with the true " + S.c.toFixed(4) + " M, yours is off by " + (Math.abs(cOwn - S.c) / S.c * 100).toFixed(1) + "% — graded separately.", " doesn't follow from your first end point (about " + cOwn.toFixed(4) + " M).");
   const p1 = vzInterp(st.pts, own.v1 / 2), p2 = vzInterp(st.pts, (own.v1 + own.v2) / 2);
-  if (!has(a.p1)) { all = false; out.push("• pKa₁: not entered yet."); } else row("pKa₁", Math.abs(a.p1 - p1) <= 0.1, " is the pH half-way to your first end point. The table value is 2.15; this shortcut reads high for phosphoric acid because its first ionisation is fairly strong, so the acid is far from half-neutralised by NaOH alone at that point.", " is not the pH half-way to your first end point (about " + p1.toFixed(2) + ").");
-  if (!has(a.p2)) { all = false; out.push("• pKa₂: not entered yet."); } else row("pKa₂", Math.abs(a.p2 - p2) <= 0.1, " is the pH half-way between your two end points. Compared with the table value 7.20, yours is off by " + Math.abs(p2 - 7.198).toFixed(2) + " — graded separately.", " is not the pH half-way between your two end points (about " + p2.toFixed(2) + ").");
+  if (!has(a.p1)) { all = false; out.push("• pKa₁: not entered yet."); } else row("pKa₁", P.p1 === true, " is the pH half-way to your first end point. The table value is 2.15; this shortcut reads high for phosphoric acid because its first ionisation is fairly strong, so the acid is far from half-neutralised by NaOH alone at that point.", " is not the pH half-way to your first end point (about " + p1.toFixed(2) + ").");
+  if (!has(a.p2)) { all = false; out.push("• pKa₂: not entered yet."); } else row("pKa₂", P.p2 === true, " is the pH half-way between your two end points. Compared with the table value 7.20, yours is off by " + Math.abs(p2 - 7.198).toFixed(2) + " — graded separately.", " is not the pH half-way between your two end points (about " + p2.toFixed(2) + ").");
   if (all) mark("calc"); $("#calc-msg").innerHTML = out.join("<br>"); }
 place();
 return {
