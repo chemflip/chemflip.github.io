@@ -39,9 +39,9 @@ select,input{background:#0f2b45;color:var(--txt);border:1px solid #2b5578;border
 #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(10,30,50,.88);border:1px solid #2b5578;padding:8px 14px;border-radius:999px;font-size:13.5px;z-index:5;max-width:92%;text-align:center}
 #sim{position:absolute;right:12px;top:12px;z-index:5}
 #cross{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:4;display:none}
-#steps{margin:0;padding:0 14px 0 34px}
+#steps{margin:0;padding:0 14px;padding-inline-start:34px}
 #steps li{margin:6px 0;color:#b7cbd9}#steps li.now{color:#fff;font-weight:600}#steps li.done{color:#7fd1a8;text-decoration:line-through;text-decoration-thickness:1px}
-.safety{margin:8px 14px;padding:8px 10px;border-left:3px solid #ffb547;background:#2a2412;border-radius:6px;font-size:13px}
+.safety{margin:8px 14px;padding:8px 10px;border-inline-start:3px solid #ffb547;background:#2a2412;border-radius:6px;font-size:13px}
 #bottom{grid-column:1/4;background:var(--panel);border-top:1px solid #1d3c5a;z-index:4;max-height:34vh;overflow:auto}
 @media (max-height:820px){#bottom{max-height:28vh}#top{padding:5px 10px;gap:8px}#top .pill{padding-block:2px}}
 @media (max-width:1400px){#prog{width:90px}#q{width:150px!important}}
@@ -52,7 +52,7 @@ select,input{background:#0f2b45;color:var(--txt);border:1px solid #2b5578;border
 #bottom .body{padding:10px 14px}
 table.dt{border-collapse:collapse;min-width:520px}table.dt th,table.dt td{border:1px solid #2b5578;padding:5px 8px;text-align:left}table.dt th{background:#123352;font-size:13px}
 table.dt input{width:110px}
-.tag{display:inline-block;font-size:11.5px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#3b2f63;color:#d8ccff;border:1px solid #6b5bb0}
+.tag{display:inline-block;font-size:11.5px;border-radius:6px;padding:1px 7px;margin-inline-start:6px;background:#3b2f63;color:#d8ccff;border:1px solid #6b5bb0}
 #read{position:absolute;inset:0;background:rgba(5,15,25,.8);display:none;align-items:center;justify-content:center;z-index:7}
 #read .box{background:#0f2b45;border:1px solid #2b5578;border-radius:14px;padding:14px;max-width:420px}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#123352;border:1px solid #2b5578;border-radius:10px;padding:8px 14px;z-index:8;display:none;max-width:90%}
@@ -189,7 +189,285 @@ body[data-panels=contrast] #bottom .tab[aria-selected=true],body[data-panels=con
     </div>
   </section>
 </div>
-<script>/* ----- SciFlip Virtual Laboratory: simulation engine (Part 151, Dr. Mo 2026-12-09/10) -----
+<script>/* ===== 6.0 Numbers in every language (Dr. Mo 2026-12-02, docs/SciFlip-Spec-Numeral-Localization.md).
+   One place decides how numbers look: numSys() gives the numeral system (latn 0-9, arabext Persian ۰-۹, arab Arabic ٠-٩; the two
+   Eastern systems are separate). Setting "Numbers": Automatic (Persian → ۰-۹, Arabic → ٠-٩, others 0-9), English, Persian or Arabic.
+   Instructors can pick a separate system for exams and exported documents ("doc"). Calendar: Gregorian (default), Persian
+   (Solar Hijri) or Islamic (Hijri); changing the language never changes the calendar or any stored date.
+   How it is applied (display only; stored values, calculations, grading, payments and ids never change):
+   - Every default date/number format (toLocaleDateString(), toLocaleString(), … with no explicit locale) uses numLocale(),
+     e.g. fa-IR-u-nu-arabext-ca-gregory, so dates, times, counts and money get the right digits and separators.
+   - Text on screen passes through numShape() in the same observer that translates the interface (i18n.js): digits, the
+     decimal point (٫), thousands separator (٬) and percent sign (٪). Chemistry is protected: anything glued to Latin letters
+     (H2O, C6H12O6, sp3, SN2, ids, emails, links), formula subscripts and superscripts (<sub>, <sup>, ₂, ¹⁴), coefficients in
+     front of a formula (2 H₂O) and in equations (2 Na + Cl₂ → …), inputs, code and anything marked class "nonum" or data-num="off".
+   - Canvas text (exam pages, lab graphs) when the canvas opts in with data-num, and Word exports through numDoc().
+   - Input: numAscii() turns ۰-۹, ٠-٩, ٫ and ٬ into 0-9, "." and ","; numeric fields convert as you type and every answer
+     checker reads all three systems, so 25.50, ۲۵٫۵۰ and ٢٥٫٥٠ are the same answer. ===== */
+const NUM = { mode: "auto", doc: "auto", cal: "gregory", ov: null };
+const NUM_DIG = { arabext: "۰۱۲۳۴۵۶۷۸۹", arab: "٠١٢٣٤٥٦٧٨٩" };
+const NUM_LOC = { en: "en-US", es: "es-ES", de: "de-DE", fr: "fr-FR", fa: "fa-IR", ar: "ar" };
+function numLang() { return (typeof I18N !== "undefined" && I18N.lang) || "en"; }
+function numSys(kind) {
+  const m = NUM.ov || (kind === "doc" && NUM.doc && NUM.doc !== "auto" ? NUM.doc : NUM.mode);
+  if (m === "latn" || m === "arabext" || m === "arab") return m;
+  const l = numLang(); return l === "fa" ? "arabext" : l === "ar" ? "arab" : "latn";
+}
+function numOn(kind) { return numSys(kind) !== "latn"; }
+function numLocale(kind) { return (NUM_LOC[numLang()] || "en-US") + "-u-nu-" + numSys(kind) + "-ca-" + (NUM.cal || "gregory"); }
+// Format a real number for display (keeps the value; only the look changes). opts: Intl.NumberFormat options.
+function fmtNum(x, opts, kind) { const v = Number(x); if (!Number.isFinite(v)) return String(x); try { return new Intl.NumberFormat(numLocale(kind), opts || { maximumFractionDigits: 6 }).format(v); } catch (e) { return String(v); } }
+function fmtPct(x, dec, kind) { return fmtNum(x / 100, { style: "percent", maximumFractionDigits: dec == null ? 0 : dec, minimumFractionDigits: dec || 0 }, kind); }
+// Any digits back to 0-9 (for reading what people type). Persian/Arabic decimal ٫ → ".", thousands ٬ → ",".
+function numAscii(s) { return String(s == null ? "" : s).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6F0)).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/٫/g, ".").replace(/٬/g, ",").replace(/٪/g, "%"); }
+const NUM_TOK = /[A-Za-z0-9_@#\\/.:,%+\-−'’⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉⁺⁻ⁿ]+/g;
+// Text for display in numeral system sys. Chemical notation and identifiers are left exactly as they are.
+function numShape(s, sys) {
+  sys = sys || numSys(); if (!s || sys === "latn" || !/[0-9]/.test(s)) return s;
+  const D = NUM_DIG[sys], eq = /[→⇌⟶⇄]/.test(s);
+  return s.replace(NUM_TOK, (tok, off) => {
+    if (!/[0-9]/.test(tok) || /[A-Za-z_@#\\]/.test(tok)) return tok;                       // formulas, ids, units glued on, links
+    if (off && /[A-Za-z)\]₀-₉]/.test(s[off - 1])) return tok;                                  // Fe2(SO4)3: part of a formula
+    const nx = /[,;:.]$/.test(tok) ? null : s.slice(off + tok.length).match(/^ ([^\s,;.]+)/);
+    if (nx && (/[₀-₉]/.test(nx[1]) || /^[A-Z][a-z]?[A-Z(]/.test(nx[1]) || (eq && /^[A-Z(]/.test(nx[1])))) return tok;   // coefficient of a formula
+    let t = tok.replace(/(\d),(?=\d{3}(?!\d))/g, "$1٬").replace(/(\d)\.(?=\d)/g, "$1٫").replace(/(\d)%/g, "$1٪").replace(/[0-9]/g, d => D[d]);
+    if (/^[−\-+]\D?[۰-۹٠-٩]/.test(t)) t = "⁦" + t + "⁩";                         // signed numbers keep their order in right-to-left text
+    return t;
+  });
+}
+function numSkip(el) {
+  for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+    const tg = e.tagName; if (tg === "SUB" || tg === "SUP" || tg === "INPUT" || tg === "TEXTAREA" || tg === "CODE" || tg === "PRE" || tg === "SCRIPT" || tg === "STYLE") return true;
+    if (e.isContentEditable || (e.classList && (e.classList.contains("nonum") || e.classList.contains("notr"))) || (e.dataset && e.dataset.num === "off")) return true;
+    if (e === document.body) break;
+  }
+  return false;
+}
+function numDoc(s) { return numShape(s, numSys("doc")); }   // Word, PDF and printed exams/syllabi/schedules use the documents setting
+async function numWithDoc(fn) { const was = NUM.ov; NUM.ov = numSys("doc"); try { return await fn(); } finally { NUM.ov = was; } }
+
+// default locale for dates and numbers (only when the caller didn't name one; explicit locales such as en-CA for ISO dates stay)
+(function () {
+  const noLoc = l => l === undefined || l === null || (Array.isArray(l) && !l.length);
+  const P = Date.prototype;
+  ["toLocaleDateString", "toLocaleTimeString", "toLocaleString"].forEach(f => { const o = P[f]; P[f] = function (loc, opt) { if (noLoc(loc)) { try { return o.call(this, numLocale(NUM.ov ? "doc" : "ui"), opt); } catch (e) {} } return o.call(this, loc, opt); }; });
+  const n = Number.prototype.toLocaleString; Number.prototype.toLocaleString = function (loc, opt) { if (noLoc(loc)) { try { return n.call(this, numLocale(NUM.ov ? "doc" : "ui"), opt); } catch (e) {} } return n.call(this, loc, opt); };
+  if (typeof CanvasRenderingContext2D !== "undefined") {
+    const C = CanvasRenderingContext2D.prototype, want = g => NUM.ov || (g.canvas && g.canvas.dataset && g.canvas.dataset.num && g.canvas.dataset.num !== "off" ? numSys(g.canvas.dataset.num) : null);
+    ["fillText", "strokeText"].forEach(f => { const o = C[f]; C[f] = function (t, ...a) { const s = want(this); return o.call(this, s ? numShape(String(t), s) : t, ...a); }; });
+    const mt = C.measureText; C.measureText = function (t) { const s = want(this); return mt.call(this, s ? numShape(String(t), s) : t); };
+  }
+})();
+
+// numeric fields: Persian or Arabic digits typed (or pasted) into a number field become 0-9 at once
+function numField(t) { if (!t || t.tagName !== "INPUT" || t.type === "password") return false; const im = (t.getAttribute("inputmode") || "").toLowerCase();
+  return t.type === "number" || im === "numeric" || im === "decimal" || t.getAttribute("autocomplete") === "one-time-code" || t.classList.contains("code") || t.dataset.num === "in"; }
+if (typeof document !== "undefined") {
+  document.addEventListener("beforeinput", e => { const t = e.target; if (!numField(t) || !e.data || !/[۰-۹٠-٩٫٬]/.test(e.data)) return;
+    e.preventDefault(); const v = numAscii(e.data);
+    try { if (typeof t.setRangeText === "function" && t.type !== "number") { t.setRangeText(v, t.selectionStart, t.selectionEnd, "end"); } else t.value = (t.value || "") + v; } catch (x) { t.value = (t.value || "") + v; }
+    t.dispatchEvent(new Event("input", { bubbles: true })); }, true);
+  document.addEventListener("input", e => { const t = e.target; if (numField(t) && t.type !== "number" && /[۰-۹٠-٩٫٬]/.test(t.value)) { const p = t.selectionStart; t.value = numAscii(t.value); try { t.setSelectionRange(p, p); } catch (x) {} } }, true);
+}
+
+// settings (kept on the device and in the account: S.num, S.numDoc, S.cal)
+function numLoad() { if (typeof S === "undefined" || !S) return; NUM.mode = S.num || "auto"; NUM.doc = S.numDoc || "auto"; NUM.cal = S.cal || "gregory"; }
+function numSet(k, v) {
+  if (typeof S !== "undefined" && S) { S[k] = v; if (typeof save === "function") save(); } numLoad();
+  if (typeof i18nObserve === "function") { i18nObserve(); if (document.body) i18nWalk(document.body); }
+  if (typeof render === "function") try { render(); } catch (e) {}
+}
+const NUM_CHOICES = [["auto", "Automatic (based on the language)"], ["latn", "English numerals (0123456789)"], ["arabext", "Persian numerals (۰۱۲۳۴۵۶۷۸۹)"], ["arab", "Arabic numerals (٠١٢٣٤٥٦٧٨٩)"]];
+const CAL_CHOICES = [["gregory", "Gregorian"], ["persian", "Persian (Solar Hijri)"], ["islamic-umalqura", "Islamic (Hijri)"]];
+// Settings card: numbers, numbers in exams and documents (instructors), calendar
+function numSettingsCard() {
+  const sel = (id, lab, key, list, cur) => { const s = h("select", { class: "field", id, onchange: e => numSet(key, e.target.value) }, list.map(([v, t]) => h("option", { value: v, selected: v === cur ? "" : null }, t)));
+    return h("div", { style: "flex:1 1 220px" }, h("label", { class: "f", for: id }, lab), s); };
+  const teach = typeof isTeacher === "function" && isTeacher();
+  const ex = h("span", { class: "nonum-demo", id: "num-demo" }, "125 · 1,250 · 3.75 · 85% · " + new Date(2027, 0, 15).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }));
+  return h("div", { class: "card", id: "num-card" }, h("b", {}, "🔢 Numbers and calendar"),
+    h("div", { class: "muted", style: "font-size:13px" }, "How numbers and dates look. Answers, grades, prices and saved dates stay exactly the same. You can type numbers in any of these digit systems."),
+    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, sel("num-mode", "Numbers", "num", NUM_CHOICES, NUM.mode),
+      teach ? sel("num-doc", "Numbers in exams, syllabi, schedules and exported documents", "numDoc", NUM_CHOICES, NUM.doc) : null,
+      sel("num-cal", "Calendar", "cal", CAL_CHOICES, NUM.cal)),
+    h("div", { class: "muted", style: "font-size:13px;margin-top:6px" }, "Example: ", ex));
+}
+
+/* ----- 6.0 Part 92 Scientific notation direction (Dr. Mo 2026-12-04, docs/SciFlip-Spec-RTL-Scientific-Notation.md) -----
+   Permanent rule: scientific notation stays directionally isolated from the surrounding language. In Persian and Arabic the page is
+   right-to-left, but chemical formulas, ionic charges, equations, math, units and scientific notation are always laid out left to
+   right, as one unit: "SO₄²⁻" never becomes "²⁻SO₄".
+   How: after each render (and whenever new content appears) every run of scientific text — Latin letters, digits in any of the three
+   digit systems, sub- and superscripts, charges, Greek letters, operators, arrows, brackets — together with the <sub>/<sup> elements
+   inside it is wrapped in one <bdi dir="ltr" class="sci">. Menus (<option>) can't hold elements, so their runs get the Unicode
+   isolate marks LRI … PDI instead. The underlying text and stored data never change. Structures (SVG) are always left to right. */
+const SCI_CH = "A-Za-z0-9\u06F0-\u06F9\u0660-\u0669\u2080-\u209C\u2070-\u207F\u00B2\u00B3\u00B9\u0391-\u03A9\u03B1-\u03C9\u00B0\u2032\u2033\u212B";
+const SCI_MID = SCI_CH + "()\\[\\]{}.,\u066B\u066C:;+\\-\u2212\u2013\u00D7\u00B7\u22C5\u00F7=\u2248\u2260\u2264\u2265<>\u2192\u2190\u2194\u21CC\u21C4\u27F6\u21C0\u21BD\u21CB\u21C6\u2195/^%*'|\u00B1 \u00A0\u2009\u202F";
+const SCI_RUN = new RegExp("[" + SCI_MID.replace(/ \u00A0\u2009\u202F$/, "") + "][" + SCI_MID + "]*", "g");   // a run may start with an operator or arrow (" → 2H₂O")
+// a run worth isolating holds scientific notation: sub/superscripts or charges, Greek, arrows, ×, =, ^, a letter next to a digit
+// (formulas, units like mol⁻¹, 3H₂), or a stereodescriptor; plain words are left to the normal bidirectional order
+const SCI_MARK = /[\u2080-\u209C\u2070-\u207F\u00B2\u00B3\u00B9\u0391-\u03A9\u03B1-\u03C9\u2192\u21CC\u27F6\u2194\u21C4\u00D7=^\u2212]|[A-Za-z][0-9\u06F0-\u06F9\u0660-\u0669]|[0-9\u06F0-\u06F9\u0660-\u0669][A-Za-z]|\([RSEZ]\)|[A-Z][a-z]?[+\-]$/;
+const SCI_SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SVG", "svg", "CANVAS", "CODE", "PRE", "BDI", "MATH", "TITLE", "NOSCRIPT"]);
+function sciRtl() { return document.documentElement.getAttribute("dir") === "rtl"; }
+function sciTrim(t) { const a = t.match(/^[\s\u00A0]*/)[0].length, b = t.match(/[\s\u00A0.,;:\u060C\u061B]*$/)[0].length; return [a, Math.max(a, t.length - b)]; }
+// isolate the scientific runs among the children of el: text pieces and inline <sub>/<sup> elements that sit together (only spaces
+// between them) become one group; anything else (other words, other elements) ends a group. Groups are wrapped from the end backwards
+// so earlier offsets stay valid.
+function sciIsoEl(el) {
+  if (!el || el.nodeType !== 1 || SCI_SKIP.has(el.nodeName) || el.isContentEditable || (el.closest && el.closest("bdi.sci,svg,[data-sci=off]"))) return;
+  if (el.nodeName === "SELECT") { [...el.options].forEach(sciOpt); return; }
+  if (el.nodeName === "OPTION") { sciOpt(el); return; }
+  const groups = []; let cur = null, gapOnlySpace = true;
+  const end = () => { if (cur) groups.push(cur); cur = null; };
+  for (const k of [...el.childNodes]) {
+    if (k.nodeType === 3) {
+      const t = k.data; let pos = 0, m; SCI_RUN.lastIndex = 0;
+      while ((m = SCI_RUN.exec(t))) {
+        const [a0, b0] = sciTrim(m[0]), a = m.index + a0, b = m.index + b0; if (b <= a) continue;
+        const gap = t.slice(pos, a); if (cur && !/^[\s\u00A0]*$/.test(gap)) end();
+        if (!cur) cur = { s: [k, a], e: [k, b], txt: "", el: 0 }; cur.e = [k, b]; cur.txt += t.slice(a, b); pos = b;
+      }
+      if (cur && !/^[\s\u00A0]*$/.test(t.slice(pos))) end();
+      continue;
+    }
+    if (k.nodeType !== 1) continue;
+    if (k.nodeName === "SUB" || k.nodeName === "SUP" || (k.nodeName === "BDI" && k.classList.contains("sci"))) {
+      if (!cur) cur = { s: [el, [...el.childNodes].indexOf(k)], e: null, txt: "", el: 0 }; cur.e = [el, [...el.childNodes].indexOf(k) + 1, k]; cur.el++; cur.txt += k.textContent; continue; }
+    end(); sciIsoEl(k);
+  }
+  end();
+  for (let i = groups.length - 1; i >= 0; i--) { const g = groups[i];
+    if (!g.el && !SCI_MARK.test(g.txt)) continue;
+    const r = document.createRange();
+    try { r.setStart(g.s[0], g.s[1]); if (g.e[2]) r.setEndAfter(g.e[2]); else r.setEnd(g.e[0], g.e[1]); } catch (x) { continue; }
+    const sp = g.s[0].nodeType === 3 && g.s[1] > 0, ep = !g.e[2] && g.e[0].nodeType === 3 && g.e[1] < g.e[0].data.length;
+    const b = document.createElement("bdi"); b.setAttribute("dir", "ltr"); b.className = "sci"; b.appendChild(r.extractContents()); r.insertNode(b); b.__sp = sp; b.__ep = ep;
+    // extractContents can leave an empty text node behind; keep the split pieces next to the isolate for an exact undo
+    if (b.previousSibling && b.previousSibling.nodeType === 3 && !b.previousSibling.data && !sp) b.previousSibling.remove(); }
+}
+// undo every isolate under root, joining the text pieces that were split, so translation sees the original text nodes again
+function sciUnwrap(root) { (root || document.body).querySelectorAll("bdi.sci").forEach(b => {
+  const p = b.parentNode; if (!p) return; const prev = b.previousSibling, next = b.nextSibling, kids = [...b.childNodes];
+  kids.forEach(k => p.insertBefore(k, b)); p.removeChild(b);
+  if (b.__sp && prev && prev.nodeType === 3 && kids[0] && kids[0].nodeType === 3) { prev.data += kids[0].data; p.removeChild(kids[0]); kids[0] = prev; }
+  const lastK = kids[kids.length - 1];
+  if (b.__ep && next && next.nodeType === 3 && lastK && lastK.nodeType === 3) { lastK.data += next.data; p.removeChild(next); } });
+  (root || document.body).querySelectorAll("option[data-sci]").forEach(o => { o.textContent = o.textContent.replace(/[\u2066\u2069\u202D\u202C]/g, ""); delete o.dataset.sci; }); }
+function sciOpt(o) { if (!o || o.dataset.sci) return; const t = o.textContent; let out = "", last = 0; SCI_RUN.lastIndex = 0; let m;
+  while ((m = SCI_RUN.exec(t))) { let [a, b] = sciTrim(m[0]); a += m.index; b += m.index; if (b <= a || !SCI_MARK.test(t.slice(a, b))) continue; out += t.slice(last, a) + "\u2066\u202D" + t.slice(a, b) + "\u202C\u2069"; last = b; }
+  if (last) { o.textContent = out + t.slice(last); } o.dataset.sci = "1"; }
+// run on the whole app after each render and on content added later (dialogs, toasts, feedback), only while the page is right-to-left
+let SCI_OBS = null, SCI_Q = new Set(), SCI_T = 0;
+function sciIsolate(root) { if (!sciRtl()) return; try { sciIsoEl(root || document.body); } catch (e) { console.warn("sci isolate", e); } }
+function sciWatch() {
+  if (!sciRtl()) { if (SCI_OBS) { SCI_OBS.disconnect(); SCI_OBS = null; } return; }
+  sciIsolate(document.body);
+  if (SCI_OBS) return;
+  SCI_OBS = new MutationObserver(ms => { for (const m of ms) { if (m.type === "characterData") { const p = m.target.parentNode; if (p && !(p.closest && p.closest("bdi.sci"))) SCI_Q.add(p); continue; }
+      m.addedNodes.forEach(n => { if (n.nodeType === 1 && !(n.nodeName === "BDI" && n.classList.contains("sci"))) SCI_Q.add(n); else if (n.nodeType === 3 && n.parentNode && !(n.parentNode.closest && n.parentNode.closest("bdi.sci"))) SCI_Q.add(n.parentNode); }); }
+    if (!SCI_T) SCI_T = requestAnimationFrame(() => { SCI_T = 0; const q = [...SCI_Q]; SCI_Q.clear(); if (!sciRtl()) return; q.forEach(n => { if (n.isConnected) sciIsoEl(n); }); }); });
+  SCI_OBS.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+// the same isolation for HTML going to print, PDF and Word: a string in, a string out (Word reads dir="ltr" and the isolate marks)
+function sciIsolateHtml(html, rtl) { if (!rtl) return html; try { const d = new DOMParser().parseFromString("<div id='x'>" + html + "</div>", "text/html"), x = d.getElementById("x");
+  const save = document.documentElement.getAttribute("dir"); sciIsoElDoc(x, d); return x.innerHTML; } catch (e) { return html; } }
+function sciIsoElDoc(x, d) { const ce = document.createElement.bind(document); document.createElement = t => d.createElement(t); try { sciIsoEl(x); } finally { document.createElement = ce; }
+  x.querySelectorAll("bdi.sci").forEach(b => { b.setAttribute("style", "direction:ltr;unicode-bidi:bidi-override;unicode-bidi:isolate-override"); if (b.firstChild) b.insertBefore(d.createTextNode("\u2066\u202D"), b.firstChild); b.appendChild(d.createTextNode("\u202C\u2069")); }); }
+
+// translation runs on whole text nodes: lift the isolates before each translation pass and put them back after
+if (typeof i18nWalk === "function" && !i18nWalk.__sci) { const _w = i18nWalk; i18nWalk = function (root) { const r = root || document.body; try { sciUnwrap(r); } catch (e) {} const out = _w(root); try { if (sciRtl()) sciIsoEl(r); else sciUnwrap(r); } catch (e) {} return out; }; i18nWalk.__sci = true; }
+if (typeof applyLang === "function" && !applyLang.__sci) { const _a = applyLang; applyLang = function (c, q) { try { sciUnwrap(document.body); } catch (e) {} const out = _a(c, q); sciWatch(); return out; }; applyLang.__sci = true; }
+try { if (document.body) sciWatch(); else document.addEventListener("DOMContentLoaded", sciWatch); } catch (e) {}
+// text inside an isolate was already translated (the isolate is made after translation); translation never touches it again
+if (typeof i18nSkip === "function" && !i18nSkip.__sci) { const _s = i18nSkip; i18nSkip = function (el) { return !!(el && el.closest && el.closest("bdi.sci")) || _s(el); }; i18nSkip.__sci = true; }
+
+/* ===== Immersive Lab languages (Dr. Mo 2026-12-30). The lab page keeps writing English, exactly like the app (shared/i18n.js):
+   one observer swaps each piece of text that reaches the screen for the chosen language's version when the dictionary has it,
+   and text the dictionary does not have stays in English, so nothing is ever blank.
+   What is different from the app: most lab sentences carry values ("The balance reads 12.3456 g."), so the dictionary holds
+   PATTERNS with {} where a value goes (made by tools/immersive/i18n_extract.js). A value is put back as it was (and translated
+   itself when it is a dictionary text, e.g. a substance name). A translation may reorder values with {1} {2}.
+   Dictionaries are static files next to the page: i18n/<lang>/core.json, eng.json and x-<bench file>.json. No file = English.
+   Never changed here: what the student types, what is graded, numbers' values, chemical notation (shared/numerals.js rules and
+   shared/scibidi.js isolation are the same code the app uses). The language comes from ?lang=, the numeral system from ?num=. ===== */
+const I18N = { lang: "en" };   // numerals.js and scibidi.js read I18N.lang
+const LI = { d: new Map(), P: [], idx: new Map(), short: [], cache: new Map(), out: new WeakMap(), ready: false, miss: null, files: {"titration": "titration", "density": "density", "solution": "solution", "calorimetry": "calorimetry", "spectro": "spectro", "specheat": "specheat", "boyle": "boyle", "gaylussac": "gaylussac", "charles": "charles", "hydrate": "hydrate", "mgo": "mgo", "limiting": "limiting", "butane": "butane", "rgas": "rgas", "meltpt": "meltpt", "kinetics": "kinetics", "fpd": "fpd", "galv": "galv", "hess": "hess", "eqk": "eqk", "ksp": "ksp", "lec": "lec", "iod": "iod", "salt": "salt", "ph": "salt", "buffer": "salt", "poly": "poly", "ant": "ant", "elec": "elec", "dyes": "dyes", "vin": "volu", "vitc": "volu", "h2o2": "volu", "hard": "volu", "borax": "volu", "bpe": "bpe", "dumas": "dumas", "gas": "gas", "solub": "solub", "graham": "graham", "emis": "emis", "imf": "imf", "calib": "calib", "grav": "grav", "cond": "cond", "osm": "osm", "precip": "precip", "qualan": "tubes", "qualcat": "tubes", "complex": "tubes", "rxn": "tubes", "carb": "tubes", "protein": "tubes", "orgprop": "tubes", "halide": "tubes", "natprod": "tubes", "arsub": "tubes", "act": "act", "alum": "prep", "cucyc": "prep", "stilb": "prep", "bzac": "prep", "diels": "prep", "nylon": "prep", "epopen": "prep", "polyest": "prep", "bayvil": "prep", "polysty": "prep", "canniz": "prep", "claisen": "prep", "acfc": "prep", "etac": "prep", "azo": "prep", "fluor": "prep", "chxene": "prep", "epox": "prep", "biod": "prep", "tbucl": "prep", "chxone": "prep", "wittig": "prep", "brom": "prep", "indigo": "prep", "fcalk": "prep", "aldol": "prep", "nitro": "prep", "camph": "prep", "bzoin": "prep", "apap": "prep", "phen": "prep", "acan": "prep", "benzo": "prep", "aspirin": "prep", "soap": "prep", "ester": "prep", "benzh": "prep", "benzil": "prep", "rust": "rust", "chrom": "chrom", "sep": "sep", "cons": "cons", "pc": "pc", "dil": "dil", "rad": "rad", "enz": "enz", "dna": "dna", "recry": "recry", "tlc": "tlc", "pigtlc": "tlc", "distil": "distil", "llext": "ext", "abext": "ext", "bp": "bp", "pol": "pol", "grig": "grig", "column": "column", "steam": "steam", "limon": "steam", "sublim": "sublim", "tea": "tea", "gc": "gc", "elim": "elim", "vacd": "vacd", "resol": "resol", "rotovap": "rotovap", "green": "green", "irspec": "spec", "hnmr": "spec", "cnmr": "spec", "dept": "spec", "cosy": "spec", "hsqc": "spec", "hmbc": "spec", "ms": "spec", "gcms": "spec", "combo": "spec", "unknown": "spec"} };
+(function () { const q = new URLSearchParams(location.search), l = q.get("lang"), n = q.get("num");
+  if (["es", "de", "fr", "fa", "ar"].includes(l)) I18N.lang = l; if (["latn", "arabext", "arab"].includes(n)) NUM.mode = n;
+  if (q.get("i18nmiss") === "1") LI.miss = new Set(); })();
+function liRx(p) { return new RegExp("^" + p.split("{}").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")).join("([\\s\\S]*?)") + "$"); }   // a value may be empty: "…(student reading){}."
+function liAdd(o) { for (const k of Object.keys(o || {})) { const v = o[k]; if (typeof v !== "string" || !v) continue; if (k.includes("{}")) LI.P.push({ k, v, lit: k.replace(/\{\}/g, "").length, rx: null }); else LI.d.set(k, v); } }
+function liIndex() { LI.P.sort((a, b) => b.lit - a.lit); LI.idx.clear(); LI.short = [];
+  for (const p of LI.P) { const head = p.k.split("{}")[0]; if (head.length < 4) LI.short.push(p); else { const h = head.slice(0, 4); (LI.idx.get(h) || LI.idx.set(h, []).get(h)).push(p); } } }
+function liFill(v, caps, depth) { let i = 0; return v.replace(/\{(\d*)\}/g, (m, n) => { const c = caps[n ? +n - 1 : i++]; return c == null ? "" : liCore(c, depth + 1) || c; }); }
+function liCore(s, depth) {   // the translation of one trimmed, single-spaced text, or null
+  if (depth > 3 || !/[A-Za-z]{2}/.test(s)) return null;
+  if (LI.cache.has(s)) return LI.cache.get(s);
+  let r = LI.d.get(s); if (r == null) { const a = LI.idx.get(s.slice(0, 4)) || [], b = LI.short; let ia = 0, ib = 0;
+    while (ia < a.length || ib < b.length) { const p = ib >= b.length || (ia < a.length && a[ia].lit >= b[ib].lit) ? a[ia++] : b[ib++];   // longest literal first
+      const m = (p.rx || (p.rx = liRx(p.k))).exec(s); if (m) { r = liFill(p.v, m.slice(1), depth); break; } } }
+  if (r == null && depth < 3) {   // the same text in another case: "2-Butanone" from "2-butanone", a label in capitals
+    const up = c => c.replace(/[a-zà-ÿ\u0430-\u044f]/i, x => x.toUpperCase()), lo = s.replace(/[A-Z]/, x => x.toLowerCase());
+    if (lo !== s && !/[A-Z]/.test(s.slice(1, 2))) { const t = LI.d.get(lo); if (t != null) r = up(t); }
+    if (r == null && s.length > 2 && s === s.toUpperCase()) { const t = LI.d.get(s[0] + s.slice(1).toLowerCase()) || LI.d.get(s.toLowerCase()); if (t != null) r = t.toUpperCase(); } }
+  if (r == null) {   // a text put together from pieces ("Ethyl acetate: signals of the ¹H spectrum", two sentences joined): translate the pieces
+    const parts = s.split(/((?<=[.!?])\s+|:\s+|;\s+|,\s+|\s+[·—–]\s+|\s+\(|\)(?:\s+|$))/); let hit = 0;
+    if (parts.length > 1) { const o = parts.map((x, i) => { if (i % 2 || !x) return x; const t = liCore(x, depth + 1); if (t != null) hit++; return t == null ? x : t; }); if (hit) r = o.join(""); }
+    if (r == null && depth === 0) r = liInner(s);   // a known sentence inside a longer text ("❌ Ka of NH₄⁺ doesn't follow from your own pH (about …)")
+    if (r == null && LI.miss && depth === 0) LI.miss.add(s); else if (LI.miss && depth === 0 && hit < (parts.length + 1) / 2) LI.miss.add(s); }
+  if (LI.miss && depth === 0) console.log((r == null ? "LIMISS " : "LIHIT ") + s);
+  if (LI.cache.size > 8000) LI.cache.clear(); LI.cache.set(s, r); return r;
+}
+function liInner(s) {   // only for a text nothing else matched: the longest dictionary text or pattern (15+ letters) found inside it
+  if (s.length < 20) return null; let best = null;
+  const w = x => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(x), t = m[2] ? liCore(m[2], 2) : null; return t == null ? x : m[1] + t + m[3]; };
+  if (!LI.long) { LI.long = []; LI.d.forEach((v, k) => { if (k.length >= 15) LI.long.push({ k, v, lit: k.length }); }); LI.P.forEach(p => { if (p.lit >= 15) LI.long.push(p); }); LI.long.sort((a, b) => b.lit - a.lit); }
+  for (const p of LI.long) { if (p.lit >= s.length) continue;
+    if (p.rx === undefined || !p.k.includes("{}")) { const i = s.indexOf(p.k); if (i >= 0) { best = { i, n: p.k.length, t: p.v }; break; } continue; }
+    const body = p.k.replace(/^(\{\})+|(\{\})+$/g, ""); if (body.replace(/\{\}/g, "").length < 15) continue;
+    const ux = p.ux || (p.ux = new RegExp(body.split("{}").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")).join("([\\s\\S]*?)"))), m = ux.exec(s);
+    if (m) { const lead = /^(\{\})+/.test(p.k) ? 1 : 0, caps = m.slice(1), tail = /(\{\})+$/.test(p.k);   // the pattern's own first and last values are whatever surrounds the match
+      const before = s.slice(0, m.index), after = s.slice(m.index + m[0].length), all = (lead ? [before] : []).concat(caps, tail ? [after] : []);
+      return (lead ? "" : w(before)) + liFill(p.v, all, 1) + (tail ? "" : w(after)); } }
+  if (!best) return null; const b = s.slice(0, best.i), a = s.slice(best.i + best.n);
+  return w(b) + best.t + w(a);
+}
+function LT(s) {   // English in, the page's language out (English when unknown)
+  if (I18N.lang === "en" || !LI.ready || typeof s !== "string" || !s) return s;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2].replace(/\s+/g, " "); if (!core) return s;
+  const r = liCore(core, 0); return r == null ? s : m[1] + r + m[3];
+}
+function liNum(t, el) { return typeof numShape === "function" && /[0-9]/.test(t) && numOn() && !(el && numSkip(el)) ? numShape(t) : t; }
+function liSkip(el) { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const tg = e.tagName; if (tg === "SCRIPT" || tg === "STYLE" || tg === "TEXTAREA" || tg === "CODE" || tg === "PRE" || e.isContentEditable || e.getAttribute("translate") === "no" || e.classList.contains("notr")) return true; if (e === document.body) break; } return false; }
+function liText(n) { const cur = n.data; if (LI.out.get(n) === cur || !/[A-Za-z0-9]/.test(cur)) return; const el = n.parentElement; if (el && liSkip(el)) return;
+  const t = liNum(LT(cur), el); LI.out.set(n, t); if (t !== cur) n.data = t; }
+const LI_ATTR = ["placeholder", "title", "aria-label"];
+function liAttrs(el) { if (!el.getAttribute) return; for (const a of LI_ATTR) { const cur = el.getAttribute(a); if (cur == null || !/[A-Za-z0-9]/.test(cur)) continue; const k = "li" + a.replace("-", ""); if (el.dataset[k] === cur) continue;
+    const t = liNum(LT(cur)); el.dataset[k] = t; if (t !== cur) el.setAttribute(a, t); }
+  if (el.tagName === "OPTION" || el.tagName === "BUTTON") return; }
+function liWalk(root) { if (!root) return; if (root.nodeType === 3) { liText(root); return; } if (root.nodeType !== 1) return; if (liSkip(root)) return; liAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 && (n.tagName === "SCRIPT" || n.tagName === "STYLE" || n.tagName === "TEXTAREA" || n.getAttribute("translate") === "no" || n.classList.contains("notr")) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) liText(n); else liAttrs(n); } }
+async function liLoad(exp) {   // called once by the page before the experiment is built (bench labels are drawn then)
+  const numOnly = I18N.lang === "en" && !(typeof numOn === "function" && numOn());
+  document.addEventListener("input", e => { const t = e.target; if (!t || t.tagName !== "INPUT" || !/^(text|number|search|)$/.test(t.type || "")) return;   // typed Persian or Arabic digits are numbers too
+    const v = t.value, a = typeof numAscii === "function" ? numAscii(v) : v; if (a !== v) { const p = t.selectionStart; t.value = a; try { t.setSelectionRange(p, p); } catch (x) {} } }, true);
+  if (numOnly) return;
+  if (I18N.lang !== "en") { const base = new URL("i18n/" + I18N.lang + "/", location.href), f = LI.files[exp];
+    const got = await Promise.all(["core", "eng"].concat(f ? ["x-" + f] : []).map(n => fetch(new URL(n + ".json", base)).then(r => r.ok ? r.json() : null).catch(() => null)));
+    got.forEach(liAdd); liIndex(); LI.ready = LI.d.size + LI.P.length > 0;
+    if (!LI.ready) { I18N.lang = "en"; NUM.mode = "latn"; return; }   // no dictionary for this language yet: the whole page stays English, digits included, never half and half
+    document.documentElement.lang = I18N.lang; if (I18N.lang === "fa" || I18N.lang === "ar") document.documentElement.dir = "rtl";
+    const ft = CanvasRenderingContext2D.prototype.fillText;   // labels on bottles and instruments are drawn text
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { return ft.call(this, typeof t === "string" ? LT(t) : t, ...a); };
+    const td = Object.getOwnPropertyDescriptor(Document.prototype, "title"); if (td && td.set) Object.defineProperty(document, "title", { get() { return td.get.call(document); }, set(v) { td.set.call(document, LT(String(v))); }, configurable: true }); }
+  liWalk(document.body);
+  new MutationObserver(list => { for (const r of list) { if (r.type === "childList") r.addedNodes.forEach(liWalk); else if (r.type === "characterData") liText(r.target); else if (r.type === "attributes") liAttrs(r.target); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: LI_ATTR });
+  if (typeof sciWatch === "function") sciWatch();
+}
+
+/* ----- SciFlip Virtual Laboratory: simulation engine (Part 151, Dr. Mo 2026-12-09/10) -----
    Deterministic chemistry, never AI. Every result comes from equations below and from the student's own actions; variation comes from a
    reproducible seed (student + experiment + attempt), so an instructor can recreate any student's numbers. Conditions: 25 °C, 1 atm, dilute
    aqueous solutions with activity coefficients taken as 1 (stated to students in each experiment's "Assumptions"). Runs in the browser and in
@@ -4388,6 +4666,7 @@ let EXP = new URLSearchParams(location.search).get("exp"); try { EXP = EXP || lo
 if (!EXP_LIST.some(e => e[0] === EXP)) EXP = "titration";
 EXP_LIST.forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; $("#exp").appendChild(o); }); $("#exp").value = EXP;
 $("#exp").onchange = e => { try { localStorage.setItem("cfImmExp", e.target.value); } catch (er) {} const u = new URL(location.href); u.searchParams.set("exp", e.target.value); location.href = u.toString(); };
+await liLoad(EXP);   // the dictionary first: bench labels are drawn while the experiment is built
 const EXPS = {};
 const _QP = new URLSearchParams(location.search); const SEEDBASE = (_QP.get("seed") || "practice") + "|attempt1";
 function say(t) { $("#hint").textContent = t; }
