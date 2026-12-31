@@ -5,7 +5,7 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;           // never cache API calls (Supabase, Canvas)
-  if (!u.pathname.startsWith("/app") && !/\.(png|webmanifest)$/.test(u.pathname)) return;   // website pages and downloads go straight to the network
+  if (u.pathname !== "/app" && !u.pathname.startsWith("/app/") && !/\.(png|webmanifest)$/.test(u.pathname)) return;   // website pages, downloads and /app-version.txt go straight to the network (2026-12-30: "/app-version.txt" also began with "/app", so the saved copy answered the new-version check)
   // 2026-12-16 (Dr. Mo: "open instantly from device"): the saved copy opens at once and the network refreshes it in the background;
   // a release (new sw.js, new cache name) is downloaded in the background too, so the new version opens on the next visit.
   e.respondWith(caches.open(C).then(async c => {
